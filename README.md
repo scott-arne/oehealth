@@ -40,8 +40,8 @@ To keep these settings for your machine, put them in a
 ### 2. Build the C++ Library and SWIG Bindings
 
 ```bash
-cmake -S . -B build-debug -DCMAKE_BUILD_TYPE=Debug
-cmake --build build-debug
+cmake -S . -B build/debug -DCMAKE_BUILD_TYPE=Debug
+cmake --build build/debug
 ```
 
 This builds the static C++ library, generates the SWIG wrapper, and places the
@@ -50,8 +50,8 @@ compiled Python extension module in `python/oehealth/`.
 To build in release mode:
 
 ```bash
-cmake -S . -B build-release -DCMAKE_BUILD_TYPE=Release
-cmake --build build-release
+cmake -S . -B build/release -DCMAKE_BUILD_TYPE=Release
+cmake --build build/release
 ```
 
 ### 3. Install for Development
@@ -73,7 +73,7 @@ extension modules. The compat mode installs the package as a traditional
 C++ tests (built by default; `-DOEHEALTH_BUILD_TESTS=OFF` skips them):
 
 ```bash
-cd build-debug && ctest --output-on-failure
+cd build/debug && ctest --output-on-failure
 ```
 
 Python tests:
@@ -92,7 +92,7 @@ on macOS also pass `--extra-arg=-isysroot --extra-arg="$(xcrun --show-sdk-path)"
 
 ```bash
 find include src tests/cpp -name '*.h' -o -name '*.cpp' | sort | xargs clang-format --dry-run --Werror
-find src tests/cpp -name '*.cpp' | sort | xargs clang-tidy -p build-debug --quiet
+find src tests/cpp -name '*.cpp' | sort | xargs clang-tidy -p build/debug --quiet
 ruff check .
 mypy --python-executable <python with pytest and openeye installed>
 ```
@@ -214,8 +214,8 @@ import list and `__all__`, and re-export its options struct the same way.
 **5. Rebuild and test:**
 
 ```bash
-cmake --build build-debug
-ctest --test-dir build-debug --output-on-failure
+cmake --build build/debug
+ctest --test-dir build/debug --output-on-failure
 pytest tests/python/ -v
 ```
 
