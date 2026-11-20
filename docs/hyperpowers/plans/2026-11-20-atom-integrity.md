@@ -54,7 +54,7 @@
 - `python/oehealth/__init__.py:559-637`: the extension import list and `__all__`, both alphabetical.
 - `tests/python/test_protein_health.py:9-17,77-108`: the assessment table, the options test shape and the suite tests.
 - `README.md:134-151`: the paragraphs Task 6 extends.
-- Scaling measurement: none committed. The first round timed crambin copies of about 2,000 and 20,000 residues with a scratch script; Task 6 repeats that.
+- Scaling measurement: none committed. The first round timed crambin copies of about 2,000 and 20,000 residues with a scratch script; Task 6 repeats that for the six new health checks and the three first-round checks this plan changes.
 
 ## How to run things
 
@@ -62,7 +62,7 @@ Run every command from the repository root (the worktree root when working in on
 
 - Configure once per build directory: `cmake --preset debug`, which builds into `build/debug`. The preset is defined in the ignored `CMakeUserPresets.json`, which holds this machine's OpenEye and Python paths; in a fresh worktree, copy that file from the main checkout first. A new build directory downloads cmake-openeye, GoogleTest and nlohmann/json from GitHub.
 - Build: `cmake --build build/debug -j8`. `OEHEALTH_BUILD_PYTHON` is on by default, so this also builds the SWIG module into `python/oehealth/` (ignored by git). If the first build after adding a test file stops with "Error running test executable" from `GoogleTestAddTests.cmake`, run the build again.
-- One C++ test group: `./build/debug/tests/cpp/oehealth_tests --gtest_filter='AtomIntegrityAssessment.*'`. All C++ tests: `ctest --test-dir build/debug --output-on-failure -j8`. There are 153 before Task 1 and 182 after Task 5.
+- One C++ test group: `./build/debug/tests/cpp/oehealth_tests --gtest_filter='AtomIntegrityAssessment.*'`. All C++ tests: `ctest --test-dir build/debug --output-on-failure -j8`. There are 153 before Task 1 and 182 after Task 5, which waits for Tasks 1 to 4.
 - Python commands run the interpreter the build was configured with (it has the OpenEye toolkits and pytest; there is no `python` on `PATH`). Each Bash call starts a fresh shell, so every command reads it from the CMake cache in place: `"$(sed -n 's/^Python3_EXECUTABLE:[A-Z]*=//p' build/debug/CMakeCache.txt)"`.
 - Python tests: `PYTHONPATH=python "$(sed -n 's/^Python3_EXECUTABLE:[A-Z]*=//p' build/debug/CMakeCache.txt)" -m pytest tests/python -q`. Before Task 6 this reports 77 passed and 1 skipped; after it, 80 passed and 1 skipped.
 - clang-format: `clang-format --dry-run --Werror <files>`; `clang-format -i <files>` fixes them.
@@ -337,7 +337,7 @@ Run: `cmake --build build/debug -j8 && ./build/debug/tests/cpp/oehealth_tests --
 Expected: PASS, every test in the four groups.
 
 Run: `ctest --test-dir build/debug --output-on-failure -j8`
-Expected: 157 tests, all pass.
+Expected: every test passes (157 tests when Task 1 is merged first; Task 2 can merge before it and adds one).
 
 - [ ] **Step 7: Format and lint**
 
@@ -1515,7 +1515,9 @@ git commit -m "Add the atom_integrity assessment"
 
 **Risk tier:** standard (changes the suite's children and the tests that pin them)
 
-**Depends on:** Task 1, Task 4
+**Depends on:** Task 1, Task 2, Task 3, Task 4
+
+Task 5 runs the full C++ suite as the integration check for Tasks 1 to 4, so it waits for all of them; only `AtomIntegrityAssessment` (Task 4) and `set_x_nan` (Task 1) are used in its code.
 
 **Files:**
 - Modify: `src/suite.cpp:1-12` (include), `src/suite.cpp:80-97`
@@ -1655,7 +1657,7 @@ Expected: PASS, 17 tests.
 Then copy `src/assessments/missing_atoms.cpp` to `$TMPDIR`, change `if (atom->GetAtomicNum() > 1) {` to `if (atom->GetAtomicNum() > 0) {`, build, and run `MissingAtomAssessment.*`: `HydrogenNamedLikeAMissingAtomDoesNotCount` fails (the existing `HydrogensAndUnknownNamesAreIgnored` does not). Copy the file back, rebuild, and confirm `git diff src/assessments/missing_atoms.cpp` prints nothing.
 
 Run: `ctest --test-dir build/debug --output-on-failure -j8`
-Expected: 182 tests, all pass.
+Expected: 182 tests, all pass (Tasks 1 to 4 are merged before this task starts).
 
 - [ ] **Step 5: Format and lint**
 
@@ -1849,7 +1851,7 @@ Expected: "All checks passed!", "N files already formatted", and "Success: no is
 This is a measurement, not a test, and nothing from this step is committed. Write the script below to `$TMPDIR/time_integrity_checks.py` (outside the repository) and run it with `PYTHONPATH=python "$(sed -n 's/^Python3_EXECUTABLE:[A-Z]*=//p' build/debug/CMakeCache.txt)" "$TMPDIR/time_integrity_checks.py" tests/data/1crn.pdb`:
 
 ```python
-"""Time the checks this plan changes on crambin copied to about 2,000 and 20,000 residues."""
+"""Time the new health checks and the changed geometry checks on crambin copies."""
 
 import sys
 import time
@@ -1879,11 +1881,15 @@ def tiled(path, copies):
 
 
 checks = {
+    "missing_atoms": oehealth.MissingAtomAssessment(),
     "atom_integrity": oehealth.AtomIntegrityAssessment(),
+    "chain_breaks": oehealth.ChainBreakAssessment(),
+    "peptide_omega": oehealth.PeptideOmegaAssessment(),
+    "ca_chirality": oehealth.CaChiralityAssessment(),
+    "cbeta_deviation": oehealth.CbetaDeviationAssessment(),
+    "bond_lengths": oehealth.BondLengthAssessment(),
     "bond_angles": oehealth.BondAngleAssessment(),
     "ramachandran": oehealth.RamachandranAssessment(),
-    "chain_breaks": oehealth.ChainBreakAssessment(),
-    "ca_chirality": oehealth.CaChiralityAssessment(),
 }
 times = {}
 for copies in (43, 435):
@@ -1899,7 +1905,9 @@ for name in checks:
     print(f"{name:16s} {small * 1000:8.1f} ms {large * 1000:9.1f} ms  ratio {large / small:5.1f}")
 ```
 
-Expected: each ratio is roughly 10 (between about 8 and 16), not about 100. On the debug build the prototype measured 12.1 for `atom_integrity`, 11.7 for `bond_angles`, 13.2 for `ramachandran`, 13.0 for `chain_breaks` and 13.6 for `ca_chirality`. Report the table in the task report. A ratio near 100 is a finding to report, not something to fix in this task.
+The script times the spec's six new health checks (`missing_atoms`, `atom_integrity`, `chain_breaks`, `peptide_omega`, `ca_chirality`, `cbeta_deviation`) and the three first-round checks whose loops this plan changes (`bond_lengths`, `bond_angles`, `ramachandran`).
+
+Expected: each ratio is roughly 10 (between about 8 and 16), not about 100. On the debug build the prototype measured `missing_atoms` 12.4, `atom_integrity` 12.7, `chain_breaks` 13.9, `peptide_omega` 13.1, `ca_chirality` 13.5, `cbeta_deviation` 13.3, `bond_lengths` 12.3, `bond_angles` 11.9 and `ramachandran` 13.1. Report the table in the task report. A ratio near 100 is a finding to report, not something to fix in this task.
 
 - [ ] **Step 9: Commit**
 
