@@ -164,6 +164,21 @@ TEST(CbetaDeviationAssessment, DeviationExactlyAtThresholdIsAnOutlier) {
     EXPECT_EQ(metric(none, "n_assessed"), 1.0);
 }
 
+TEST(CbetaDeviationAssessment, UndefinedIdealCbetaIsSkipped) {
+    // C on the N-CA line leaves the ideal C-beta undefined, as does a NaN coordinate.
+    for (const double x : {-1.525, std::nan("")}) {
+        OEChem::OEMol mol(OEChem::OEMCMolType::DoubleCartesian);
+        add_atom(mol, OEChem::OEElemNo::N, "N", "ALA", 1, 1.458, 0.0, 0.0);
+        add_atom(mol, OEChem::OEElemNo::C, "CA", "ALA", 1, 0.0, 0.0, 0.0);
+        add_atom(mol, OEChem::OEElemNo::C, "C", "ALA", 1, x, 0.0, 0.0);
+        add_atom(mol, OEChem::OEElemNo::C, "CB", "ALA", 1, -0.5, -0.8, 1.2);
+        const AssessmentResult result = CbetaDeviationAssessment().Run(mol);
+        EXPECT_EQ(result.status, Status::NOT_APPLICABLE) << x;
+        EXPECT_EQ(metric(result, "n_assessed"), 0.0) << x;
+        EXPECT_TRUE(result.findings.empty()) << x;
+    }
+}
+
 TEST(CbetaDeviationAssessment, FirstAlternateCbetaIsMeasured) {
     OEChem::OEGraphMol mol;
     read_crambin(mol);

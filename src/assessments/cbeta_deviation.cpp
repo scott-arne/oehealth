@@ -44,13 +44,19 @@ AssessmentResult CbetaDeviationAssessment::Assess(const StructureContext& ctx) c
         if (nitrogen == nullptr || alpha == nullptr || carbon == nullptr || beta == nullptr) {
             continue;
         }
-        ++n_assessed;
         const std::array<double, 3> n_xyz = geometry::coordinates(mol, nitrogen);
         const std::array<double, 3> ca_xyz = geometry::coordinates(mol, alpha);
         const std::array<double, 3> cb_xyz = geometry::coordinates(mol, beta);
         const std::array<double, 3> ideal =
             geometry::ideal_cbeta(residue.name, n_xyz, ca_xyz, geometry::coordinates(mol, carbon));
         const double deviation = geometry::point_distance(cb_xyz, ideal);
+        // Non-finite coordinates, or coincident or collinear N, CA, and C,
+        // make the deviation NaN: skip it like a missing atom rather than
+        // count a residue that was never measured.
+        if (!std::isfinite(deviation)) {
+            continue;
+        }
+        ++n_assessed;
         if (!meets_threshold(deviation, options_.warning_deviation)) {
             continue;
         }
