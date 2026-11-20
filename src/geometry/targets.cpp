@@ -316,7 +316,12 @@ double his_variant_rmsz(const StructureContext& ctx, std::size_t residue_index,
         const OEChem::OEAtomBase* a = residue.FindAtom(row.atom1);
         const OEChem::OEAtomBase* b = residue.FindAtom(row.atom2);
         if (a != nullptr && b != nullptr) {
-            const double z = (distance(mol, a, b) - row.ideal) / row.sigma;
+            const double observed = distance(mol, a, b);
+            // Non-finite coordinates would make every variant's score NaN and defeat the choice.
+            if (!std::isfinite(observed)) {
+                continue;
+            }
+            const double z = (observed - row.ideal) / row.sigma;
             sum_z2 += z * z;
             ++count;
         }
@@ -329,7 +334,15 @@ double his_variant_rmsz(const StructureContext& ctx, std::size_t residue_index,
         const OEChem::OEAtomBase* b = residue.FindAtom(row.atom2);
         const OEChem::OEAtomBase* c = residue.FindAtom(row.atom3);
         if (a != nullptr && b != nullptr && c != nullptr) {
-            const double z = (angle_degrees(mol, a, b, c) - row.ideal) / row.sigma;
+            // The same definedness rule as the geometry assessment: skip, do not score.
+            if (!angle_defined(coordinates(mol, a), coordinates(mol, b), coordinates(mol, c))) {
+                continue;
+            }
+            const double observed = angle_degrees(mol, a, b, c);
+            if (!std::isfinite(observed)) {
+                continue;
+            }
+            const double z = (observed - row.ideal) / row.sigma;
             sum_z2 += z * z;
             ++count;
         }

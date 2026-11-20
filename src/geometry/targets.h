@@ -54,7 +54,8 @@ std::string lowest_rmsz_his_variant(double rmsz_hise, double rmsz_hisd, double r
 /// \brief RMSZ of one HIS residue against one variant's bond and angle rows.
 ///
 /// Only rows with that exact variant are used, and only those whose atoms
-/// are present. Returns infinity when no such row can be measured.
+/// are present and whose measurement is defined (finite coordinates, no
+/// zero-length angle arm). Returns infinity when no such row can be measured.
 double his_variant_rmsz(const StructureContext& ctx, std::size_t residue_index,
                         const std::string& variant);
 

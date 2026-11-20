@@ -191,6 +191,33 @@ TEST(Targets, HistidineWithoutHydrogensUsesBestFit) {
     }
 }
 
+TEST(Targets, HistidineVariantChoiceIgnoresUndefinedMeasurements) {
+    OEChem::OEGraphMol mol;
+    add_ideal_histidine(mol);
+    set_x_nan(mol, find_atom(mol, 1, "CG"));
+    const StructureContext ctx(mol);
+    // Without CG, five ring rows per variant stay measurable. RMSZ of the ideal coordinates over
+    // those rows, computed independently in Python from the table: HISE 1.6955, HISD 1.1571,
+    // HISH 1.0544, so HISH wins. A NaN row must not turn every score into NaN, which would fall
+    // back to HISE.
+    for (const char* variant : {"HISE", "HISD", "HISH"}) {
+        EXPECT_TRUE(std::isfinite(geometry::his_variant_rmsz(ctx, 0, variant))) << variant;
+    }
+    EXPECT_EQ(geometry::residue_variant(ctx, 0), "HISH");
+}
+
+TEST(Targets, HistidineVariantRmszIsInfiniteWhenNothingIsMeasurable) {
+    OEChem::OEGraphMol mol;
+    add_ideal_histidine(mol);
+    set_all_x_nan(mol);
+    const StructureContext ctx(mol);
+    for (const char* variant : {"HISE", "HISD", "HISH"}) {
+        EXPECT_EQ(geometry::his_variant_rmsz(ctx, 0, variant),
+                  std::numeric_limits<double>::infinity())
+            << variant;
+    }
+}
+
 TEST(Targets, CrambinLinkTerms) {
     OEChem::OEGraphMol mol;
     read_crambin(mol);
