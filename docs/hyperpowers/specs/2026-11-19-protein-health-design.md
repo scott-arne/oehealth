@@ -281,14 +281,15 @@ group's first atom. An exact copy of an atom record gives one
 `duplicate_atom_name` finding and no `coincident_atoms` finding; an atom
 moved onto a differently named atom gives one `coincident_atoms` finding.
 
-Close pairs come from a neighbour search over the atoms with finite
-coordinates, at `coincident_distance`. Assumption: `OEGetNearestNbrs`,
-which `clashes` uses, returns every pair within its cutoff, including
-pairs at distance 0, for a molecule that also holds atoms with non-finite
-coordinates; validate via a probe on crambin with one atom copied and one
-coordinate set to NaN, comparing its pairs with a brute-force search. If
-it does not, a uniform grid with cells of `coincident_distance` over the
-finite atoms replaces it.
+Close pairs come from `OEGetNearestNbrs(mol, coincident_distance)`, the
+neighbour search `clashes` uses, followed by the strict distance test
+above. A probe on OpenEye 2026.1 (crambin with one CA copied and one
+coordinate set to NaN or to infinity, at cutoffs 0.5, 3.0 and 4.4 Å)
+found that it returns exactly the pairs a brute-force search finds among
+atoms with finite coordinates, pairs at distance 0 included, and never
+pairs an atom with a non-finite coordinate. Non-finite atoms therefore
+leave `clashes` unaffected as well; the suite test below keeps that
+checked.
 
 Metrics: `n_atoms_checked` (every atom of the molecule),
 `n_nonfinite_atoms`, `n_duplicate_names` (the number of
@@ -523,7 +524,11 @@ C++ tests (GoogleTest), one file per assessment, on crambin
   `duplicate_atom_name` finding. A NaN coordinate gives one
   `nonfinite_coordinates` finding, and that atom is in no other finding.
   Two atoms with empty names in one residue give no duplicate finding.
-  Invalid options throw; an empty molecule is NOT_APPLICABLE.
+  The scope covers every atom: a water oxygen (residue HOH) added onto a
+  protein atom gives a `coincident_atoms` finding across residues, and,
+  on crambin with hydrogens placed, a hydrogen moved onto the heavy atom
+  it is bonded to gives one too. Invalid options throw; an empty molecule
+  is NOT_APPLICABLE.
 - Undefined measurements: moving CB of ARG 10 onto its CA leaves
   `bond_lengths` counting all 337 terms (the 0.000 Å CA–CB bond is an
   ERROR) while `bond_angles` skips the three angles with a zero-length arm
@@ -567,7 +572,11 @@ C++ tests (GoogleTest), one file per assessment, on crambin
   severity; with `make_protein_health_suite(Severity::INFO)` every new
   child PASSes, `missing_atoms` still lists its one finding with severity
   INFO, `valence` PASSes, and the suite's status equals
-  `protein_geometry`'s on the same molecule.
+  `protein_geometry`'s on the same molecule. On crambin with the x
+  coordinate of THR 21 CB set to NaN, the whole suite runs without error:
+  `atom_integrity` FAILs with one `nonfinite_coordinates` finding,
+  `clashes` reports what it reports on unedited crambin (no clashes), and
+  every `rmsz` is finite.
 - Shared rules, each tested once per assessment where it applies: a molecule
   with no standard residues (an empty molecule) is NOT_APPLICABLE with zero
   count metrics; a residue renamed to MSE is left out of every check;
