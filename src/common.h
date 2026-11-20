@@ -61,6 +61,12 @@ bool meets_threshold(double value, double threshold);
 /// warning. ``what`` names the option pair in the exception message.
 void validate_thresholds(const std::string& what, double warning, double error);
 
+/// \brief Throw std::invalid_argument unless a severity is INFO, WARNING, or ERROR.
+///
+/// Python passes enum values as plain integers, so any integer can reach an
+/// options struct. ``what`` names the option in the exception message.
+void validate_severity(const std::string& what, Severity severity);
+
 } // namespace OEHEALTH
 
 #endif // OEHEALTH_SRC_COMMON_H

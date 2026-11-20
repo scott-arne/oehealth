@@ -46,16 +46,50 @@ double angle_degrees(const OEChem::OEMolBase& mol, const OEChem::OEAtomBase* a,
 double torsion_degrees(const OEChem::OEMolBase& mol, const OEChem::OEAtomBase* a,
                        const OEChem::OEAtomBase* b, const OEChem::OEAtomBase* c,
                        const OEChem::OEAtomBase* d) {
-    const Vec3 pb = coordinates(mol, b);
-    const Vec3 pc = coordinates(mol, c);
-    const Vec3 b1 = subtract(pb, coordinates(mol, a));
-    const Vec3 b2 = subtract(pc, pb);
-    const Vec3 b3 = subtract(coordinates(mol, d), pc);
+    return torsion_degrees(coordinates(mol, a), coordinates(mol, b), coordinates(mol, c),
+                           coordinates(mol, d));
+}
+
+double torsion_degrees(const Vec3& a, const Vec3& b, const Vec3& c, const Vec3& d) {
+    const Vec3 b1 = subtract(b, a);
+    const Vec3 b2 = subtract(c, b);
+    const Vec3 b3 = subtract(d, c);
     const double y = norm(b2) * dot(b1, cross(b2, b3));
     const double x = dot(cross(b1, b2), cross(b2, b3));
     const double degrees = std::atan2(y, x) * RADIANS_TO_DEGREES;
     // atan2 returns -pi for y == -0.0 and x < 0 (planar trans); the range is (-180, 180].
     return degrees <= -180.0 ? 180.0 : degrees;
+}
+
+double point_distance(const Vec3& a, const Vec3& b) { return norm(subtract(a, b)); }
+
+Vec3 place_atom(const Vec3& a, const Vec3& b, const Vec3& c, double bond, double angle,
+                double torsion) {
+    const Vec3 bc = subtract(c, b);
+    const double bc_length = norm(bc);
+    const Vec3 u{bc[0] / bc_length, bc[1] / bc_length, bc[2] / bc_length};
+    const Vec3 normal = cross(subtract(b, a), u);
+    const double normal_length = norm(normal);
+    const Vec3 n{normal[0] / normal_length, normal[1] / normal_length, normal[2] / normal_length};
+    const Vec3 m = cross(n, u);
+    const double theta = angle / RADIANS_TO_DEGREES;
+    const double phi = torsion / RADIANS_TO_DEGREES;
+    const double along = -std::cos(theta);
+    const double across_m = std::sin(theta) * std::cos(phi);
+    const double across_n = std::sin(theta) * std::sin(phi);
+    Vec3 d{};
+    for (std::size_t k = 0; k < 3; ++k) {
+        d[k] = c[k] + bond * (along * u[k] + across_m * m[k] + across_n * n[k]);
+    }
+    return d;
+}
+
+double chiral_volume(const OEChem::OEMolBase& mol, const OEChem::OEAtomBase* center,
+                     const OEChem::OEAtomBase* a, const OEChem::OEAtomBase* b,
+                     const OEChem::OEAtomBase* c) {
+    const Vec3 origin = coordinates(mol, center);
+    return dot(subtract(coordinates(mol, a), origin),
+               cross(subtract(coordinates(mol, b), origin), subtract(coordinates(mol, c), origin)));
 }
 
 std::optional<std::size_t> peptide_successor(const StructureContext& ctx, std::size_t i) {

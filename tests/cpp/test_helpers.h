@@ -69,6 +69,67 @@ inline void set_coords(OEChem::OEMolBase& mol, OEChem::OEAtomBase* atom,
     mol.SetCoords(atom, xyz.data());
 }
 
+/// Delete an atom found by residue number and trimmed name; throws if there is none.
+inline void delete_atom(OEChem::OEMolBase& mol, int residue_number, const std::string& name) {
+    OEChem::OEAtomBase* atom = find_atom(mol, residue_number, name);
+    if (atom == nullptr) {
+        throw std::runtime_error("no atom " + name + " in residue " +
+                                 std::to_string(residue_number));
+    }
+    mol.DeleteAtom(atom);
+}
+
+/// Give every atom of one residue a new residue name, e.g. MSE to make it non-standard.
+inline void rename_residue(OEChem::OEMolBase& mol, int residue_number, const std::string& name) {
+    for (OESystem::OEIter<OEChem::OEAtomBase> atom = mol.GetAtoms(); atom; ++atom) {
+        OEChem::OEResidue residue = OEChem::OEAtomGetResidue(atom);
+        if (residue.GetResidueNumber() == residue_number) {
+            residue.SetName(name.c_str());
+            OEChem::OEAtomSetResidue(atom, residue);
+        }
+    }
+}
+
+/// Return CB of a residue reflected through the plane of its N, CA, and C atoms.
+///
+/// The reflection inverts the CA chirality, turning an L residue into a D one.
+inline std::array<double, 3> mirrored_cbeta(const OEChem::OEMolBase& mol, int residue_number) {
+    const auto n = coords(mol, find_atom(mol, residue_number, "N"));
+    const auto ca = coords(mol, find_atom(mol, residue_number, "CA"));
+    const auto c = coords(mol, find_atom(mol, residue_number, "C"));
+    const auto cb = coords(mol, find_atom(mol, residue_number, "CB"));
+    const std::array<double, 3> u{n[0] - ca[0], n[1] - ca[1], n[2] - ca[2]};
+    const std::array<double, 3> v{c[0] - ca[0], c[1] - ca[1], c[2] - ca[2]};
+    std::array<double, 3> normal{u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2],
+                                 u[0] * v[1] - u[1] * v[0]};
+    const double length =
+        std::sqrt(normal[0] * normal[0] + normal[1] * normal[1] + normal[2] * normal[2]);
+    for (double& component : normal) {
+        component /= length;
+    }
+    const double height =
+        (cb[0] - ca[0]) * normal[0] + (cb[1] - ca[1]) * normal[1] + (cb[2] - ca[2]) * normal[2];
+    return {cb[0] - 2.0 * height * normal[0], cb[1] - 2.0 * height * normal[1],
+            cb[2] - 2.0 * height * normal[2]};
+}
+
+/// Add a second CB to a residue, after its atoms, as alternate location B at xyz.
+///
+/// The first CB becomes alternate location A, as a PDB reader would leave it.
+inline OEChem::OEAtomBase* add_alternate_cbeta(OEChem::OEMolBase& mol, int residue_number,
+                                               const std::array<double, 3>& xyz) {
+    OEChem::OEAtomBase* first = find_atom(mol, residue_number, "CB");
+    OEChem::OEResidue residue = OEChem::OEAtomGetResidue(first);
+    residue.SetAlternateLocation('A');
+    OEChem::OEAtomSetResidue(first, residue);
+    OEChem::OEAtomBase* second = mol.NewAtom(OEChem::OEElemNo::C);
+    second->SetName(first->GetName());
+    residue.SetAlternateLocation('B');
+    OEChem::OEAtomSetResidue(second, residue);
+    set_coords(mol, second, xyz);
+    return second;
+}
+
 /// Return a metric's value; throws if the result has no such metric.
 inline double metric(const AssessmentResult& result, const std::string& name) {
     for (const Metric& m : result.metrics) {

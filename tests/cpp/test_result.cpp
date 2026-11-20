@@ -60,6 +60,14 @@ TEST(ValidateThresholds, RejectsInvalidPairs) {
     EXPECT_NO_THROW(validate_thresholds("x", 0.0, 1.0));
 }
 
+TEST(ValidateSeverity, AcceptsTheThreeSeveritiesOnly) {
+    EXPECT_NO_THROW(validate_severity("x", Severity::INFO));
+    EXPECT_NO_THROW(validate_severity("x", Severity::WARNING));
+    EXPECT_NO_THROW(validate_severity("x", Severity::ERROR));
+    EXPECT_THROW(validate_severity("x", static_cast<Severity>(3)), std::invalid_argument);
+    EXPECT_THROW(validate_severity("x", static_cast<Severity>(-1)), std::invalid_argument);
+}
+
 TEST(Finding, NumericFieldsDefaultToNaN) {
     const Finding finding;
     EXPECT_TRUE(std::isnan(finding.observed));

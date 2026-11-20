@@ -70,6 +70,7 @@ set(OEHEALTH_SOURCES
     src/common.cpp
     src/context.cpp
     src/data/engh_huber_2001.cpp
+    src/geometry/expected_atoms.cpp
     src/geometry/measure.cpp
     src/geometry/targets.cpp
     src/json.cpp

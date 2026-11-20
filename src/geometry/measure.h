@@ -34,6 +34,27 @@ double torsion_degrees(const OEChem::OEMolBase& mol, const OEChem::OEAtomBase* a
                        const OEChem::OEAtomBase* b, const OEChem::OEAtomBase* c,
                        const OEChem::OEAtomBase* d);
 
+/// \brief Torsion through four points in degrees, in (-180, 180], IUPAC sign convention.
+double torsion_degrees(const std::array<double, 3>& a, const std::array<double, 3>& b,
+                       const std::array<double, 3>& c, const std::array<double, 3>& d);
+
+/// \brief Distance between two points, in angstroms.
+double point_distance(const std::array<double, 3>& a, const std::array<double, 3>& b);
+
+/// \brief Place a point d from three reference points.
+///
+/// d is \p bond from c, the angle b-c-d is \p angle, and the torsion a-b-c-d
+/// is \p torsion (degrees, the sign convention of torsion_degrees). The
+/// construction is the one cctbx's cbetadev.py uses to build an ideal C-beta.
+std::array<double, 3> place_atom(const std::array<double, 3>& a, const std::array<double, 3>& b,
+                                 const std::array<double, 3>& c, double bond, double angle,
+                                 double torsion);
+
+/// \brief Signed volume (a - center) . [(b - center) x (c - center)], in cubic angstroms.
+double chiral_volume(const OEChem::OEMolBase& mol, const OEChem::OEAtomBase* center,
+                     const OEChem::OEAtomBase* a, const OEChem::OEAtomBase* b,
+                     const OEChem::OEAtomBase* c);
+
 /// \brief The peptide successor of residue i, if it has one.
 ///
 /// Residue j is the successor when it is the next entry in the residue

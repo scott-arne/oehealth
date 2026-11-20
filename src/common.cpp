@@ -122,4 +122,11 @@ void validate_thresholds(const std::string& what, double warning, double error) 
     }
 }
 
+void validate_severity(const std::string& what, Severity severity) {
+    if (severity != Severity::INFO && severity != Severity::WARNING &&
+        severity != Severity::ERROR) {
+        throw std::invalid_argument(what + " must be INFO, WARNING, or ERROR");
+    }
+}
+
 } // namespace OEHEALTH
