@@ -3,6 +3,7 @@
 #include "common.h"
 #include "geometry/measure.h"
 
+#include <cmath>
 #include <utility>
 
 namespace OEHEALTH {
@@ -32,9 +33,14 @@ AssessmentResult CaChiralityAssessment::Assess(const StructureContext& ctx) cons
         if (nitrogen == nullptr || alpha == nullptr || carbon == nullptr || beta == nullptr) {
             continue;
         }
-        ++n_assessed;
         const double volume =
             geometry::chiral_volume(ctx.GetMolecule(), alpha, nitrogen, carbon, beta);
+        // A non-finite volume (from non-finite coordinates) is not a
+        // measurement: skip it like a missing atom rather than call it inverted.
+        if (!std::isfinite(volume)) {
+            continue;
+        }
+        ++n_assessed;
         if (volume >= 0.0) {
             continue;
         }

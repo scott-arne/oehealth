@@ -4,6 +4,7 @@
 #include "oehealth/context.h"
 #include "test_helpers.h"
 
+#include <cmath>
 #include <string>
 
 namespace OEHEALTH::test {
@@ -67,6 +68,21 @@ TEST(CaChiralityAssessment, FirstAlternateCbetaIsMeasured) {
     const AssessmentResult result = CaChiralityAssessment().Run(mol);
     EXPECT_TRUE(result.findings.empty());
     EXPECT_EQ(metric(result, "n_assessed"), 42.0);
+}
+
+TEST(CaChiralityAssessment, NonFiniteCoordinatesAreSkipped) {
+    OEChem::OEGraphMol mol;
+    read_crambin(mol);
+    OEChem::OEAtomBase* beta = find_atom(mol, 45, "CB");
+    ASSERT_NE(beta, nullptr);
+    std::array<double, 3> xyz = coords(mol, beta);
+    xyz[0] = std::nan("");
+    set_coords(mol, beta, xyz);
+    const AssessmentResult result = CaChiralityAssessment().Run(mol);
+    EXPECT_EQ(metric(result, "n_assessed"), 41.0);
+    EXPECT_EQ(metric(result, "n_inverted"), 0.0);
+    EXPECT_TRUE(result.findings.empty());
+    EXPECT_EQ(result.status, Status::PASS);
 }
 
 TEST(CaChiralityAssessment, NonStandardResiduesAreLeftOut) {
