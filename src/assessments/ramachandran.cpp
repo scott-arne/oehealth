@@ -5,6 +5,7 @@
 
 #include <oebio.h>
 
+#include <cmath>
 #include <utility>
 
 namespace OEHEALTH {
@@ -80,6 +81,12 @@ AssessmentResult RamachandranAssessment::Assess(const StructureContext& ctx) con
         // A residue with alternate CA atoms is classified from its first CA, as the bond and
         // angle checks use the first atom of each name; the old constructor skipped it.
         const OEBio::OERamachandranAnalysis analysis(alpha);
+        // peptide_predecessor and peptide_successor reject an infinite C-N distance, so
+        // backbone_torsions_defined never sees the infinite neighbor, while OEBio still
+        // links the residues and reports a NaN angle that it files as an outlier.
+        if (!std::isfinite(analysis.GetPhi()) || !std::isfinite(analysis.GetPsi())) {
+            continue;
+        }
         const unsigned int category = analysis.GetRamaCategory();
         if (category == OEBio::OERamaCategory::Favored) {
             ++n_favored;

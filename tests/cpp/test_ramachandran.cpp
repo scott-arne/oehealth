@@ -8,6 +8,8 @@
 #include <array>
 #include <cstdio>
 #include <fstream>
+#include <initializer_list>
+#include <limits>
 #include <string>
 
 namespace OEHEALTH::test {
@@ -189,6 +191,48 @@ TEST(RamachandranAssessment, UndefinedTorsionIsNotClassified) {
     for (const Finding& finding : result.findings) {
         EXPECT_FALSE(mentions_atom(finding, alpha)) << finding.message;
     }
+}
+
+namespace {
+
+// Moves one backbone atom of crambin to infinity and checks that every residue whose phi or
+// psi uses it is left out of the assessment and out of the findings.
+void expect_infinite_atom_excludes(int atom_residue, const char* atom_name,
+                                   std::initializer_list<int> affected) {
+    OEChem::OEGraphMol plain;
+    read_crambin(plain);
+    const AssessmentResult baseline = RamachandranAssessment().Run(plain);
+
+    OEChem::OEGraphMol mol;
+    read_crambin(mol);
+    OEChem::OEAtomBase* moved = find_atom(mol, atom_residue, atom_name);
+    ASSERT_NE(moved, nullptr);
+    auto xyz = coords(mol, moved);
+    xyz[0] = std::numeric_limits<double>::infinity();
+    set_coords(mol, moved, xyz);
+
+    const AssessmentResult result = RamachandranAssessment().Run(mol);
+    EXPECT_EQ(metric(result, "n_assessed"),
+              metric(baseline, "n_assessed") - static_cast<double>(affected.size()));
+    for (const int residue : affected) {
+        const OEChem::OEAtomBase* alpha = find_atom(mol, residue, "CA");
+        ASSERT_NE(alpha, nullptr);
+        for (const Finding& finding : result.findings) {
+            EXPECT_FALSE(mentions_atom(finding, alpha)) << finding.message;
+        }
+    }
+}
+
+} // namespace
+
+TEST(RamachandranAssessment, InfinitePredecessorCarbonIsNotClassified) {
+    // C of residue 9 enters the psi of residue 9 and the phi of residue 10.
+    expect_infinite_atom_excludes(9, "C", {9, 10});
+}
+
+TEST(RamachandranAssessment, InfiniteSuccessorNitrogenIsNotClassified) {
+    // N of residue 11 enters the psi of residue 10 and the phi of residue 11.
+    expect_infinite_atom_excludes(11, "N", {10, 11});
 }
 
 } // namespace OEHEALTH::test
