@@ -66,7 +66,13 @@ AssessmentResult CbetaDeviationAssessment::Assess(const StructureContext& ctx) c
         finding.severity = Severity::WARNING;
         finding.atoms = {make_atom_ref(alpha), make_atom_ref(beta)};
         finding.deviation = deviation;
-        finding.details = {{"dihedral", geometry::torsion_degrees(n_xyz, ca_xyz, ideal, cb_xyz)}};
+        // With CB on the line through CA and the ideal point (CB on top of CA,
+        // say) the dihedral is undefined: report the deviation without it
+        // rather than a value made of rounding noise.
+        if (geometry::torsion_defined(n_xyz, ca_xyz, ideal, cb_xyz)) {
+            finding.details = {
+                {"dihedral", geometry::torsion_degrees(n_xyz, ca_xyz, ideal, cb_xyz)}};
+        }
         finding.message = residue_label(finding.atoms[0]) + " CB deviates " +
                           format_fixed(deviation, 3) + " A from its ideal position";
         result.findings.push_back(std::move(finding));

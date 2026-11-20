@@ -150,6 +150,21 @@ TEST(CbetaDeviationAssessment, StretchedCbetaIsAnOutlier) {
     EXPECT_EQ(metric(result, "n_outliers"), 1.0);
 }
 
+TEST(CbetaDeviationAssessment, UndefinedDihedralIsLeftOut) {
+    OEChem::OEGraphMol mol;
+    read_crambin(mol);
+    // CB on top of CA lies on the line through CA and the ideal point, where
+    // the N-CA-ideal-CB dihedral is undefined; the deviation is still real.
+    OEChem::OEAtomBase* cb = find_atom(mol, 45, "CB");
+    ASSERT_NE(cb, nullptr);
+    set_coords(mol, cb, coords(mol, find_atom(mol, 45, "CA")));
+    const AssessmentResult result = CbetaDeviationAssessment().Run(mol);
+    ASSERT_EQ(result.findings.size(), 1U);
+    EXPECT_GE(result.findings[0].deviation, 1.4);
+    EXPECT_TRUE(result.findings[0].details.empty());
+    EXPECT_EQ(result.status, Status::WARN);
+}
+
 TEST(CbetaDeviationAssessment, DeviationExactlyAtThresholdIsAnOutlier) {
     OEChem::OEMol at(OEChem::OEMCMolType::DoubleCartesian);
     make_ala_with_offset(at, 0.25);
