@@ -254,16 +254,22 @@ with conformer B. Every finding has severity ERROR.
 - `nonfinite_coordinates`: one finding per atom with a NaN or infinite x,
   y or z. `atoms` = [the atom]; message `<atom path> has non-finite
   coordinates`, for example "A ARG 10 CA has non-finite coordinates". Such
-  atoms are left out of the two tests below.
+  atoms are left out of the distance test (`coincident_atoms`) but still
+  take part in the name test (`duplicate_atom_name`), which does not use
+  coordinates.
 - `duplicate_atom_name`: within one entry of the residue table, the atoms
   that share a non-empty trimmed name and conflict with at least one other
-  atom of that name form a group, and each group gives one finding.
-  `atoms` = the group in molecule order; `observed` = the largest distance
-  between two conflicting atoms of the group in Å (0 for an exact copy);
+  atom of that name form a group, and each group gives one finding,
+  whatever the atoms' coordinates. `atoms` = the group in molecule order;
+  `observed` = the largest distance between two conflicting atoms of the
+  group that both have finite coordinates, in Å (0 for an exact copy);
   message `<residue label> has <n> atoms named <name> (largest separation
   <d> A)`, the distance with 3 decimals, for example "A ARG 10 has 2 atoms
-  named CA (largest separation 0.000 A)". Atoms with an empty name, as in
-  molecules read from SDF or built in code, are never duplicates.
+  named CA (largest separation 0.000 A)". When no such pair has finite
+  coordinates, `observed` is left unset (NaN, written as `null` in JSON)
+  and the message ends `(separation undefined)` instead. Atoms with an
+  empty name, as in molecules read from SDF or built in code, are never
+  duplicates.
 - `coincident_atoms`: two conflicting atoms closer than
   `coincident_distance` form a close pair, unless both belong to one
   `duplicate_atom_name` group, which already reports them. Close pairs that
@@ -522,7 +528,11 @@ C++ tests (GoogleTest), one file per assessment, on crambin
   atom under alternate locations A and B (read with the ALTLOC flavor) at
   one position give no finding; a blank copy beside an A copy gives a
   `duplicate_atom_name` finding. A NaN coordinate gives one
-  `nonfinite_coordinates` finding, and that atom is in no other finding.
+  `nonfinite_coordinates` finding and keeps that atom out of every
+  `coincident_atoms` finding; a copied CA whose copy has a NaN coordinate
+  gives both a `nonfinite_coordinates` finding and a `duplicate_atom_name`
+  finding with `observed` unset and "(separation undefined)" in its
+  message.
   Two atoms with empty names in one residue give no duplicate finding.
   The scope covers every atom: a water oxygen (residue HOH) added onto a
   protein atom gives a `coincident_atoms` finding across residues, and,
