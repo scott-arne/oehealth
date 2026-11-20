@@ -167,4 +167,28 @@ TEST(RamachandranAssessment, NothingToClassifyIsNotApplicable) {
     EXPECT_FALSE(result.message.empty());
 }
 
+TEST(RamachandranAssessment, UndefinedTorsionIsNotClassified) {
+    OEChem::OEGraphMol plain;
+    read_crambin(plain);
+    const AssessmentResult baseline = RamachandranAssessment().Run(plain);
+
+    OEChem::OEGraphMol mol;
+    read_crambin(mol);
+    // N on top of CA leaves the phi of ARG 10 undefined.
+    OEChem::OEAtomBase* nitrogen = find_atom(mol, 10, "N");
+    OEChem::OEAtomBase* alpha = find_atom(mol, 10, "CA");
+    ASSERT_NE(nitrogen, nullptr);
+    ASSERT_NE(alpha, nullptr);
+    set_coords(mol, nitrogen, coords(mol, alpha));
+    // OEBio still classifies the residue, reading the undefined phi as 0 degrees.
+    ASSERT_NE(OEBio::OERamachandranAnalysis(alpha).GetRamaCategory(),
+              OEBio::OERamaCategory::Unknown);
+
+    const AssessmentResult result = RamachandranAssessment().Run(mol);
+    EXPECT_EQ(metric(result, "n_assessed"), metric(baseline, "n_assessed") - 1.0);
+    for (const Finding& finding : result.findings) {
+        EXPECT_FALSE(mentions_atom(finding, alpha)) << finding.message;
+    }
+}
+
 } // namespace OEHEALTH::test

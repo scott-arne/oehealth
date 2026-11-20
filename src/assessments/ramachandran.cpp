@@ -1,6 +1,7 @@
 #include "oehealth/assessments/ramachandran.h"
 
 #include "common.h"
+#include "geometry/measure.h"
 
 #include <oebio.h>
 
@@ -11,6 +12,40 @@ namespace OEHEALTH {
 namespace {
 
 constexpr double RADIANS_TO_DEGREES = 180.0 / 3.14159265358979323846;
+
+// Whether residue i's phi and psi are defined, checking each torsion whose atoms
+// are found. OEBio reads an undefined torsion (coincident or collinear atoms) as
+// 0 degrees, which would place the residue at an arbitrary point of the plot.
+// A torsion whose atoms are not found is left to OEBio, which then returns
+// Unknown, as before.
+bool backbone_torsions_defined(const StructureContext& ctx, std::size_t i) {
+    const auto& residues = ctx.GetResidues();
+    const ResidueInfo& residue = residues[i];
+    const OEChem::OEAtomBase* nitrogen = residue.FindAtom("N");
+    const OEChem::OEAtomBase* alpha = residue.FindAtom("CA");
+    const OEChem::OEAtomBase* carbon = residue.FindAtom("C");
+    if (nitrogen == nullptr || alpha == nullptr || carbon == nullptr) {
+        return true;
+    }
+    const OEChem::OEMolBase& mol = ctx.GetMolecule();
+    const auto n_xyz = geometry::coordinates(mol, nitrogen);
+    const auto ca_xyz = geometry::coordinates(mol, alpha);
+    const auto c_xyz = geometry::coordinates(mol, carbon);
+    // peptide_predecessor and peptide_successor guarantee C(h) and N(j) exist.
+    if (const auto h = geometry::peptide_predecessor(ctx, i)) {
+        const auto prev_c = geometry::coordinates(mol, residues[*h].FindAtom("C"));
+        if (!geometry::torsion_defined(prev_c, n_xyz, ca_xyz, c_xyz)) {
+            return false;
+        }
+    }
+    if (const auto j = geometry::peptide_successor(ctx, i)) {
+        const auto next_n = geometry::coordinates(mol, residues[*j].FindAtom("N"));
+        if (!geometry::torsion_defined(n_xyz, ca_xyz, c_xyz, next_n)) {
+            return false;
+        }
+    }
+    return true;
+}
 
 } // namespace
 
@@ -30,12 +65,14 @@ AssessmentResult RamachandranAssessment::Assess(const StructureContext& ctx) con
     std::size_t n_favored = 0;
     std::size_t n_allowed = 0;
     std::size_t n_outliers = 0;
-    for (const ResidueInfo& residue : ctx.GetResidues()) {
+    const auto& residues = ctx.GetResidues();
+    for (std::size_t i = 0; i < residues.size(); ++i) {
+        const ResidueInfo& residue = residues[i];
         if (!residue.is_standard_amino_acid) {
             continue;
         }
         const OEChem::OEAtomBase* alpha = residue.FindAtom("CA");
-        if (alpha == nullptr) {
+        if (alpha == nullptr || !backbone_torsions_defined(ctx, i)) {
             continue;
         }
         // The (mol, residue) constructor agrees for structures without alternate locations
