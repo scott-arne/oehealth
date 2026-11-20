@@ -20,8 +20,9 @@ struct ChainBreakOptions {
 /// present, is checked. The pair is a break, code "chain_break", when the C-N
 /// distance is at least 2.5 angstroms, the cutoff the geometry checks use to
 /// decide that two residues are linked. Pairs with C(i) or N(i+1) missing are
-/// not judged; MissingAtomAssessment reports the atom. A numbering gap alone
-/// is not a break.
+/// not judged; MissingAtomAssessment reports the atom. A pair whose C-N
+/// distance is not finite (non-finite coordinates) is skipped and not counted.
+/// A numbering gap alone is not a break.
 class ChainBreakAssessment : public Assessment {
 public:
     /// \throws std::invalid_argument if finding_severity is not INFO, WARNING, or ERROR.

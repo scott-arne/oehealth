@@ -3,6 +3,7 @@
 #include "common.h"
 #include "geometry/measure.h"
 
+#include <cmath>
 #include <utility>
 
 namespace OEHEALTH {
@@ -39,10 +40,17 @@ AssessmentResult ChainBreakAssessment::Assess(const StructureContext& ctx) const
         if (carbon == nullptr || nitrogen == nullptr) {
             continue;
         }
-        ++n_checked;
         const double gap = geometry::distance(ctx.GetMolecule(), carbon, nitrogen);
+        // A non-finite distance (from non-finite coordinates) is not a
+        // measurement: skip it like a missing atom rather than call it a break.
+        // Such a pair is then neither linked nor broken.
+        if (!std::isfinite(gap)) {
+            continue;
+        }
+        ++n_checked;
         // A plain comparison, without THRESHOLD_TOLERANCE, keeps this the exact
-        // complement of peptide_successor, so no pair is both linked and broken.
+        // complement of peptide_successor for finite distances, so no pair is
+        // both linked and broken.
         if (gap < geometry::PEPTIDE_BOND_CUTOFF) {
             continue;
         }

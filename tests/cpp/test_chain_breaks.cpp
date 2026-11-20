@@ -7,6 +7,7 @@
 #include "test_helpers.h"
 
 #include <array>
+#include <cmath>
 #include <stdexcept>
 #include <string>
 
@@ -118,6 +119,21 @@ TEST(ChainBreakAssessment, MissingNitrogenIsNotABreak) {
     const AssessmentResult missing = MissingAtomAssessment().Run(mol);
     ASSERT_EQ(missing.findings.size(), 1U);
     EXPECT_EQ(missing.findings[0].message, "A THR 21 missing N");
+}
+
+TEST(ChainBreakAssessment, NonFiniteCoordinatesAreSkipped) {
+    OEChem::OEGraphMol mol;
+    read_crambin(mol);
+    OEChem::OEAtomBase* nitrogen = find_atom(mol, 21, "N");
+    ASSERT_NE(nitrogen, nullptr);
+    std::array<double, 3> xyz = coords(mol, nitrogen);
+    xyz[0] = std::nan("");
+    set_coords(mol, nitrogen, xyz);
+    const AssessmentResult result = ChainBreakAssessment().Run(mol);
+    EXPECT_EQ(metric(result, "n_links_checked"), 44.0);
+    EXPECT_EQ(metric(result, "n_breaks"), 0.0);
+    EXPECT_TRUE(result.findings.empty());
+    EXPECT_EQ(result.status, Status::PASS);
 }
 
 TEST(ChainBreakAssessment, NumberingGapAloneIsNotABreak) {
