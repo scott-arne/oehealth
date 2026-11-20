@@ -1,0 +1,67 @@
+#include "oehealth/assessments/ca_chirality.h"
+
+#include "common.h"
+#include "geometry/measure.h"
+
+#include <utility>
+
+namespace OEHEALTH {
+
+CaChiralityAssessment::CaChiralityAssessment() = default;
+
+std::string CaChiralityAssessment::GetName() const { return "ca_chirality"; }
+
+std::string CaChiralityAssessment::GetDescription() const {
+    return "Reports CA atoms of standard amino acids modeled with inverted (D) chirality.";
+}
+
+AssessmentResult CaChiralityAssessment::Assess(const StructureContext& ctx) const {
+    AssessmentResult result;
+    result.assessment = GetName();
+
+    std::size_t n_assessed = 0;
+    std::size_t n_inverted = 0;
+    for (const ResidueInfo& residue : ctx.GetResidues()) {
+        if (!residue.is_standard_amino_acid || residue.name == "GLY") {
+            continue;
+        }
+        const OEChem::OEAtomBase* nitrogen = residue.FindAtom("N");
+        const OEChem::OEAtomBase* alpha = residue.FindAtom("CA");
+        const OEChem::OEAtomBase* carbon = residue.FindAtom("C");
+        const OEChem::OEAtomBase* beta = residue.FindAtom("CB");
+        if (nitrogen == nullptr || alpha == nullptr || carbon == nullptr || beta == nullptr) {
+            continue;
+        }
+        ++n_assessed;
+        const double volume =
+            geometry::chiral_volume(ctx.GetMolecule(), alpha, nitrogen, carbon, beta);
+        if (volume >= 0.0) {
+            continue;
+        }
+        ++n_inverted;
+        Finding finding;
+        finding.code = "ca_chirality_inverted";
+        finding.severity = Severity::ERROR;
+        finding.atoms = {make_atom_ref(nitrogen), make_atom_ref(alpha), make_atom_ref(carbon),
+                         make_atom_ref(beta)};
+        finding.observed = volume;
+        finding.message = residue_label(finding.atoms[1]) + " CA chiral volume " +
+                          format_fixed(volume, 2) +
+                          " A^3 is negative (D form modeled for an L amino acid)";
+        result.findings.push_back(std::move(finding));
+    }
+
+    result.metrics = {
+        {"n_assessed", static_cast<double>(n_assessed)},
+        {"n_inverted", static_cast<double>(n_inverted)},
+    };
+    if (n_assessed == 0) {
+        result.status = Status::NOT_APPLICABLE;
+        result.message = "no standard amino-acid residues with N, CA, C, and CB atoms";
+        return result;
+    }
+    result.status = status_from_findings(result.findings);
+    return result;
+}
+
+} // namespace OEHEALTH

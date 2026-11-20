@@ -63,6 +63,7 @@ set(OEHEALTH_SOURCES
     src/assessment.cpp
     src/assessments/bond_angles.cpp
     src/assessments/bond_lengths.cpp
+    src/assessments/ca_chirality.cpp
     src/assessments/chain_breaks.cpp
     src/assessments/clashes.cpp
     src/assessments/geometry_outliers.cpp
