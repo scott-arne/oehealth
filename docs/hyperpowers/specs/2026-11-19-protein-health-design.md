@@ -453,12 +453,21 @@ undefined. Phi is the torsion C(h)–N–CA–C, with h the residue's
 `peptide_predecessor`, and psi the torsion N–CA–C–N(j), with j its
 `peptide_successor`; the atoms come from `ResidueInfo::FindAtom`, and each
 torsion whose four atoms are found is checked with
-`geometry::torsion_defined`. A torsion whose neighbour or atoms are not
-found is not checked, and OEBio's classification stands, as before (OEBio
-returns category Unknown, which is not counted, when it lacks the atoms).
-Coincident atoms always fall within the peptide cutoff, so a torsion they
-make undefined is always checked. Before this, OEBio read an undefined
-torsion as 0° and could report the residue as an outlier at phi 0, psi 0.
+`geometry::torsion_defined`. OEBio finds the neighbouring residue through
+bonds, at any distance, so each torsion is also checked through a C bonded
+to N that belongs to the previous residue in the residue table and an N
+bonded to C that belongs to the next one, both in the same chain. The walk
+stops at the adjacent residue, so an unrelated bond does not decide a
+defined torsion; a bonded neighbour out of table order is caught only by
+the distance-based lookup. A residue for which OEBio reports a non-finite
+phi or psi is also left out: OEBio links a neighbour with an infinite
+coordinate, which `peptide_predecessor` and `peptide_successor` reject. A
+torsion whose neighbour or atoms are not found is not checked, and OEBio's
+classification stands, as before (OEBio returns category Unknown, which is
+not counted, when it lacks the atoms). Coincident atoms always fall within
+the peptide cutoff, so a torsion they make undefined is always checked.
+Before this, OEBio read an undefined torsion as an arbitrary angle and
+could report the residue as an outlier at a meaningless phi and psi.
 
 ### The `protein_health` suite
 

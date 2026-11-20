@@ -73,14 +73,6 @@ std::vector<OEChem::OEAtomBase*> atoms_named(OEChem::OEMolBase& mol, int residue
     return found;
 }
 
-std::size_t count_code(const AssessmentResult& result, const std::string& code) {
-    std::size_t n = 0;
-    for (const Finding& finding : result.findings) {
-        n += finding.code == code ? 1 : 0;
-    }
-    return n;
-}
-
 } // namespace
 
 TEST(AtomIntegrityAssessment, DefaultsAndName) {

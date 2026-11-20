@@ -8,8 +8,9 @@ This project provides a C++ library with Python bindings built using SWIG and
 
 The first assessments check protein structures: bond lengths and bond angles
 against Engh & Huber (2001) targets, atom clashes, valence, and Ramachandran
-outliers. Health checks report missing heavy atoms, chain breaks, cis and
-twisted peptides, CA atoms modeled in the D form, and C-beta deviation.
+outliers. Health checks report missing heavy atoms, coincident or duplicated
+atoms and non-finite coordinates, chain breaks, cis and twisted peptides, CA
+atoms modeled in the D form, and C-beta deviation.
 Assessments combine into suites, and every result serializes to JSON.
 
 ## Prerequisites

@@ -191,6 +191,15 @@ TEST(ProteinHealthSuite, NonFiniteCoordinateIsReportedOnceAndBreaksNothing) {
     for (const char* name : {"bond_lengths", "bond_angles"}) {
         EXPECT_TRUE(std::isfinite(metric(child_named(geometry, name), "rmsz"))) << name;
     }
+    // The suite turns an exception into an ERROR child, so every child, nested ones too,
+    // must have finished.
+    for (const AssessmentResult& child : result.children) {
+        EXPECT_NE(child.status, Status::ERROR) << child.assessment << ": " << child.message;
+        for (const AssessmentResult& grandchild : child.children) {
+            EXPECT_NE(grandchild.status, Status::ERROR)
+                << grandchild.assessment << ": " << grandchild.message;
+        }
+    }
 }
 
 } // namespace OEHEALTH::test

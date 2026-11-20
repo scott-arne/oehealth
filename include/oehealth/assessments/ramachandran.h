@@ -9,10 +9,10 @@ namespace OEHEALTH {
 /// Ramachandran analysis.
 ///
 /// Residues without a CA atom, residues whose phi or psi is undefined
-/// (coincident or collinear backbone atoms, or non-finite coordinates, which
-/// OEBio would read as 0 degrees), and residues OEBio cannot classify (termini
-/// and chain breaks) are not assessed. Each Outlier is a WARNING finding,
-/// code "ramachandran_outlier".
+/// (coincident or collinear backbone atoms, which OEBio reads as an arbitrary
+/// angle, or a non-finite coordinate, for which it reports NaN), and residues
+/// OEBio cannot classify (termini and chain breaks) are not assessed. Each
+/// Outlier is a WARNING finding, code "ramachandran_outlier".
 class RamachandranAssessment : public Assessment {
 public:
     RamachandranAssessment();
