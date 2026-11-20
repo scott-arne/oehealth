@@ -240,4 +240,72 @@ TEST(GeometryAssessments, EmptyAndNonProteinMoleculesAreNotApplicable) {
     EXPECT_EQ(metric(result, "n_assessed"), 0.0);
 }
 
+TEST(GeometryAssessments, CoincidentAtomsKeepTheirBondButLoseTheirAngles) {
+    OEChem::OEGraphMol mol;
+    read_crambin(mol);
+    OEChem::OEAtomBase* alpha = find_atom(mol, 10, "CA");
+    OEChem::OEAtomBase* beta = find_atom(mol, 10, "CB");
+    ASSERT_NE(alpha, nullptr);
+    ASSERT_NE(beta, nullptr);
+    set_coords(mol, beta, coords(mol, alpha));
+
+    // A bond length of zero is a real measurement and stays an outlier.
+    const AssessmentResult lengths = BondLengthAssessment().Run(mol);
+    EXPECT_EQ(metric(lengths, "n_assessed"), 337.0);
+    bool zero_bond_reported = false;
+    for (const Finding& finding : lengths.findings) {
+        if (mentions_atom(finding, alpha) && mentions_atom(finding, beta)) {
+            zero_bond_reported = true;
+            EXPECT_EQ(finding.severity, Severity::ERROR);
+            EXPECT_DOUBLE_EQ(finding.observed, 0.0);
+        }
+    }
+    EXPECT_TRUE(zero_bond_reported);
+
+    // N-CA-CB, CB-CA-C, and CA-CB-CG each have an arm of zero length.
+    const AssessmentResult angles = BondAngleAssessment().Run(mol);
+    EXPECT_EQ(metric(angles, "n_assessed"), 455.0);
+    for (const Finding& finding : angles.findings) {
+        EXPECT_FALSE(mentions_atom(finding, alpha) && mentions_atom(finding, beta))
+            << finding.message;
+    }
+    EXPECT_TRUE(std::isfinite(metric(angles, "rmsz")));
+}
+
+TEST(GeometryAssessments, NonFiniteCoordinatesAreSkipped) {
+    OEChem::OEGraphMol mol;
+    read_crambin(mol);
+    OEChem::OEAtomBase* beta = find_atom(mol, 21, "CB");
+    ASSERT_NE(beta, nullptr);
+    set_x_nan(mol, beta);
+
+    // CA-CB, CB-OG1, and CB-CG2 of THR 21.
+    const AssessmentResult lengths = BondLengthAssessment().Run(mol);
+    EXPECT_EQ(metric(lengths, "n_assessed"), 334.0);
+    // N-CA-CB, CB-CA-C, CA-CB-OG1, CA-CB-CG2, and OG1-CB-CG2.
+    const AssessmentResult angles = BondAngleAssessment().Run(mol);
+    EXPECT_EQ(metric(angles, "n_assessed"), 453.0);
+    for (const AssessmentResult* result : {&lengths, &angles}) {
+        EXPECT_TRUE(std::isfinite(metric(*result, "rmsz"))) << result->assessment;
+        EXPECT_TRUE(std::isfinite(metric(*result, "max_abs_z"))) << result->assessment;
+        for (const Finding& finding : result->findings) {
+            EXPECT_FALSE(mentions_atom(finding, beta)) << finding.message;
+        }
+    }
+}
+
+TEST(GeometryAssessments, NoMeasurableTermIsNotApplicable) {
+    OEChem::OEGraphMol mol;
+    read_crambin(mol);
+    set_all_x_nan(mol);
+    for (const AssessmentResult& result :
+         {BondLengthAssessment().Run(mol), BondAngleAssessment().Run(mol)}) {
+        EXPECT_EQ(result.status, Status::NOT_APPLICABLE) << result.assessment;
+        EXPECT_EQ(result.message, "no standard amino-acid terms could be measured");
+        EXPECT_EQ(metric(result, "n_assessed"), 0.0);
+        EXPECT_EQ(metric(result, "n_outliers"), 0.0);
+        EXPECT_TRUE(result.findings.empty());
+    }
+}
+
 } // namespace OEHEALTH::test

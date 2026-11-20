@@ -5,6 +5,7 @@
 
 #include <array>
 #include <cmath>
+#include <limits>
 
 namespace OEHEALTH::test {
 
@@ -94,6 +95,21 @@ TEST(Measure, TorsionDefinedRejectsCollinearAndNonFinitePoints) {
     // coincident points
     EXPECT_FALSE(geometry::torsion_defined(a, b, b, d));
     EXPECT_FALSE(geometry::torsion_defined(a, b, c, {std::nan(""), 1.4, 0.0}));
+}
+
+TEST(Measure, AngleDefinedRejectsCoincidentAndNonFinitePoints) {
+    const std::array<double, 3> a{1.0, 0.0, 0.0};
+    const std::array<double, 3> b{0.0, 0.0, 0.0};
+    const std::array<double, 3> c{0.0, 1.0, 0.0};
+    EXPECT_TRUE(geometry::angle_defined(a, b, c));
+    // Collinear arms give a defined angle of 180 degrees.
+    EXPECT_TRUE(geometry::angle_defined(a, b, {-1.0, 0.0, 0.0}));
+    // An arm of zero length, at either end.
+    EXPECT_FALSE(geometry::angle_defined(b, b, c));
+    EXPECT_FALSE(geometry::angle_defined(a, b, b));
+    EXPECT_FALSE(geometry::angle_defined(a, b, {std::nan(""), 1.0, 0.0}));
+    EXPECT_FALSE(
+        geometry::angle_defined(a, {0.0, std::numeric_limits<double>::infinity(), 0.0}, c));
 }
 
 } // namespace OEHEALTH::test

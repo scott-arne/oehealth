@@ -43,6 +43,19 @@ double angle_degrees(const OEChem::OEMolBase& mol, const OEChem::OEAtomBase* a,
     return std::atan2(norm(cross(u, v)), dot(u, v)) * RADIANS_TO_DEGREES;
 }
 
+bool angle_defined(const Vec3& a, const Vec3& b, const Vec3& c) {
+    for (const Vec3* point : {&a, &b, &c}) {
+        for (const double value : *point) {
+            if (!std::isfinite(value)) {
+                return false;
+            }
+        }
+    }
+    // The shortest real bond is about 0.8 A, so 1e-6 only rejects coincident points.
+    constexpr double MIN_ARM_LENGTH = 1e-6;
+    return norm(subtract(a, b)) >= MIN_ARM_LENGTH && norm(subtract(c, b)) >= MIN_ARM_LENGTH;
+}
+
 double torsion_degrees(const OEChem::OEMolBase& mol, const OEChem::OEAtomBase* a,
                        const OEChem::OEAtomBase* b, const OEChem::OEAtomBase* c,
                        const OEChem::OEAtomBase* d) {

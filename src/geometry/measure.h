@@ -29,6 +29,14 @@ double distance(const OEChem::OEMolBase& mol, const OEChem::OEAtomBase* a,
 double angle_degrees(const OEChem::OEMolBase& mol, const OEChem::OEAtomBase* a,
                      const OEChem::OEAtomBase* b, const OEChem::OEAtomBase* c);
 
+/// \brief Whether the angle a-b-c, with b as the vertex, is defined.
+///
+/// False when any coordinate is not finite, or when a or c lies within
+/// 1e-6 A of b: an arm of zero length has no direction, and atan2(0, 0)
+/// would return an arbitrary 0 or 180 degrees depending on signed zeros.
+bool angle_defined(const std::array<double, 3>& a, const std::array<double, 3>& b,
+                   const std::array<double, 3>& c);
+
 /// \brief Torsion a-b-c-d in degrees, in (-180, 180], IUPAC sign convention.
 double torsion_degrees(const OEChem::OEMolBase& mol, const OEChem::OEAtomBase* a,
                        const OEChem::OEAtomBase* b, const OEChem::OEAtomBase* c,
@@ -54,6 +62,8 @@ double point_distance(const std::array<double, 3>& a, const std::array<double, 3
 /// d is \p bond from c, the angle b-c-d is \p angle, and the torsion a-b-c-d
 /// is \p torsion (degrees, the sign convention of torsion_degrees). The
 /// construction is the one cctbx's cbetadev.py uses to build an ideal C-beta.
+/// It needs b and c apart and a, b, c not collinear; otherwise there is no
+/// direction to build in and the result is NaN, which callers skip.
 std::array<double, 3> place_atom(const std::array<double, 3>& a, const std::array<double, 3>& b,
                                  const std::array<double, 3>& c, double bond, double angle,
                                  double torsion);

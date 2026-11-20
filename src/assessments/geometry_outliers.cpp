@@ -21,13 +21,31 @@ AssessmentResult assess_geometry_terms(const OEChem::OEMolBase& mol,
         return result;
     }
 
+    std::size_t n_assessed = 0;
     double sum_z2 = 0.0;
     double max_abs_z = 0.0;
     for (const geometry::GeometryTerm& term : terms) {
         const auto& atoms = term.atoms;
-        const double observed = atoms.size() == 2
-                                    ? geometry::distance(mol, atoms[0], atoms[1])
-                                    : geometry::angle_degrees(mol, atoms[0], atoms[1], atoms[2]);
+        double observed = 0.0;
+        if (atoms.size() == 2) {
+            observed = geometry::distance(mol, atoms[0], atoms[1]);
+        } else {
+            // An angle with a zero-length arm (coincident atoms) has no value;
+            // atan2(0, 0) would report an arbitrary 0 or 180 degrees.
+            if (!geometry::angle_defined(geometry::coordinates(mol, atoms[0]),
+                                         geometry::coordinates(mol, atoms[1]),
+                                         geometry::coordinates(mol, atoms[2]))) {
+                continue;
+            }
+            observed = geometry::angle_degrees(mol, atoms[0], atoms[1], atoms[2]);
+        }
+        // A non-finite value (from non-finite coordinates) is not a measurement:
+        // skip it like a missing atom rather than count it and make rmsz NaN.
+        // A bond length of zero is a real measurement and stays an outlier.
+        if (!std::isfinite(observed)) {
+            continue;
+        }
+        ++n_assessed;
         const double z = (observed - term.ideal) / term.sigma;
         const double abs_z = std::fabs(z);
         sum_z2 += z * z;
@@ -56,11 +74,17 @@ AssessmentResult assess_geometry_terms(const OEChem::OEMolBase& mol,
         result.findings.push_back(std::move(finding));
     }
 
-    const auto n_assessed = static_cast<double>(terms.size());
+    if (n_assessed == 0) {
+        result.status = Status::NOT_APPLICABLE;
+        result.message = "no standard amino-acid terms could be measured";
+        result.metrics = {{"n_assessed", 0.0}, {"n_outliers", 0.0}};
+        return result;
+    }
+    const auto total = static_cast<double>(n_assessed);
     result.metrics = {
-        {"n_assessed", n_assessed},
+        {"n_assessed", total},
         {"n_outliers", static_cast<double>(result.findings.size())},
-        {"rmsz", std::sqrt(sum_z2 / n_assessed)},
+        {"rmsz", std::sqrt(sum_z2 / total)},
         {"max_abs_z", max_abs_z},
     };
     result.status = status_from_findings(result.findings);

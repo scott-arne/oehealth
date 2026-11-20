@@ -69,6 +69,20 @@ inline void set_coords(OEChem::OEMolBase& mol, OEChem::OEAtomBase* atom,
     mol.SetCoords(atom, xyz.data());
 }
 
+/// Set an atom's x coordinate to NaN, keeping y and z.
+inline void set_x_nan(OEChem::OEMolBase& mol, OEChem::OEAtomBase* atom) {
+    std::array<double, 3> xyz = coords(mol, atom);
+    xyz[0] = std::nan("");
+    set_coords(mol, atom, xyz);
+}
+
+/// Set every atom's x coordinate to NaN, so that no measurement is defined.
+inline void set_all_x_nan(OEChem::OEMolBase& mol) {
+    for (OESystem::OEIter<OEChem::OEAtomBase> atom = mol.GetAtoms(); atom; ++atom) {
+        set_x_nan(mol, atom);
+    }
+}
+
 /// Delete an atom found by residue number and trimmed name; throws if there is none.
 inline void delete_atom(OEChem::OEMolBase& mol, int residue_number, const std::string& name) {
     OEChem::OEAtomBase* atom = find_atom(mol, residue_number, name);
