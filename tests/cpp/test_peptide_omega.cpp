@@ -162,4 +162,18 @@ TEST(PeptideOmegaAssessment, EmptyMoleculeIsNotApplicable) {
     EXPECT_EQ(metric(result, "n_twisted"), 0.0);
 }
 
+TEST(PeptideOmegaAssessment, UndefinedOmegaIsSkipped) {
+    for (const double x : {2.83, std::nan("")}) {
+        OEChem::OEMol mol(OEChem::OEMCMolType::DoubleCartesian);
+        add_atom(mol, OEChem::OEElemNo::C, "CA", "ALA", 1, -0.5, 1.4, 0.0);
+        add_atom(mol, OEChem::OEElemNo::C, "C", "ALA", 1, 0.0, 0.0, 0.0);
+        add_atom(mol, OEChem::OEElemNo::N, "N", "ALA", 2, 1.33, 0.0, 0.0);
+        add_atom(mol, OEChem::OEElemNo::C, "CA", "ALA", 2, x, 0.0, 0.0);
+        const AssessmentResult result = PeptideOmegaAssessment().Run(mol);
+        EXPECT_EQ(result.status, Status::NOT_APPLICABLE) << x;
+        EXPECT_EQ(metric(result, "n_peptides"), 0.0) << x;
+        EXPECT_TRUE(result.findings.empty()) << x;
+    }
+}
+
 } // namespace OEHEALTH::test

@@ -61,6 +61,23 @@ double torsion_degrees(const Vec3& a, const Vec3& b, const Vec3& c, const Vec3& 
     return degrees <= -180.0 ? 180.0 : degrees;
 }
 
+bool torsion_defined(const Vec3& a, const Vec3& b, const Vec3& c, const Vec3& d) {
+    for (const Vec3* point : {&a, &b, &c, &d}) {
+        for (const double value : *point) {
+            if (!std::isfinite(value)) {
+                return false;
+            }
+        }
+    }
+    // Each plane's normal is a parallelogram area in A^2; a real peptide's is
+    // about 1.8, so 1e-6 only rejects collinear or coincident points.
+    constexpr double MIN_PLANE_AREA = 1e-6;
+    const Vec3 b1 = subtract(b, a);
+    const Vec3 b2 = subtract(c, b);
+    const Vec3 b3 = subtract(d, c);
+    return norm(cross(b1, b2)) > MIN_PLANE_AREA && norm(cross(b2, b3)) > MIN_PLANE_AREA;
+}
+
 double point_distance(const Vec3& a, const Vec3& b) { return norm(subtract(a, b)); }
 
 Vec3 place_atom(const Vec3& a, const Vec3& b, const Vec3& c, double bond, double angle,

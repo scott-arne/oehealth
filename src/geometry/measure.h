@@ -38,6 +38,14 @@ double torsion_degrees(const OEChem::OEMolBase& mol, const OEChem::OEAtomBase* a
 double torsion_degrees(const std::array<double, 3>& a, const std::array<double, 3>& b,
                        const std::array<double, 3>& c, const std::array<double, 3>& d);
 
+/// \brief Whether the torsion through four points is defined.
+///
+/// False when any coordinate is not finite, or when a, b, c or b, c, d are
+/// collinear (coincident points included): there atan2(0, 0) would return an
+/// arbitrary 0 degrees.
+bool torsion_defined(const std::array<double, 3>& a, const std::array<double, 3>& b,
+                     const std::array<double, 3>& c, const std::array<double, 3>& d);
+
 /// \brief Distance between two points, in angstroms.
 double point_distance(const std::array<double, 3>& a, const std::array<double, 3>& b);
 

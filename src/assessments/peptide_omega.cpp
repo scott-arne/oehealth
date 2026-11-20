@@ -48,9 +48,18 @@ AssessmentResult PeptideOmegaAssessment::Assess(const StructureContext& ctx) con
         }
         const OEChem::OEAtomBase* carbon = first.FindAtom("C");
         const OEChem::OEAtomBase* nitrogen = second.FindAtom("N");
+        const auto& mol = ctx.GetMolecule();
+        const auto p1 = geometry::coordinates(mol, alpha_i);
+        const auto p2 = geometry::coordinates(mol, carbon);
+        const auto p3 = geometry::coordinates(mol, nitrogen);
+        const auto p4 = geometry::coordinates(mol, alpha_j);
+        // An undefined omega is not a measurement: skip it like a missing CA
+        // rather than let NaN or atan2(0, 0) read as cis.
+        if (!geometry::torsion_defined(p1, p2, p3, p4)) {
+            continue;
+        }
         ++n_peptides;
-        const double omega =
-            geometry::torsion_degrees(ctx.GetMolecule(), alpha_i, carbon, nitrogen, alpha_j);
+        const double omega = geometry::torsion_degrees(p1, p2, p3, p4);
         const double magnitude = std::fabs(omega);
         // Twisted includes both limits, within THRESHOLD_TOLERANCE as the other
         // checks' inclusive thresholds do: cis is strictly under 30 degrees and

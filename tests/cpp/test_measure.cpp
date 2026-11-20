@@ -81,4 +81,19 @@ TEST(Measure, MirroredCbetaInvertsTheChiralVolume) {
     EXPECT_NEAR(geometry::chiral_volume(mol, ca, n, c, cb), -before, 1e-3);
 }
 
+TEST(Measure, TorsionDefinedRejectsCollinearAndNonFinitePoints) {
+    const std::array<double, 3> a{-0.5, 1.4, 0.0};
+    const std::array<double, 3> b{0.0, 0.0, 0.0};
+    const std::array<double, 3> c{1.33, 0.0, 0.0};
+    const std::array<double, 3> d{1.83, 1.4, 0.0};
+    EXPECT_TRUE(geometry::torsion_defined(a, b, c, d));
+    // a, b, c collinear
+    EXPECT_FALSE(geometry::torsion_defined({-1.0, 0.0, 0.0}, b, c, d));
+    // b, c, d collinear
+    EXPECT_FALSE(geometry::torsion_defined(a, b, c, {2.83, 0.0, 0.0}));
+    // coincident points
+    EXPECT_FALSE(geometry::torsion_defined(a, b, b, d));
+    EXPECT_FALSE(geometry::torsion_defined(a, b, c, {std::nan(""), 1.4, 0.0}));
+}
+
 } // namespace OEHEALTH::test
