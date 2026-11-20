@@ -234,6 +234,55 @@ TEST(RamachandranAssessment, UndefinedTorsionThroughDistantBondedNeighbourIsNotC
     }
 }
 
+TEST(RamachandranAssessment, UnrelatedCrossResidueBondDoesNotExcludeDefinedTorsion) {
+    // C of residue 20 goes 3.0 A beyond N(10) on the CA-N line, so it is collinear with the
+    // phi atoms of residue 10 if it were taken as that residue's predecessor.
+    auto move_carbon = [](OEChem::OEGraphMol& mol) {
+        OEChem::OEAtomBase* far_carbon = find_atom(mol, 20, "C");
+        OEChem::OEAtomBase* nitrogen = find_atom(mol, 10, "N");
+        OEChem::OEAtomBase* alpha = find_atom(mol, 10, "CA");
+        ASSERT_NE(far_carbon, nullptr);
+        ASSERT_NE(nitrogen, nullptr);
+        ASSERT_NE(alpha, nullptr);
+        const auto n_xyz = coords(mol, nitrogen);
+        const auto ca_xyz = coords(mol, alpha);
+        std::array<double, 3> direction{};
+        double length = 0.0;
+        for (std::size_t k = 0; k < 3; ++k) {
+            direction[k] = n_xyz[k] - ca_xyz[k];
+            length += direction[k] * direction[k];
+        }
+        length = std::sqrt(length);
+        std::array<double, 3> xyz{};
+        for (std::size_t k = 0; k < 3; ++k) {
+            xyz[k] = n_xyz[k] + 3.0 * direction[k] / length;
+        }
+        set_coords(mol, far_carbon, xyz);
+    };
+
+    OEChem::OEGraphMol unbonded;
+    read_crambin(unbonded);
+    move_carbon(unbonded);
+    const AssessmentResult baseline = RamachandranAssessment().Run(unbonded);
+
+    OEChem::OEGraphMol mol;
+    read_crambin(mol);
+    move_carbon(mol);
+    OEChem::OEAtomBase* nitrogen = find_atom(mol, 10, "N");
+    OEChem::OEAtomBase* alpha = find_atom(mol, 10, "CA");
+    OEChem::OEAtomBase* far_carbon = find_atom(mol, 20, "C");
+    ASSERT_NE(nitrogen, nullptr);
+    ASSERT_NE(alpha, nullptr);
+    ASSERT_NE(far_carbon, nullptr);
+    ASSERT_NE(mol.NewBond(nitrogen, far_carbon, 1), nullptr);
+    // OEBio pairs residue 10 with residue 9, so its phi is unaffected by the extra bond.
+    ASSERT_NE(OEBio::OERamachandranAnalysis(alpha).GetRamaCategory(),
+              OEBio::OERamaCategory::Unknown);
+
+    const AssessmentResult result = RamachandranAssessment().Run(mol);
+    EXPECT_EQ(metric(result, "n_assessed"), metric(baseline, "n_assessed"));
+}
+
 namespace {
 
 // Moves one backbone atom of crambin to infinity and checks that every residue whose phi or

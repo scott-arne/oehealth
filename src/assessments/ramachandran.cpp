@@ -25,10 +25,12 @@ bool belongs_to(const ResidueInfo& residue, const OEChem::OEAtomBase* atom) {
 // an arbitrary point of the plot. A torsion whose atoms are not found is left to
 // OEBio, which then returns Unknown, as before.
 //
-// OEBio finds the neighboring residue through bonds, so each torsion is checked
-// through every bonded C (phi) and N (psi) of another residue, whatever their
-// distance. The peptide_predecessor and peptide_successor lookups cover structures
-// whose bonds were not perceived.
+// OEBio finds the neighboring residue through bonds, so each torsion is also checked
+// through a bonded C (phi) of the preceding residue and a bonded N (psi) of the next
+// residue in the same chain, whatever their distance. The walk is limited to the
+// adjacent residue because that is the neighbour OEBio pairs; an unrelated bond must
+// not decide a defined torsion. The peptide_predecessor and peptide_successor lookups
+// cover structures whose bonds were not perceived.
 bool backbone_torsions_defined(const StructureContext& ctx, std::size_t i) {
     const auto& residues = ctx.GetResidues();
     const ResidueInfo& residue = residues[i];
@@ -55,17 +57,26 @@ bool backbone_torsions_defined(const StructureContext& ctx, std::size_t i) {
             return false;
         }
     }
-    for (OESystem::OEIter<const OEChem::OEAtomBase> bonded = nitrogen->GetAtoms(); bonded;
-         ++bonded) {
-        if (trimmed_atom_name(bonded) == "C" && !belongs_to(residue, bonded) &&
-            !geometry::torsion_defined(geometry::coordinates(mol, bonded), n_xyz, ca_xyz, c_xyz)) {
-            return false;
+    if (i > 0 && residues[i - 1].chain_id == residue.chain_id) {
+        const ResidueInfo& previous = residues[i - 1];
+        for (OESystem::OEIter<const OEChem::OEAtomBase> bonded = nitrogen->GetAtoms(); bonded;
+             ++bonded) {
+            if (trimmed_atom_name(bonded) == "C" && belongs_to(previous, bonded) &&
+                !geometry::torsion_defined(geometry::coordinates(mol, bonded), n_xyz, ca_xyz,
+                                           c_xyz)) {
+                return false;
+            }
         }
     }
-    for (OESystem::OEIter<const OEChem::OEAtomBase> bonded = carbon->GetAtoms(); bonded; ++bonded) {
-        if (trimmed_atom_name(bonded) == "N" && !belongs_to(residue, bonded) &&
-            !geometry::torsion_defined(n_xyz, ca_xyz, c_xyz, geometry::coordinates(mol, bonded))) {
-            return false;
+    if (i + 1 < residues.size() && residues[i + 1].chain_id == residue.chain_id) {
+        const ResidueInfo& next = residues[i + 1];
+        for (OESystem::OEIter<const OEChem::OEAtomBase> bonded = carbon->GetAtoms(); bonded;
+             ++bonded) {
+            if (trimmed_atom_name(bonded) == "N" && belongs_to(next, bonded) &&
+                !geometry::torsion_defined(n_xyz, ca_xyz, c_xyz,
+                                           geometry::coordinates(mol, bonded))) {
+                return false;
+            }
         }
     }
     return true;
