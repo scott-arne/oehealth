@@ -8,7 +8,9 @@ This project provides a C++ library with Python bindings built using SWIG and
 
 The first assessments check protein structures: bond lengths and bond angles
 against Engh & Huber (2001) targets, atom clashes, valence, and Ramachandran
-outliers. Assessments combine into suites, and every result serializes to JSON.
+outliers. Health checks report missing heavy atoms, chain breaks, cis and
+twisted peptides, CA atoms modeled in the D form, and C-beta deviation.
+Assessments combine into suites, and every result serializes to JSON.
 
 ## Prerequisites
 
@@ -132,9 +134,22 @@ std::cout << OEHEALTH::to_json(result) << std::endl;
 
 Each assessment can also run on its own, for example
 `oehealth.ClashAssessment().Run(mol)`, and takes an options struct where it has
-thresholds (`BondLengthOptions`, `BondAngleOptions`, `ClashOptions`).
+settings (`BondLengthOptions`, `BondAngleOptions`, `ClashOptions`,
+`MissingAtomOptions`, `ChainBreakOptions`, `CbetaDeviationOptions`).
 Molecules are assessed as given: nothing is added or changed. The valence check
 needs implicit hydrogen counts, which OpenEye's readers assign by default.
+
+`make_protein_health_suite()` runs the `protein_geometry` suite and then five
+health checks: `missing_atoms`, `chain_breaks`, `peptide_omega` (cis and
+twisted peptides, classified as MolProbity's omegalyze does), `ca_chirality`,
+and `cbeta_deviation` (MolProbity's cbetadev construction and its 0.25 angstrom
+cutoff). Missing atoms and chain breaks are warnings by default, for screening
+a structure before docking or simulation.
+`make_protein_health_suite(oehealth.Severity_INFO)` lists them without changing
+the status, for validating a model. A structure read from a file can be passed
+as is; after deleting atoms in memory, call `oechem.OEAssignImplicitHydrogens`
+first, or the valence check reports the atom where a truncated side chain now
+ends.
 
 The clash check treats a hydrogen bonded to N or O and an N or O atom as a
 hydrogen-bond pair: it uses `hbond_contact_distance` (1.9 angstroms) instead of
@@ -180,7 +195,7 @@ oehealth/
         build_python.py             # Build distributable wheels
         generate_engh_huber.py      # Regenerate src/data/engh_huber_2001.cpp
     tests/
-        data/                       # 1crn.pdb and a standard_geometry.cif excerpt
+        data/                       # 1crn.pdb, a standard_geometry.cif excerpt, MolProbity output
         cpp/
             CMakeLists.txt          # C++ test build rules
             test_*.cpp              # C++ unit tests
