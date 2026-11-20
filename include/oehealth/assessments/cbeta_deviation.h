@@ -1,0 +1,39 @@
+#ifndef OEHEALTH_ASSESSMENTS_CBETA_DEVIATION_H
+#define OEHEALTH_ASSESSMENTS_CBETA_DEVIATION_H
+
+#include "oehealth/assessment.h"
+
+namespace OEHEALTH {
+
+/// \brief Settings for CbetaDeviationAssessment, in angstroms.
+struct CbetaDeviationOptions {
+    double warning_deviation = 0.25; ///< MolProbity's C-beta outlier cutoff.
+};
+
+/// \brief Reports CB atoms far from the position their backbone implies.
+///
+/// For each standard residue other than GLY with N, CA, C, and CB present,
+/// the ideal C-beta is built from N, CA, and C as MolProbity's cbetadev builds
+/// it, and the deviation is the distance from CB to that point. A deviation of
+/// at least warning_deviation is a WARNING finding, code "cbeta_deviation",
+/// with the N-CA-ideal-CB dihedral in its details. A residue with an inverted
+/// CA also deviates strongly; CaChiralityAssessment names that cause.
+class CbetaDeviationAssessment : public Assessment {
+public:
+    /// \throws std::invalid_argument if warning_deviation is NaN, infinite,
+    ///         zero, or negative.
+    explicit CbetaDeviationAssessment(
+        const CbetaDeviationOptions& options = CbetaDeviationOptions());
+
+    const CbetaDeviationOptions& GetOptions() const;
+    std::string GetName() const override;
+    std::string GetDescription() const override;
+    AssessmentResult Assess(const StructureContext& ctx) const override;
+
+private:
+    CbetaDeviationOptions options_;
+};
+
+} // namespace OEHEALTH
+
+#endif // OEHEALTH_ASSESSMENTS_CBETA_DEVIATION_H

@@ -1,0 +1,82 @@
+#include "oehealth/assessments/cbeta_deviation.h"
+
+#include "common.h"
+#include "geometry/ideal_cbeta.h"
+#include "geometry/measure.h"
+
+#include <cmath>
+#include <stdexcept>
+#include <utility>
+
+namespace OEHEALTH {
+
+CbetaDeviationAssessment::CbetaDeviationAssessment(const CbetaDeviationOptions& options)
+    : options_(options) {
+    if (!std::isfinite(options_.warning_deviation) || options_.warning_deviation <= 0.0) {
+        throw std::invalid_argument(
+            "cbeta_deviation warning_deviation must be finite and positive");
+    }
+}
+
+const CbetaDeviationOptions& CbetaDeviationAssessment::GetOptions() const { return options_; }
+
+std::string CbetaDeviationAssessment::GetName() const { return "cbeta_deviation"; }
+
+std::string CbetaDeviationAssessment::GetDescription() const {
+    return "Reports CB atoms that deviate from their ideal position given the backbone.";
+}
+
+AssessmentResult CbetaDeviationAssessment::Assess(const StructureContext& ctx) const {
+    AssessmentResult result;
+    result.assessment = GetName();
+
+    const OEChem::OEMolBase& mol = ctx.GetMolecule();
+    std::size_t n_assessed = 0;
+    std::size_t n_outliers = 0;
+    for (const ResidueInfo& residue : ctx.GetResidues()) {
+        if (!residue.is_standard_amino_acid || residue.name == "GLY") {
+            continue;
+        }
+        const OEChem::OEAtomBase* nitrogen = residue.FindAtom("N");
+        const OEChem::OEAtomBase* alpha = residue.FindAtom("CA");
+        const OEChem::OEAtomBase* carbon = residue.FindAtom("C");
+        const OEChem::OEAtomBase* beta = residue.FindAtom("CB");
+        if (nitrogen == nullptr || alpha == nullptr || carbon == nullptr || beta == nullptr) {
+            continue;
+        }
+        ++n_assessed;
+        const std::array<double, 3> n_xyz = geometry::coordinates(mol, nitrogen);
+        const std::array<double, 3> ca_xyz = geometry::coordinates(mol, alpha);
+        const std::array<double, 3> cb_xyz = geometry::coordinates(mol, beta);
+        const std::array<double, 3> ideal =
+            geometry::ideal_cbeta(residue.name, n_xyz, ca_xyz, geometry::coordinates(mol, carbon));
+        const double deviation = geometry::point_distance(cb_xyz, ideal);
+        if (!meets_threshold(deviation, options_.warning_deviation)) {
+            continue;
+        }
+        ++n_outliers;
+        Finding finding;
+        finding.code = "cbeta_deviation";
+        finding.severity = Severity::WARNING;
+        finding.atoms = {make_atom_ref(alpha), make_atom_ref(beta)};
+        finding.deviation = deviation;
+        finding.details = {{"dihedral", geometry::torsion_degrees(n_xyz, ca_xyz, ideal, cb_xyz)}};
+        finding.message = residue_label(finding.atoms[0]) + " CB deviates " +
+                          format_fixed(deviation, 3) + " A from its ideal position";
+        result.findings.push_back(std::move(finding));
+    }
+
+    result.metrics = {
+        {"n_assessed", static_cast<double>(n_assessed)},
+        {"n_outliers", static_cast<double>(n_outliers)},
+    };
+    if (n_assessed == 0) {
+        result.status = Status::NOT_APPLICABLE;
+        result.message = "no standard amino-acid residues with N, CA, C, and CB atoms";
+        return result;
+    }
+    result.status = status_from_findings(result.findings);
+    return result;
+}
+
+} // namespace OEHEALTH

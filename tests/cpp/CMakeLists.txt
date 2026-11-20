@@ -11,6 +11,7 @@ FetchContent_MakeAvailable(googletest)
 add_executable(oehealth_tests
     test_assessments_geometry.cpp
     test_ca_chirality.cpp
+    test_cbeta_deviation.cpp
     test_chain_breaks.cpp
     test_clashes.cpp
     test_context.cpp

@@ -64,6 +64,7 @@ set(OEHEALTH_SOURCES
     src/assessments/bond_angles.cpp
     src/assessments/bond_lengths.cpp
     src/assessments/ca_chirality.cpp
+    src/assessments/cbeta_deviation.cpp
     src/assessments/chain_breaks.cpp
     src/assessments/clashes.cpp
     src/assessments/geometry_outliers.cpp
@@ -75,6 +76,7 @@ set(OEHEALTH_SOURCES
     src/context.cpp
     src/data/engh_huber_2001.cpp
     src/geometry/expected_atoms.cpp
+    src/geometry/ideal_cbeta.cpp
     src/geometry/measure.cpp
     src/geometry/targets.cpp
     src/json.cpp

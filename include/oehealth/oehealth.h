@@ -10,6 +10,7 @@
 #include "oehealth/assessments/bond_angles.h"
 #include "oehealth/assessments/bond_lengths.h"
 #include "oehealth/assessments/ca_chirality.h"
+#include "oehealth/assessments/cbeta_deviation.h"
 #include "oehealth/assessments/chain_breaks.h"
 #include "oehealth/assessments/clashes.h"
 #include "oehealth/assessments/missing_atoms.h"
