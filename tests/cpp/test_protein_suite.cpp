@@ -3,6 +3,10 @@
 #include "oehealth/oehealth.h"
 #include "test_helpers.h"
 
+#include <algorithm>
+#include <fstream>
+#include <memory>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -45,6 +49,113 @@ TEST(ProteinGeometrySuite, EmptyMoleculeIsNotApplicableEverywhere) {
     const AssessmentResult result = make_protein_geometry_suite()->Run(mol);
     EXPECT_EQ(result.status, Status::NOT_APPLICABLE);
     ASSERT_EQ(result.children.size(), 5U);
+    for (const AssessmentResult& child : result.children) {
+        EXPECT_EQ(child.status, Status::NOT_APPLICABLE) << child.assessment;
+    }
+}
+
+namespace {
+
+/// Return crambin PDB text without the named atoms of one residue.
+std::string crambin_text_without(int residue_number, const std::vector<std::string>& names) {
+    std::ifstream file(std::string(OEHEALTH_TEST_DATA_DIR) + "/1crn.pdb");
+    std::string text;
+    std::string line;
+    while (std::getline(file, line)) {
+        const bool is_atom = line.compare(0, 6, "ATOM  ") == 0 && line.size() >= 26;
+        if (is_atom && std::stoi(line.substr(22, 4)) == residue_number) {
+            const std::string name = trimmed(line.substr(12, 4));
+            if (std::find(names.begin(), names.end(), name) != names.end()) {
+                continue;
+            }
+        }
+        text.append(line).append("\n");
+    }
+    return text;
+}
+
+const AssessmentResult& child_named(const AssessmentResult& result, const std::string& name) {
+    for (const AssessmentResult& child : result.children) {
+        if (child.assessment == name) {
+            return child;
+        }
+    }
+    throw std::runtime_error("no child named " + name);
+}
+
+} // namespace
+
+TEST(ProteinHealthSuite, NestsGeometryThenTheFiveHealthChecks) {
+    const auto suite = make_protein_health_suite();
+    EXPECT_EQ(suite->GetName(), "protein_health");
+    EXPECT_EQ(suite->GetDescription(),
+              "Protein structure health: protein_geometry plus completeness and backbone checks.");
+    std::vector<std::string> names;
+    for (const auto& child : suite->GetChildren()) {
+        names.push_back(child->GetName());
+    }
+    EXPECT_EQ(names,
+              (std::vector<std::string>{"protein_geometry", "missing_atoms", "chain_breaks",
+                                        "peptide_omega", "ca_chirality", "cbeta_deviation"}));
+}
+
+TEST(ProteinHealthSuite, CompletenessSeverityReachesBothChecks) {
+    for (const Severity severity : {Severity::WARNING, Severity::INFO}) {
+        const auto suite = severity == Severity::WARNING ? make_protein_health_suite()
+                                                         : make_protein_health_suite(severity);
+        const auto missing =
+            std::dynamic_pointer_cast<MissingAtomAssessment>(suite->GetChildren().at(1));
+        const auto breaks =
+            std::dynamic_pointer_cast<ChainBreakAssessment>(suite->GetChildren().at(2));
+        ASSERT_TRUE(missing && breaks);
+        EXPECT_EQ(missing->GetOptions().finding_severity, severity);
+        EXPECT_EQ(breaks->GetOptions().finding_severity, severity);
+    }
+}
+
+TEST(ProteinHealthSuite, CrambinHealthChecksPass) {
+    OEChem::OEGraphMol mol;
+    read_crambin(mol);
+    const AssessmentResult result = make_protein_health_suite()->Run(mol);
+    ASSERT_EQ(result.children.size(), 6U);
+    EXPECT_EQ(result.children[0].assessment, "protein_geometry");
+    EXPECT_EQ(result.children[0].children.size(), 5U);
+    for (std::size_t i = 1; i < result.children.size(); ++i) {
+        EXPECT_EQ(result.children[i].status, Status::PASS) << result.children[i].assessment;
+    }
+    // protein_geometry is WARN on crambin today (bond-length and bond-angle
+    // outliers at |Z| >= 4); the health checks add nothing worse.
+    EXPECT_EQ(result.status, result.children[0].status);
+    EXPECT_EQ(result.status, make_protein_geometry_suite()->Run(mol).status);
+}
+
+TEST(ProteinHealthSuite, TruncatedSideChainReadFromFileKeepsInfoPromise) {
+    OEChem::OEGraphMol mol;
+    OEChem::oemolistream stream;
+    stream.SetFormat(OEChem::OEFormat::PDB);
+    ASSERT_TRUE(stream.openstring(crambin_text_without(1, {"OG1", "CG2"})));
+    ASSERT_TRUE(OEChem::OEReadMolecule(stream, mol));
+
+    const AssessmentResult screening = make_protein_health_suite()->Run(mol);
+    const AssessmentResult& missing = child_named(screening, "missing_atoms");
+    EXPECT_EQ(missing.status, Status::WARN);
+    ASSERT_EQ(missing.findings.size(), 1U);
+    EXPECT_EQ(missing.findings[0].message, "A THR 1 missing CG2, OG1");
+
+    const AssessmentResult validation = make_protein_health_suite(Severity::INFO)->Run(mol);
+    ASSERT_EQ(validation.children.size(), 6U);
+    for (std::size_t i = 1; i < validation.children.size(); ++i) {
+        EXPECT_EQ(validation.children[i].status, Status::PASS) << validation.children[i].assessment;
+    }
+    EXPECT_EQ(child_named(validation.children[0], "valence").status, Status::PASS);
+    EXPECT_EQ(validation.status, validation.children[0].status);
+}
+
+TEST(ProteinHealthSuite, EmptyMoleculeIsNotApplicableEverywhere) {
+    const OEChem::OEGraphMol mol;
+    const AssessmentResult result = make_protein_health_suite()->Run(mol);
+    EXPECT_EQ(result.status, Status::NOT_APPLICABLE);
+    ASSERT_EQ(result.children.size(), 6U);
     for (const AssessmentResult& child : result.children) {
         EXPECT_EQ(child.status, Status::NOT_APPLICABLE) << child.assessment;
     }

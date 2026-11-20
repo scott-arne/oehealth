@@ -2,7 +2,12 @@
 
 #include "oehealth/assessments/bond_angles.h"
 #include "oehealth/assessments/bond_lengths.h"
+#include "oehealth/assessments/ca_chirality.h"
+#include "oehealth/assessments/cbeta_deviation.h"
+#include "oehealth/assessments/chain_breaks.h"
 #include "oehealth/assessments/clashes.h"
+#include "oehealth/assessments/missing_atoms.h"
+#include "oehealth/assessments/peptide_omega.h"
 #include "oehealth/assessments/ramachandran.h"
 #include "oehealth/assessments/valence.h"
 
@@ -70,6 +75,25 @@ std::shared_ptr<AssessmentSuite> make_protein_geometry_suite() {
                                              "Bond lengths, bond angles, clashes, valence, and "
                                              "Ramachandran checks for protein structures.",
                                              std::move(children));
+}
+
+std::shared_ptr<AssessmentSuite> make_protein_health_suite(Severity completeness_severity) {
+    MissingAtomOptions missing_atom_options;
+    missing_atom_options.finding_severity = completeness_severity;
+    ChainBreakOptions chain_break_options;
+    chain_break_options.finding_severity = completeness_severity;
+    std::vector<std::shared_ptr<Assessment>> children = {
+        make_protein_geometry_suite(),
+        std::make_shared<MissingAtomAssessment>(missing_atom_options),
+        std::make_shared<ChainBreakAssessment>(chain_break_options),
+        std::make_shared<PeptideOmegaAssessment>(),
+        std::make_shared<CaChiralityAssessment>(),
+        std::make_shared<CbetaDeviationAssessment>(),
+    };
+    return std::make_shared<AssessmentSuite>(
+        "protein_health",
+        "Protein structure health: protein_geometry plus completeness and backbone checks.",
+        std::move(children));
 }
 
 } // namespace OEHEALTH
