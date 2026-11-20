@@ -358,7 +358,9 @@ git commit -m "Skip undefined bond lengths and angles in the geometry checks"
 
 **Risk tier:** standard (changes which residues an existing check classifies and counts)
 
-**Depends on:** none
+**Depends on:** Task 1
+
+Task 2 uses only functions that already exist in `src/geometry/measure.h`; it waits for Task 1 because Task 1 edits that header.
 
 **Files:**
 - Modify: `src/assessments/ramachandran.cpp:1-16` (include and helper), `src/assessments/ramachandran.cpp:33-40` (the loop)
