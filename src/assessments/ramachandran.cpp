@@ -5,6 +5,7 @@
 
 #include <oebio.h>
 
+#include <algorithm>
 #include <cmath>
 #include <utility>
 
@@ -14,11 +15,20 @@ namespace {
 
 constexpr double RADIANS_TO_DEGREES = 180.0 / 3.14159265358979323846;
 
+bool belongs_to(const ResidueInfo& residue, const OEChem::OEAtomBase* atom) {
+    return std::find(residue.atoms.begin(), residue.atoms.end(), atom) != residue.atoms.end();
+}
+
 // Whether residue i's phi and psi are defined, checking each torsion whose atoms
 // are found. OEBio reads an undefined torsion (coincident or collinear atoms) as
-// 0 degrees, which would place the residue at an arbitrary point of the plot.
-// A torsion whose atoms are not found is left to OEBio, which then returns
-// Unknown, as before.
+// an arbitrary angle, not necessarily 0 degrees, which would place the residue at
+// an arbitrary point of the plot. A torsion whose atoms are not found is left to
+// OEBio, which then returns Unknown, as before.
+//
+// OEBio finds the neighboring residue through bonds, so each torsion is checked
+// through every bonded C (phi) and N (psi) of another residue, whatever their
+// distance. The peptide_predecessor and peptide_successor lookups cover structures
+// whose bonds were not perceived.
 bool backbone_torsions_defined(const StructureContext& ctx, std::size_t i) {
     const auto& residues = ctx.GetResidues();
     const ResidueInfo& residue = residues[i];
@@ -42,6 +52,19 @@ bool backbone_torsions_defined(const StructureContext& ctx, std::size_t i) {
     if (const auto j = geometry::peptide_successor(ctx, i)) {
         const auto next_n = geometry::coordinates(mol, residues[*j].FindAtom("N"));
         if (!geometry::torsion_defined(n_xyz, ca_xyz, c_xyz, next_n)) {
+            return false;
+        }
+    }
+    for (OESystem::OEIter<const OEChem::OEAtomBase> bonded = nitrogen->GetAtoms(); bonded;
+         ++bonded) {
+        if (trimmed_atom_name(bonded) == "C" && !belongs_to(residue, bonded) &&
+            !geometry::torsion_defined(geometry::coordinates(mol, bonded), n_xyz, ca_xyz, c_xyz)) {
+            return false;
+        }
+    }
+    for (OESystem::OEIter<const OEChem::OEAtomBase> bonded = carbon->GetAtoms(); bonded; ++bonded) {
+        if (trimmed_atom_name(bonded) == "N" && !belongs_to(residue, bonded) &&
+            !geometry::torsion_defined(n_xyz, ca_xyz, c_xyz, geometry::coordinates(mol, bonded))) {
             return false;
         }
     }

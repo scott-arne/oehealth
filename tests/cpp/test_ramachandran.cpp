@@ -6,6 +6,7 @@
 #include <oebio.h>
 
 #include <array>
+#include <cmath>
 #include <cstdio>
 #include <fstream>
 #include <initializer_list>
@@ -183,6 +184,46 @@ TEST(RamachandranAssessment, UndefinedTorsionIsNotClassified) {
     ASSERT_NE(alpha, nullptr);
     set_coords(mol, nitrogen, coords(mol, alpha));
     // OEBio still classifies the residue, reading the undefined phi as 0 degrees.
+    ASSERT_NE(OEBio::OERamachandranAnalysis(alpha).GetRamaCategory(),
+              OEBio::OERamaCategory::Unknown);
+
+    const AssessmentResult result = RamachandranAssessment().Run(mol);
+    EXPECT_EQ(metric(result, "n_assessed"), metric(baseline, "n_assessed") - 1.0);
+    for (const Finding& finding : result.findings) {
+        EXPECT_FALSE(mentions_atom(finding, alpha)) << finding.message;
+    }
+}
+
+TEST(RamachandranAssessment, UndefinedTorsionThroughDistantBondedNeighbourIsNotClassified) {
+    OEChem::OEGraphMol plain;
+    read_crambin(plain);
+    const AssessmentResult baseline = RamachandranAssessment().Run(plain);
+
+    OEChem::OEGraphMol mol;
+    read_crambin(mol);
+    OEChem::OEAtomBase* previous_carbon = find_atom(mol, 9, "C");
+    OEChem::OEAtomBase* nitrogen = find_atom(mol, 10, "N");
+    OEChem::OEAtomBase* alpha = find_atom(mol, 10, "CA");
+    ASSERT_NE(previous_carbon, nullptr);
+    ASSERT_NE(nitrogen, nullptr);
+    ASSERT_NE(alpha, nullptr);
+    // C of residue 9 goes 3.0 A beyond N on the CA-N line: collinear, so the phi of residue 10
+    // is undefined, and past the 2.5 A peptide-bond cutoff, though the C-N bond remains.
+    const auto n_xyz = coords(mol, nitrogen);
+    const auto ca_xyz = coords(mol, alpha);
+    std::array<double, 3> direction{};
+    double length = 0.0;
+    for (std::size_t k = 0; k < 3; ++k) {
+        direction[k] = n_xyz[k] - ca_xyz[k];
+        length += direction[k] * direction[k];
+    }
+    length = std::sqrt(length);
+    std::array<double, 3> xyz{};
+    for (std::size_t k = 0; k < 3; ++k) {
+        xyz[k] = n_xyz[k] + 3.0 * direction[k] / length;
+    }
+    set_coords(mol, previous_carbon, xyz);
+    // OEBio follows the bond, so it still classifies the residue from an arbitrary phi.
     ASSERT_NE(OEBio::OERamachandranAnalysis(alpha).GetRamaCategory(),
               OEBio::OERamaCategory::Unknown);
 
