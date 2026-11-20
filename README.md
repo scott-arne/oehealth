@@ -135,12 +135,15 @@ std::cout << OEHEALTH::to_json(result) << std::endl;
 Each assessment can also run on its own, for example
 `oehealth.ClashAssessment().Run(mol)`, and takes an options struct where it has
 settings (`BondLengthOptions`, `BondAngleOptions`, `ClashOptions`,
-`MissingAtomOptions`, `ChainBreakOptions`, `CbetaDeviationOptions`).
+`MissingAtomOptions`, `AtomIntegrityOptions`, `ChainBreakOptions`,
+`CbetaDeviationOptions`).
 Molecules are assessed as given: nothing is added or changed. The valence check
 needs implicit hydrogen counts, which OpenEye's readers assign by default.
 
-`make_protein_health_suite()` runs the `protein_geometry` suite and then five
-health checks: `missing_atoms`, `chain_breaks`, `peptide_omega` (cis and
+`make_protein_health_suite()` runs the `protein_geometry` suite and then six
+health checks: `missing_atoms`, `atom_integrity` (atoms closer than 0.5
+angstroms, atom names repeated within a residue as a copied atom record gives,
+and non-finite coordinates, all errors), `chain_breaks`, `peptide_omega` (cis and
 twisted peptides, classified as MolProbity's omegalyze does), `ca_chirality`,
 and `cbeta_deviation` (MolProbity's cbetadev construction and its 0.25 angstrom
 cutoff). Missing atoms and chain breaks are warnings by default, for screening
@@ -149,7 +152,9 @@ a structure before docking or simulation.
 the status, for validating a model. A structure read from a file can be passed
 as is; after deleting atoms in memory, call `oechem.OEAssignImplicitHydrogens`
 first, or the valence check reports the atom where a truncated side chain now
-ends.
+ends. A measurement that cannot be computed, such as an angle at two coincident
+atoms or any value from a non-finite coordinate, is skipped and not counted;
+`atom_integrity` reports its cause.
 
 The clash check treats a hydrogen bonded to N or O and an N or O atom as a
 hydrogen-bond pair: it uses `hbond_contact_distance` (1.9 angstroms) instead of

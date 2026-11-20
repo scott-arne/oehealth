@@ -1,6 +1,7 @@
 """Tests for the protein health assessments and suite in the Python bindings."""
 
 import gc
+from pathlib import Path
 
 import pytest
 
@@ -8,6 +9,7 @@ import oehealth
 
 HEALTH_ASSESSMENTS = [
     (oehealth.MissingAtomAssessment, "missing_atoms"),
+    (oehealth.AtomIntegrityAssessment, "atom_integrity"),
     (oehealth.ChainBreakAssessment, "chain_breaks"),
     (oehealth.PeptideOmegaAssessment, "peptide_omega"),
     (oehealth.CaChiralityAssessment, "ca_chirality"),
@@ -15,6 +17,34 @@ HEALTH_ASSESSMENTS = [
 ]
 
 SUITE_CHILDREN = ["protein_geometry", *(name for _, name in HEALTH_ASSESSMENTS)]
+
+CRAMBIN_PDB = Path(__file__).resolve().parents[1] / "data" / "1crn.pdb"
+
+
+def crambin_without(residue_number, atom_name):
+    """Read crambin from its PDB text with one atom line left out.
+
+    :param residue_number: Residue number of the atom to leave out.
+    :param atom_name: Trimmed name of the atom to leave out.
+    :returns: The molecule, as a structure deposited without that atom reads.
+    """
+    from openeye import oechem
+
+    kept = [
+        line
+        for line in CRAMBIN_PDB.read_text().splitlines(keepends=True)
+        if not (
+            line.startswith("ATOM  ")
+            and int(line[22:26]) == residue_number
+            and line[12:16].strip() == atom_name
+        )
+    ]
+    stream = oechem.oemolistream()
+    stream.SetFormat(oechem.OEFormat_PDB)
+    assert stream.openstring("".join(kept))
+    mol = oechem.OEGraphMol()
+    assert oechem.OEReadMolecule(stream, mol)
+    return mol
 
 
 class TestHealthAssessments:
@@ -33,6 +63,7 @@ class TestHealthAssessments:
             return {m.name: m.value for m in assessment.Run(crambin).metrics}
 
         assert metrics(oehealth.MissingAtomAssessment())["n_residues_checked"] == 46
+        assert metrics(oehealth.AtomIntegrityAssessment())["n_atoms_checked"] == 327
         assert metrics(oehealth.ChainBreakAssessment())["n_links_checked"] == 45
         assert metrics(oehealth.PeptideOmegaAssessment())["n_peptides"] == 45
         assert metrics(oehealth.CaChiralityAssessment())["n_assessed"] == 42
@@ -88,9 +119,23 @@ class TestHealthOptions:
         with pytest.raises(ValueError):
             oehealth.CbetaDeviationAssessment(options)
 
+    def test_atom_integrity_options(self):
+        assessment = oehealth.AtomIntegrityAssessment()
+        options = assessment.GetOptions()
+        assert options.this.own()
+        assert options.coincident_distance == pytest.approx(0.5)
+        options.coincident_distance = 0.3
+        assert assessment.GetOptions().coincident_distance == pytest.approx(0.5)
+        assert oehealth.AtomIntegrityAssessment(options).GetOptions().coincident_distance == (
+            pytest.approx(0.3)
+        )
+        options.coincident_distance = 0.0
+        with pytest.raises(ValueError):
+            oehealth.AtomIntegrityAssessment(options)
+
 
 class TestProteinHealthSuite:
-    """make_protein_health_suite nests protein_geometry and the five checks."""
+    """make_protein_health_suite nests protein_geometry and the six checks."""
 
     def test_children(self):
         suite = oehealth.make_protein_health_suite()
@@ -104,5 +149,12 @@ class TestProteinHealthSuite:
         assert all(child.status == oehealth.Status_PASS for child in result.children[1:])
         assert result.status == result.children[0].status
         data = result.to_dict()
-        assert len(data["children"]) == 6
+        assert len(data["children"]) == 7
         assert len(data["children"][0]["children"]) == 5
+
+    def test_info_severity_reaches_missing_atoms(self):
+        mol = crambin_without(1, "OG1")
+        result = oehealth.make_protein_health_suite(oehealth.Severity_INFO).Run(mol)
+        (missing,) = (child for child in result.children if child.assessment == "missing_atoms")
+        assert missing.status == oehealth.Status_PASS
+        assert [finding.severity for finding in missing.findings] == [oehealth.Severity_INFO]

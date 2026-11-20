@@ -396,6 +396,7 @@ OE_CROSS_RUNTIME_REF_TYPEMAPS(OEDocking::OEReceptor, _oehealth_is_oereceptor, "E
 %shared_ptr(OEHEALTH::ValenceAssessment)
 %shared_ptr(OEHEALTH::RamachandranAssessment)
 %shared_ptr(OEHEALTH::MissingAtomAssessment)
+%shared_ptr(OEHEALTH::AtomIntegrityAssessment)
 %shared_ptr(OEHEALTH::ChainBreakAssessment)
 %shared_ptr(OEHEALTH::PeptideOmegaAssessment)
 %shared_ptr(OEHEALTH::CaChiralityAssessment)
@@ -433,6 +434,7 @@ OEHEALTH_RETURN_COPY(OEHEALTH::BondLengthOptions)
 OEHEALTH_RETURN_COPY(OEHEALTH::BondAngleOptions)
 OEHEALTH_RETURN_COPY(OEHEALTH::ClashOptions)
 OEHEALTH_RETURN_COPY(OEHEALTH::MissingAtomOptions)
+OEHEALTH_RETURN_COPY(OEHEALTH::AtomIntegrityOptions)
 OEHEALTH_RETURN_COPY(OEHEALTH::ChainBreakOptions)
 OEHEALTH_RETURN_COPY(OEHEALTH::CbetaDeviationOptions)
 
@@ -458,6 +460,7 @@ OEHEALTH_RETURN_COPY(OEHEALTH::CbetaDeviationOptions)
 %include "oehealth/assessments/valence.h"
 %include "oehealth/assessments/ramachandran.h"
 %include "oehealth/assessments/missing_atoms.h"
+%include "oehealth/assessments/atom_integrity.h"
 %include "oehealth/assessments/chain_breaks.h"
 %include "oehealth/assessments/peptide_omega.h"
 %include "oehealth/assessments/ca_chirality.h"
