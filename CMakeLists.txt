@@ -61,6 +61,7 @@ FetchContent_MakeAvailable(nlohmann_json)
 # Library
 set(OEHEALTH_SOURCES
     src/assessment.cpp
+    src/assessments/atom_integrity.cpp
     src/assessments/bond_angles.cpp
     src/assessments/bond_lengths.cpp
     src/assessments/ca_chirality.cpp

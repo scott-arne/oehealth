@@ -7,6 +7,7 @@
 #define OEHEALTH_VERSION_PATCH 0
 
 #include "oehealth/assessment.h"
+#include "oehealth/assessments/atom_integrity.h"
 #include "oehealth/assessments/bond_angles.h"
 #include "oehealth/assessments/bond_lengths.h"
 #include "oehealth/assessments/ca_chirality.h"
