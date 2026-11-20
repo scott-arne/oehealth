@@ -12,6 +12,7 @@
 #include "oehealth/assessments/chain_breaks.h"
 #include "oehealth/assessments/clashes.h"
 #include "oehealth/assessments/missing_atoms.h"
+#include "oehealth/assessments/peptide_omega.h"
 #include "oehealth/assessments/ramachandran.h"
 #include "oehealth/assessments/valence.h"
 #include "oehealth/context.h"

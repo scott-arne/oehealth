@@ -1,0 +1,27 @@
+#ifndef OEHEALTH_ASSESSMENTS_PEPTIDE_OMEGA_H
+#define OEHEALTH_ASSESSMENTS_PEPTIDE_OMEGA_H
+
+#include "oehealth/assessment.h"
+
+namespace OEHEALTH {
+
+/// \brief Classifies peptide omega torsions as trans, cis, or twisted.
+///
+/// Omega is CA(i)-C(i)-N(j)-CA(j) for a residue i and its peptide successor
+/// j, measured when both CA atoms are present. The classes follow MolProbity's
+/// omegalyze: cis is -30 < omega < 30 degrees, trans is |omega| > 150, and
+/// anything else is twisted. A cis peptide before a proline is an INFO
+/// finding ("cis_proline"), any other cis peptide a WARNING ("cis_peptide"),
+/// and a twisted peptide an ERROR ("twisted_peptide").
+class PeptideOmegaAssessment : public Assessment {
+public:
+    PeptideOmegaAssessment();
+
+    std::string GetName() const override;
+    std::string GetDescription() const override;
+    AssessmentResult Assess(const StructureContext& ctx) const override;
+};
+
+} // namespace OEHEALTH
+
+#endif // OEHEALTH_ASSESSMENTS_PEPTIDE_OMEGA_H

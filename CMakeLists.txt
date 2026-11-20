@@ -67,6 +67,7 @@ set(OEHEALTH_SOURCES
     src/assessments/clashes.cpp
     src/assessments/geometry_outliers.cpp
     src/assessments/missing_atoms.cpp
+    src/assessments/peptide_omega.cpp
     src/assessments/ramachandran.cpp
     src/assessments/valence.cpp
     src/common.cpp
