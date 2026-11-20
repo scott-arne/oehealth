@@ -16,6 +16,7 @@ add_executable(oehealth_tests
     test_expected_atoms.cpp
     test_json.cpp
     test_measure.cpp
+    test_missing_atoms.cpp
     test_protein_suite.cpp
     test_ramachandran.cpp
     test_reference_data.cpp
