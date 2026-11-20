@@ -82,6 +82,21 @@ TEST(MissingAtomAssessment, HydrogensAndUnknownNamesAreIgnored) {
     EXPECT_EQ(result.status, Status::PASS);
 }
 
+TEST(MissingAtomAssessment, HydrogenNamedLikeAMissingAtomDoesNotCount) {
+    OEChem::OEGraphMol mol;
+    read_crambin(mol);
+    OEChem::OEResidue residue = OEChem::OEAtomGetResidue(find_atom(mol, 45, "CA"));
+    delete_atom(mol, 45, "CB");
+    // Only the atomic number tells this atom from a real CB.
+    OEChem::OEAtomBase* impostor = mol.NewAtom(OEChem::OEElemNo::H);
+    impostor->SetName(" CB ");
+    OEChem::OEAtomSetResidue(impostor, residue);
+    set_coords(mol, impostor, {30.0, 30.0, 30.0});
+    const AssessmentResult result = MissingAtomAssessment().Run(mol);
+    ASSERT_EQ(result.findings.size(), 1U);
+    EXPECT_EQ(result.findings[0].message, "A ALA 45 missing CB");
+}
+
 TEST(MissingAtomAssessment, NonStandardResiduesAreLeftOut) {
     OEChem::OEGraphMol mol;
     read_crambin(mol);

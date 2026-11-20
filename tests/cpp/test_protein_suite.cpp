@@ -4,6 +4,7 @@
 #include "test_helpers.h"
 
 #include <algorithm>
+#include <cmath>
 #include <fstream>
 #include <memory>
 #include <stdexcept>
@@ -85,18 +86,19 @@ const AssessmentResult& child_named(const AssessmentResult& result, const std::s
 
 } // namespace
 
-TEST(ProteinHealthSuite, NestsGeometryThenTheFiveHealthChecks) {
+TEST(ProteinHealthSuite, NestsGeometryThenTheSixHealthChecks) {
     const auto suite = make_protein_health_suite();
     EXPECT_EQ(suite->GetName(), "protein_health");
     EXPECT_EQ(suite->GetDescription(),
-              "Protein structure health: protein_geometry plus completeness and backbone checks.");
+              "Protein structure health: protein_geometry plus "
+              "completeness, atom integrity, and backbone checks.");
     std::vector<std::string> names;
     for (const auto& child : suite->GetChildren()) {
         names.push_back(child->GetName());
     }
-    EXPECT_EQ(names,
-              (std::vector<std::string>{"protein_geometry", "missing_atoms", "chain_breaks",
-                                        "peptide_omega", "ca_chirality", "cbeta_deviation"}));
+    EXPECT_EQ(names, (std::vector<std::string>{"protein_geometry", "missing_atoms",
+                                               "atom_integrity", "chain_breaks", "peptide_omega",
+                                               "ca_chirality", "cbeta_deviation"}));
 }
 
 TEST(ProteinHealthSuite, CompletenessSeverityReachesBothChecks) {
@@ -106,7 +108,7 @@ TEST(ProteinHealthSuite, CompletenessSeverityReachesBothChecks) {
         const auto missing =
             std::dynamic_pointer_cast<MissingAtomAssessment>(suite->GetChildren().at(1));
         const auto breaks =
-            std::dynamic_pointer_cast<ChainBreakAssessment>(suite->GetChildren().at(2));
+            std::dynamic_pointer_cast<ChainBreakAssessment>(suite->GetChildren().at(3));
         ASSERT_TRUE(missing && breaks);
         EXPECT_EQ(missing->GetOptions().finding_severity, severity);
         EXPECT_EQ(breaks->GetOptions().finding_severity, severity);
@@ -117,7 +119,7 @@ TEST(ProteinHealthSuite, CrambinHealthChecksPass) {
     OEChem::OEGraphMol mol;
     read_crambin(mol);
     const AssessmentResult result = make_protein_health_suite()->Run(mol);
-    ASSERT_EQ(result.children.size(), 6U);
+    ASSERT_EQ(result.children.size(), 7U);
     EXPECT_EQ(result.children[0].assessment, "protein_geometry");
     EXPECT_EQ(result.children[0].children.size(), 5U);
     for (std::size_t i = 1; i < result.children.size(); ++i) {
@@ -143,10 +145,14 @@ TEST(ProteinHealthSuite, TruncatedSideChainReadFromFileKeepsInfoPromise) {
     EXPECT_EQ(missing.findings[0].message, "A THR 1 missing CG2, OG1");
 
     const AssessmentResult validation = make_protein_health_suite(Severity::INFO)->Run(mol);
-    ASSERT_EQ(validation.children.size(), 6U);
+    ASSERT_EQ(validation.children.size(), 7U);
     for (std::size_t i = 1; i < validation.children.size(); ++i) {
         EXPECT_EQ(validation.children[i].status, Status::PASS) << validation.children[i].assessment;
     }
+    // PASS alone would also hold if the finding were dropped; it must stay listed, as INFO.
+    const AssessmentResult& listed = child_named(validation, "missing_atoms");
+    ASSERT_EQ(listed.findings.size(), 1U);
+    EXPECT_EQ(listed.findings[0].severity, Severity::INFO);
     EXPECT_EQ(child_named(validation.children[0], "valence").status, Status::PASS);
     EXPECT_EQ(validation.status, validation.children[0].status);
 }
@@ -155,9 +161,35 @@ TEST(ProteinHealthSuite, EmptyMoleculeIsNotApplicableEverywhere) {
     const OEChem::OEGraphMol mol;
     const AssessmentResult result = make_protein_health_suite()->Run(mol);
     EXPECT_EQ(result.status, Status::NOT_APPLICABLE);
-    ASSERT_EQ(result.children.size(), 6U);
+    ASSERT_EQ(result.children.size(), 7U);
     for (const AssessmentResult& child : result.children) {
         EXPECT_EQ(child.status, Status::NOT_APPLICABLE) << child.assessment;
+    }
+}
+
+TEST(ProteinHealthSuite, NonFiniteCoordinateIsReportedOnceAndBreaksNothing) {
+    OEChem::OEGraphMol plain;
+    read_crambin(plain);
+    const AssessmentResult baseline = make_protein_health_suite()->Run(plain);
+
+    OEChem::OEGraphMol mol;
+    read_crambin(mol);
+    set_x_nan(mol, find_atom(mol, 21, "CB"));
+    const AssessmentResult result = make_protein_health_suite()->Run(mol);
+
+    const AssessmentResult& integrity = child_named(result, "atom_integrity");
+    EXPECT_EQ(integrity.status, Status::FAIL);
+    ASSERT_EQ(integrity.findings.size(), 1U);
+    EXPECT_EQ(integrity.findings[0].code, "nonfinite_coordinates");
+
+    const AssessmentResult& geometry = result.children[0];
+    const AssessmentResult& clashes = child_named(geometry, "clashes");
+    const AssessmentResult& baseline_clashes = child_named(baseline.children[0], "clashes");
+    EXPECT_EQ(clashes.status, baseline_clashes.status);
+    EXPECT_EQ(clashes.findings.size(), baseline_clashes.findings.size());
+    EXPECT_TRUE(clashes.findings.empty());
+    for (const char* name : {"bond_lengths", "bond_angles"}) {
+        EXPECT_TRUE(std::isfinite(metric(child_named(geometry, name), "rmsz"))) << name;
     }
 }
 
