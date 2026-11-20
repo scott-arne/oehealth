@@ -26,6 +26,7 @@ AssessmentResult ChainBreakAssessment::Assess(const StructureContext& ctx) const
     result.assessment = GetName();
 
     const auto& residues = ctx.GetResidues();
+    std::size_t n_with_atoms = 0;
     std::size_t n_checked = 0;
     std::size_t n_breaks = 0;
     for (std::size_t i = 0; i + 1 < residues.size(); ++i) {
@@ -40,6 +41,7 @@ AssessmentResult ChainBreakAssessment::Assess(const StructureContext& ctx) const
         if (carbon == nullptr || nitrogen == nullptr) {
             continue;
         }
+        ++n_with_atoms;
         const double gap = geometry::distance(ctx.GetMolecule(), carbon, nitrogen);
         // A non-finite distance (from non-finite coordinates) is not a
         // measurement: skip it like a missing atom rather than call it a break.
@@ -71,7 +73,11 @@ AssessmentResult ChainBreakAssessment::Assess(const StructureContext& ctx) const
     };
     if (n_checked == 0) {
         result.status = Status::NOT_APPLICABLE;
-        result.message = "no consecutive standard amino-acid residues with C and N atoms to check";
+        // Say which was missing, the atoms or a measurable distance between them.
+        result.message =
+            n_with_atoms == 0
+                ? "no consecutive standard amino-acid residues with C and N atoms to check"
+                : "no consecutive standard amino-acid residues with a finite C-N distance";
         return result;
     }
     result.status = status_from_findings(result.findings);

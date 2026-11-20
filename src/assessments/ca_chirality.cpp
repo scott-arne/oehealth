@@ -20,6 +20,7 @@ AssessmentResult CaChiralityAssessment::Assess(const StructureContext& ctx) cons
     AssessmentResult result;
     result.assessment = GetName();
 
+    std::size_t n_with_atoms = 0;
     std::size_t n_assessed = 0;
     std::size_t n_inverted = 0;
     for (const ResidueInfo& residue : ctx.GetResidues()) {
@@ -33,6 +34,7 @@ AssessmentResult CaChiralityAssessment::Assess(const StructureContext& ctx) cons
         if (nitrogen == nullptr || alpha == nullptr || carbon == nullptr || beta == nullptr) {
             continue;
         }
+        ++n_with_atoms;
         const double volume =
             geometry::chiral_volume(ctx.GetMolecule(), alpha, nitrogen, carbon, beta);
         // A non-finite volume (from non-finite coordinates) is not a
@@ -63,7 +65,10 @@ AssessmentResult CaChiralityAssessment::Assess(const StructureContext& ctx) cons
     };
     if (n_assessed == 0) {
         result.status = Status::NOT_APPLICABLE;
-        result.message = "no standard amino-acid residues with N, CA, C, and CB atoms";
+        // Say which was missing, the atoms or a measurable value from them.
+        result.message = n_with_atoms == 0
+                             ? "no standard amino-acid residues with N, CA, C, and CB atoms"
+                             : "no standard amino-acid residues with a finite CA chiral volume";
         return result;
     }
     result.status = status_from_findings(result.findings);

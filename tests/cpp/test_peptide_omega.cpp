@@ -155,7 +155,7 @@ TEST(PeptideOmegaAssessment, EmptyMoleculeIsNotApplicable) {
     const OEChem::OEGraphMol empty;
     const AssessmentResult result = PeptideOmegaAssessment().Run(empty);
     EXPECT_EQ(result.status, Status::NOT_APPLICABLE);
-    EXPECT_FALSE(result.message.empty());
+    EXPECT_EQ(result.message, "no linked standard amino-acid residues with CA atoms to measure");
     EXPECT_EQ(metric(result, "n_peptides"), 0.0);
     EXPECT_EQ(metric(result, "n_cis_proline"), 0.0);
     EXPECT_EQ(metric(result, "n_cis_general"), 0.0);
@@ -174,6 +174,20 @@ TEST(PeptideOmegaAssessment, UndefinedOmegaIsSkipped) {
         EXPECT_EQ(metric(result, "n_peptides"), 0.0) << x;
         EXPECT_TRUE(result.findings.empty()) << x;
     }
+}
+
+TEST(PeptideOmegaAssessment, NoMeasurableCandidateIsNotApplicable) {
+    OEChem::OEGraphMol mol;
+    read_crambin(mol);
+    set_all_x_nan(mol);
+    const AssessmentResult result = PeptideOmegaAssessment().Run(mol);
+    EXPECT_EQ(result.status, Status::NOT_APPLICABLE);
+    EXPECT_EQ(result.message,
+              "no linked standard amino-acid residues with a defined omega torsion");
+    EXPECT_EQ(metric(result, "n_peptides"), 0.0);
+    EXPECT_EQ(metric(result, "n_cis_proline"), 0.0);
+    EXPECT_EQ(metric(result, "n_cis_general"), 0.0);
+    EXPECT_EQ(metric(result, "n_twisted"), 0.0);
 }
 
 } // namespace OEHEALTH::test

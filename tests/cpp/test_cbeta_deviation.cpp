@@ -215,7 +215,18 @@ TEST(CbetaDeviationAssessment, EmptyMoleculeIsNotApplicable) {
     const OEChem::OEGraphMol empty;
     const AssessmentResult result = CbetaDeviationAssessment().Run(empty);
     EXPECT_EQ(result.status, Status::NOT_APPLICABLE);
-    EXPECT_FALSE(result.message.empty());
+    EXPECT_EQ(result.message, "no standard amino-acid residues with N, CA, C, and CB atoms");
+    EXPECT_EQ(metric(result, "n_assessed"), 0.0);
+    EXPECT_EQ(metric(result, "n_outliers"), 0.0);
+}
+
+TEST(CbetaDeviationAssessment, NoMeasurableCandidateIsNotApplicable) {
+    OEChem::OEGraphMol mol;
+    read_crambin(mol);
+    set_all_x_nan(mol);
+    const AssessmentResult result = CbetaDeviationAssessment().Run(mol);
+    EXPECT_EQ(result.status, Status::NOT_APPLICABLE);
+    EXPECT_EQ(result.message, "no standard amino-acid residues with a finite CB deviation");
     EXPECT_EQ(metric(result, "n_assessed"), 0.0);
     EXPECT_EQ(metric(result, "n_outliers"), 0.0);
 }

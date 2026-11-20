@@ -31,6 +31,7 @@ AssessmentResult CbetaDeviationAssessment::Assess(const StructureContext& ctx) c
     result.assessment = GetName();
 
     const OEChem::OEMolBase& mol = ctx.GetMolecule();
+    std::size_t n_with_atoms = 0;
     std::size_t n_assessed = 0;
     std::size_t n_outliers = 0;
     for (const ResidueInfo& residue : ctx.GetResidues()) {
@@ -44,6 +45,7 @@ AssessmentResult CbetaDeviationAssessment::Assess(const StructureContext& ctx) c
         if (nitrogen == nullptr || alpha == nullptr || carbon == nullptr || beta == nullptr) {
             continue;
         }
+        ++n_with_atoms;
         const std::array<double, 3> n_xyz = geometry::coordinates(mol, nitrogen);
         const std::array<double, 3> ca_xyz = geometry::coordinates(mol, alpha);
         const std::array<double, 3> cb_xyz = geometry::coordinates(mol, beta);
@@ -84,7 +86,10 @@ AssessmentResult CbetaDeviationAssessment::Assess(const StructureContext& ctx) c
     };
     if (n_assessed == 0) {
         result.status = Status::NOT_APPLICABLE;
-        result.message = "no standard amino-acid residues with N, CA, C, and CB atoms";
+        // Say which was missing, the atoms or a measurable value from them.
+        result.message = n_with_atoms == 0
+                             ? "no standard amino-acid residues with N, CA, C, and CB atoms"
+                             : "no standard amino-acid residues with a finite CB deviation";
         return result;
     }
     result.status = status_from_findings(result.findings);

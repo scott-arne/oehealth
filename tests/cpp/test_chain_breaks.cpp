@@ -161,7 +161,20 @@ TEST(ChainBreakAssessment, EmptyMoleculeIsNotApplicable) {
     const OEChem::OEGraphMol empty;
     const AssessmentResult result = ChainBreakAssessment().Run(empty);
     EXPECT_EQ(result.status, Status::NOT_APPLICABLE);
-    EXPECT_FALSE(result.message.empty());
+    EXPECT_EQ(result.message,
+              "no consecutive standard amino-acid residues with C and N atoms to check");
+    EXPECT_EQ(metric(result, "n_links_checked"), 0.0);
+    EXPECT_EQ(metric(result, "n_breaks"), 0.0);
+}
+
+TEST(ChainBreakAssessment, NoMeasurableCandidateIsNotApplicable) {
+    OEChem::OEGraphMol mol;
+    read_crambin(mol);
+    set_all_x_nan(mol);
+    const AssessmentResult result = ChainBreakAssessment().Run(mol);
+    EXPECT_EQ(result.status, Status::NOT_APPLICABLE);
+    EXPECT_EQ(result.message,
+              "no consecutive standard amino-acid residues with a finite C-N distance");
     EXPECT_EQ(metric(result, "n_links_checked"), 0.0);
     EXPECT_EQ(metric(result, "n_breaks"), 0.0);
 }

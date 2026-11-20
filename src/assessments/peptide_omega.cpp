@@ -30,6 +30,7 @@ AssessmentResult PeptideOmegaAssessment::Assess(const StructureContext& ctx) con
     result.assessment = GetName();
 
     const auto& residues = ctx.GetResidues();
+    std::size_t n_with_atoms = 0;
     std::size_t n_peptides = 0;
     std::size_t n_cis_proline = 0;
     std::size_t n_cis_general = 0;
@@ -46,6 +47,7 @@ AssessmentResult PeptideOmegaAssessment::Assess(const StructureContext& ctx) con
         if (alpha_i == nullptr || alpha_j == nullptr) {
             continue;
         }
+        ++n_with_atoms;
         const OEChem::OEAtomBase* carbon = first.FindAtom("C");
         const OEChem::OEAtomBase* nitrogen = second.FindAtom("N");
         const auto& mol = ctx.GetMolecule();
@@ -102,7 +104,11 @@ AssessmentResult PeptideOmegaAssessment::Assess(const StructureContext& ctx) con
     };
     if (n_peptides == 0) {
         result.status = Status::NOT_APPLICABLE;
-        result.message = "no linked standard amino-acid residues with CA atoms to measure";
+        // Say which was missing, the atoms or a defined torsion through them.
+        result.message =
+            n_with_atoms == 0
+                ? "no linked standard amino-acid residues with CA atoms to measure"
+                : "no linked standard amino-acid residues with a defined omega torsion";
         return result;
     }
     result.status = status_from_findings(result.findings);
