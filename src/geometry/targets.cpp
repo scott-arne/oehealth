@@ -273,7 +273,14 @@ bool preceding_peptide_is_cis(const StructureContext& ctx, std::size_t residue_i
     if (ca_i == nullptr || ca_j == nullptr) {
         return false;
     }
-    const double omega = torsion_degrees(ctx.GetMolecule(), ca_i, c_i, n_j, ca_j);
+    const OEChem::OEMolBase& mol = ctx.GetMolecule();
+    // An undefined omega measures near 0 degrees and would pick the cis-proline
+    // targets; treat it as trans, the same answer a missing CA gives.
+    if (!torsion_defined(coordinates(mol, ca_i), coordinates(mol, c_i), coordinates(mol, n_j),
+                         coordinates(mol, ca_j))) {
+        return false;
+    }
+    const double omega = torsion_degrees(mol, ca_i, c_i, n_j, ca_j);
     return std::fabs(omega) < 90.0;
 }
 

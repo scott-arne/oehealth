@@ -144,6 +144,18 @@ TEST(Targets, ProlineIsCisWhenOmegaIsNearZero) {
     EXPECT_EQ(c_n_ca->variant, "PRO_CIS");
 }
 
+TEST(Targets, ProlineIsTransWhenOmegaIsUndefined) {
+    OEChem::OEGraphMol mol;
+    read_crambin(mol);
+    // N41 on top of C40 leaves omega undefined; the pair is still linked, so the
+    // omega test runs and must not read the undefined torsion as cis.
+    set_coords(mol, find_atom(mol, 41, "N"), coords(mol, find_atom(mol, 40, "C")));
+    const StructureContext ctx(mol);
+    ASSERT_TRUE(geometry::peptide_predecessor(ctx, index_of(41)).has_value());
+    EXPECT_FALSE(geometry::preceding_peptide_is_cis(ctx, index_of(41)));
+    EXPECT_EQ(geometry::residue_variant(ctx, index_of(41)), "trans");
+}
+
 TEST(Targets, HistidineVariantFromHydrogens) {
     EXPECT_EQ(geometry::his_variant_from_hydrogens(true, true), "HISH");
     EXPECT_EQ(geometry::his_variant_from_hydrogens(true, false), "HISD");

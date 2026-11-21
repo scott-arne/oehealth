@@ -40,7 +40,8 @@ std::string residue_variant(const StructureContext& ctx, std::size_t residue_ind
 
 /// \brief Whether the peptide bond preceding residue j is cis (|omega| < 90).
 ///
-/// False when residue j has no peptide predecessor or a CA atom is missing.
+/// False when residue j has no peptide predecessor, a CA atom is missing, or
+/// omega is undefined (coincident or collinear atoms).
 bool preceding_peptide_is_cis(const StructureContext& ctx, std::size_t residue_index);
 
 /// \brief The HIS variant implied by explicit hydrogens: "HISH" for both HD1
