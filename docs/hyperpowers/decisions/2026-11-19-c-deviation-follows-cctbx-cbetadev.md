@@ -2,7 +2,7 @@
 
 - Status: accepted
 - Spec: docs/hyperpowers/specs/2026-11-19-protein-health-design.md (decision 7)
-- Recorded: 2026-11-19; notes from the branch diff at finish; plan docs/hyperpowers/plans/2026-11-19-protein-health.md removed at finish
+- Recorded: 2026-11-19; notes from the branch diff at finish; plan docs/hyperpowers/plans/2026-11-19-protein-health.md removed at finish; plan docs/hyperpowers/plans/2026-11-20-atom-integrity.md removed at finish
 
 ## Decision
 
@@ -21,4 +21,6 @@ from MolProbity's, which users compare against).
 
 ## What implementation changed
 
-`CbetaDeviationAssessment` and `geometry::ideal_cbeta` follow the decision. Two guards were added for degenerate input. A residue whose deviation is not finite (non-finite coordinates, or coincident or collinear N, CA and C) is skipped and not counted in `n_assessed`. When the N-CA-ideal-CB dihedral is undefined, as when CB lies on the line through CA and the ideal point, the finding is kept and the `dihedral` detail is omitted. The new helper `geometry::torsion_defined` in `src/geometry/measure` tests for that case. The spec's `details` bullet does not describe the omission.
+From 2026-11-19-protein-health.md: `CbetaDeviationAssessment` and `geometry::ideal_cbeta` follow the decision. Two guards were added for degenerate input. A residue whose deviation is not finite (non-finite coordinates, or coincident or collinear N, CA and C) is skipped and not counted in `n_assessed`. When the N-CA-ideal-CB dihedral is undefined, as when CB lies on the line through CA and the ideal point, the finding is kept and the `dihedral` detail is omitted. The new helper `geometry::torsion_defined` in `src/geometry/measure` tests for that case. The spec's `details` bullet does not describe the omission.
+
+From 2026-11-20-atom-integrity.md: No change to the cctbx construction, the 0.25 Å cutoff, or the existing skip of a residue whose deviation is not finite. `cbeta_deviation` now counts the residues that had the atoms, so its NOT_APPLICABLE message says when none had a finite deviation, rather than that the atoms were missing.

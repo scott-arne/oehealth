@@ -1,6 +1,6 @@
 # Protein Health Checks: Design
 
-**Outcome:** implemented 2026-11-19 (2026-11-19-protein-health.md); 10 decisions under docs/hyperpowers/decisions/.
+**Outcome:** implemented 2026-11-19 (2026-11-19-protein-health.md), 2026-11-20 (2026-11-20-atom-integrity.md); 11 decisions under docs/hyperpowers/decisions/.
 
 Date: 2026-11-19
 Status: approved design
