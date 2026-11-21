@@ -195,9 +195,6 @@ CMakeUserPresets.json
 
 # Planning
 .superpowers/
-docs/plans/
-docs/specs/
-docs/superpowers/
 
 # Caches
 .pyre/
@@ -211,3 +208,4 @@ docs/superpowers/
 
 # Worktrees
 .worktrees/
+.gitignore.tmp__
