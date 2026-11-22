@@ -27,6 +27,7 @@ add_executable(oehealth_tests
     test_ramachandran.cpp
     test_reference_data.cpp
     test_result.cpp
+    test_allen_matcher.cpp
     test_small_molecules.cpp
     test_suite.cpp
     test_working_copy.cpp
