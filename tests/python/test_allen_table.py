@@ -307,10 +307,11 @@ def test_committed_table_matches_the_pdf() -> None:
     assert (report.matched, report.attested) == (672, 13)
 
 
-FORBIDDEN = (
-    (re.compile(r"\[(?:\d*H|#1)(?=[\];:+\-])"), "a hydrogen atom"),
-    (re.compile(r"\[[^\]]*D"), "the D primitive"),
-)
+FORBIDDEN = ((re.compile(r"\[[^\]]*D"), "the D primitive"),)
+
+# Explicit-hydrogen forms a query atom could match. A row's match must not depend on whether
+# hydrogens are explicit, so no atom may be able to match any of these.
+HYDROGEN_PROBES = ("[H]C", "[H][H]", "[2H]C", "[H+]", "[H-]")
 
 
 def recursive_parts(smarts: str) -> tuple[str, list[tuple[int, str]]]:
@@ -352,10 +353,50 @@ def parse_query(smarts: str) -> Any:
     return query
 
 
+UNREACHED = 99
+
+
+def can_match_hydrogen(smarts: str) -> bool:
+    """Whether any query atom of a SMARTS can match an explicit hydrogen atom.
+
+    OEChem's own reading of each atom decides this, not the SMARTS text: forms such as
+    ``[H&X1]``, ``[H0]``, ``[#1X1]`` and ``*`` all hide a hydrogen from a regular expression.
+    Each atom is isolated (so its bonds cannot hide it) and searched in the probe molecules.
+    """
+    from openeye import oechem
+
+    probes = []
+    for text in HYDROGEN_PROBES:
+        probe = oechem.OEGraphMol()
+        assert oechem.OESmilesToMol(probe, text), text
+        probes.append(probe)
+    query = parse_query(smarts)
+    for idx in range(query.NumAtoms()):
+        single = oechem.OEQMol(query)
+        for atom in list(single.GetAtoms()):
+            if atom.GetIdx() != idx:
+                single.DeleteAtom(atom)
+        search = oechem.OESubSearch()
+        search.Init(single)
+        if any(
+            pair.target.GetAtomicNum() == 1
+            for probe in probes
+            for match in search.Match(probe, False)
+            for pair in match.GetAtoms()
+        ):
+            return True
+    return False
+
+
 def distances_from_bond(query: Any) -> dict[int, int]:
     """Bond distance of every query atom from the nearer of the atoms mapped 1 and 2."""
+    start = [atom.GetIdx() for atom in query.GetAtoms() if atom.GetMapIdx() in (1, 2)]
+    return distances_from(query, start)
+
+
+def distances_from(query: Any, start: list[int]) -> dict[int, int]:
+    """Bond distance from the nearest start atom; atoms that cannot be reached are absent."""
     atoms = {atom.GetIdx(): atom for atom in query.GetAtoms()}
-    start = [idx for idx, atom in atoms.items() if atom.GetMapIdx() in (1, 2)]
     distance = {idx: 0 for idx in start}
     frontier = list(start)
     while frontier:
@@ -372,10 +413,12 @@ def distances_from_bond(query: Any) -> dict[int, int]:
 def is_single_ring(query: Any) -> bool:
     """Whether every atom of a query lies on one cycle and nothing else."""
     atoms = list(query.GetAtoms())
+    # Degree and edge counts alone also accept two separate rings, so connectivity is checked.
     return (
         len(atoms) >= 3
         and query.NumBonds() == len(atoms)
         and all(sum(1 for _ in atom.GetAtoms()) == 2 for atom in atoms)
+        and len(distances_from(query, [atoms[0].GetIdx()])) == len(atoms)
     )
 
 
@@ -389,7 +432,9 @@ def anchor_distance(rewritten: str, position: int) -> int:
     marked = rewritten[:close] + ":9" + rewritten[close:]
     query = parse_query(marked)
     distance = distances_from_bond(query)
-    return next(distance[atom.GetIdx()] for atom in query.GetAtoms() if atom.GetMapIdx() == 9)
+    # A disconnected anchor is unreachable from the bond, so it counts as too far.
+    anchor = next(atom for atom in query.GetAtoms() if atom.GetMapIdx() == 9)
+    return distance.get(anchor.GetIdx(), UNREACHED)
 
 
 def pattern_problems(smarts: str) -> list[str]:
@@ -399,6 +444,8 @@ def pattern_problems(smarts: str) -> list[str]:
     problems = [what for pattern, what in FORBIDDEN if pattern.search(smarts)]
     if not oechem.OESubSearch(smarts).IsValid():
         return [*problems, "does not parse"]
+    if can_match_hydrogen(smarts):
+        problems.append("a hydrogen atom")
     rewritten, parts = recursive_parts(smarts)
     query = parse_query(rewritten)
     maps = [atom.GetMapIdx() for atom in query.GetAtoms() if atom.GetMapIdx()]
@@ -409,12 +456,16 @@ def pattern_problems(smarts: str) -> list[str]:
     )
     if first.GetBond(second) is None:
         problems.append("atoms 1 and 2 are not bonded")
-    if max(distances_from_bond(query).values()) > 2:
+    distance = distances_from_bond(query)
+    # An atom missing from the search is in a component the bond cannot reach.
+    if len(distance) < query.NumAtoms() or max(distance.values()) > 2:
         problems.append("an atom lies more than two bonds from the bond")
     for position, text in parts:
         if "$(" in text:
             problems.append("nested recursive SMARTS")
             continue
+        if can_match_hydrogen(text):
+            problems.append(f"a hydrogen atom in recursive part $({text})")
         part = parse_query(text)
         first_atom = next(iter(part.GetAtoms()))
         radius_one = all(
@@ -462,6 +513,18 @@ def test_pattern_rules_accept(smarts: str) -> None:
     ("smarts", "problem"),
     [
         ("[C:1]-[H:2]", "a hydrogen atom"),
+        ("[#1:1]-[C:2]", "a hydrogen atom"),
+        ("[H:1]-[C:2]", "a hydrogen atom"),
+        ("[2H:1]-[C:2]", "a hydrogen atom"),
+        ("[#1X1:1]-[C:2]", "a hydrogen atom"),
+        ("[H&X1:1]-[C:2]", "a hydrogen atom"),
+        ("[#1&X1:1]-[C:2]", "a hydrogen atom"),
+        ("[H0:1]-[C:2]", "a hydrogen atom"),
+        ("[C:1]-[C:2]-*", "a hydrogen atom"),
+        ("[C;$(C[#1]):1]-[C:2]", "a hydrogen atom in recursive part"),
+        ("[C:1]-[C:2].C", "more than two bonds"),
+        ("[C:1]-[C:2].C-C-C-C", "more than two bonds"),
+        ("[C;$(C1CC1.C1CC1):1]-[C:2]", "neither within one bond nor one ring"),
         ("[CD3:1]-[C:2]", "the D primitive"),
         ("[C:1]-[C:3]", "map numbers"),
         ("[C:1].[C:2]", "not bonded"),
