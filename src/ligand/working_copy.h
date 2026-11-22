@@ -14,6 +14,10 @@ namespace OEHEALTH::ligand {
 
 /// \brief The small molecules and their surroundings, copied with OpenEye aromaticity.
 ///
+/// Atoms whose name repeats an earlier atom's name in the same residue (alternate
+/// locations the reader kept) are left out, with their bonds, in every residue
+/// the copy reaches, so SMARTS sees only the first-listed alternate's chemistry.
+///
 /// Holds every atom of a small-molecule residue, every atom within four bonds
 /// of one, every atom of a ring system reached that way, every atom bonded to
 /// a ring atom of the copy, and the hydrogens bonded to any of these. An Allen
@@ -48,14 +52,17 @@ public:
     const OEChem::OEBondBase* GetOriginalBond(const OEChem::OEBondBase* copy_bond) const;
 
     /// \brief The copy of an original atom, or nullptr when the copy does not hold it.
+    /// Duplicate-name atoms are never held.
     const OEChem::OEAtomBase* GetCopyAtom(const OEChem::OEAtomBase* original) const;
 
     /// \brief Whether an original atom belongs to a small-molecule residue.
     bool IsSmallMoleculeAtom(const OEChem::OEAtomBase* original) const;
 
     /// \brief Whether an original atom repeats the name of an earlier atom of its
-    /// small-molecule residue (an alternate location the reader kept). Unnamed
-    /// atoms, as SDF and SMILES input gives, never repeat a name.
+    /// residue (an alternate location the reader kept). Such atoms are left out of
+    /// the copy so that SMARTS sees only the first-listed alternate's chemistry.
+    /// Reported for every residue the copy reached, not the whole structure.
+    /// Unnamed atoms, as SDF and SMILES input gives, never repeat a name.
     bool IsDuplicateName(const OEChem::OEAtomBase* original) const;
 
 private:
@@ -69,7 +76,7 @@ private:
     std::unordered_map<unsigned int, OEChem::OEAtomBase*> copy_atoms_;
     /// Original indices of small-molecule atoms.
     std::unordered_set<unsigned int> small_molecule_atoms_;
-    /// Original indices of atoms that repeat an earlier name in their residue.
+    /// Original indices of atoms that repeat an earlier name in a reached residue.
     std::unordered_set<unsigned int> duplicate_names_;
 };
 

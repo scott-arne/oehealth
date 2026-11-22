@@ -160,6 +160,57 @@ TEST(WorkingCopy, MarksRepeatedAtomNamesInSmallMolecules) {
     EXPECT_TRUE(copy.IsSmallMoleculeAtom(atoms[1]));
 }
 
+TEST(WorkingCopy, LeavesDuplicateNameAtomsOutOfSmallMolecules) {
+    // Atom 3 is an alternate location of atom 2, bonded to the same centre.
+    OEChem::OEGraphMol mol;
+    make_residue(mol, "OC(C)C", "LIG");
+    std::vector<OEChem::OEAtomBase*> atoms;
+    for (OESystem::OEIter<OEChem::OEAtomBase> atom = mol.GetAtoms(); atom; ++atom) {
+        atoms.push_back(atom);
+    }
+    atoms[0]->SetName("O1");
+    atoms[1]->SetName("C1");
+    atoms[2]->SetName("C2");
+    atoms[3]->SetName("C2");
+    const StructureContext ctx(mol);
+    const ligand::WorkingCopy copy(ctx);
+    EXPECT_TRUE(copy.IsDuplicateName(atoms[3]));
+    EXPECT_TRUE(copy.IsSmallMoleculeAtom(atoms[3]));
+    EXPECT_EQ(copy.GetCopyAtom(atoms[3]), nullptr);
+    EXPECT_EQ(copy.GetMolecule().NumAtoms(), 3U);
+    EXPECT_EQ(copy.GetMolecule().NumBonds(), 2U);
+    const OEChem::OEAtomBase* centre = copy.GetCopyAtom(atoms[1]);
+    ASSERT_NE(centre, nullptr);
+    EXPECT_EQ(centre->GetExplicitDegree(), 2U);
+}
+
+TEST(WorkingCopy, LeavesDuplicateNameAtomsOutOfNeighbouringResidues) {
+    // Atoms 0-2 are the ligand; atoms 3-7 are an ALA bonded to it. Atom 5 repeats
+    // the name of atom 4 and carries atom 6, which is reachable only through it.
+    OEChem::OEGraphMol mol;
+    ASSERT_TRUE(OEChem::OESmilesToMol(mol, "CCOCC(CC)N"));
+    set_residue(mol, 0, 3, "LIG", 1);
+    set_residue(mol, 3, mol.GetMaxAtomIdx(), "ALA", 2);
+    std::vector<OEChem::OEAtomBase*> atoms;
+    for (OESystem::OEIter<OEChem::OEAtomBase> atom = mol.GetAtoms(); atom; ++atom) {
+        atoms.push_back(atom);
+    }
+    const std::array<const char*, 5> names{"C", "CA", "CA", "CG", "N"};
+    for (std::size_t i = 0; i < names.size(); ++i) {
+        atoms[3 + i]->SetName(names[i]);
+    }
+    const StructureContext ctx(mol);
+    const ligand::WorkingCopy copy(ctx);
+    EXPECT_TRUE(copy.IsDuplicateName(atoms[5]));
+    EXPECT_FALSE(copy.IsDuplicateName(atoms[4]));
+    EXPECT_EQ(copy.GetCopyAtom(atoms[5]), nullptr);
+    EXPECT_EQ(copy.GetCopyAtom(atoms[6]), nullptr);
+    EXPECT_NE(copy.GetCopyAtom(atoms[4]), nullptr);
+    EXPECT_NE(copy.GetCopyAtom(atoms[7]), nullptr);
+    EXPECT_EQ(copy.GetMolecule().NumAtoms(), 6U);
+    EXPECT_EQ(copy.GetCopyAtom(atoms[4])->GetExplicitDegree(), 2U);
+}
+
 TEST(WorkingCopy, UnnamedAtomsAreNotDuplicates) {
     // SDF and SMILES input gives every atom an empty name.
     OEChem::OEGraphMol mol;
