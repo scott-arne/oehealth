@@ -27,6 +27,7 @@ add_executable(oehealth_tests
     test_ramachandran.cpp
     test_reference_data.cpp
     test_result.cpp
+    test_small_molecules.cpp
     test_suite.cpp
     test_targets.cpp
     test_valence.cpp

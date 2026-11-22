@@ -21,6 +21,30 @@ inline void read_crambin(OEChem::OEMolBase& mol) {
     }
 }
 
+/// Read a file from tests/data; OEChem picks the format from the extension.
+inline void read_test_molecule(OEChem::OEMolBase& mol, const std::string& file_name) {
+    const std::string path = std::string(OEHEALTH_TEST_DATA_DIR) + "/" + file_name;
+    OEChem::oemolistream stream;
+    if (!stream.open(path) || !OEChem::OEReadMolecule(stream, mol)) {
+        throw std::runtime_error("cannot read " + path);
+    }
+}
+
+/// Build a molecule from SMILES and put all its atoms in one residue, chain A, number 1.
+inline void make_residue(OEChem::OEGraphMol& mol, const std::string& smiles,
+                         const std::string& name) {
+    if (!OEChem::OESmilesToMol(mol, smiles)) {
+        throw std::runtime_error("cannot parse " + smiles);
+    }
+    OEChem::OEResidue residue;
+    residue.SetName(name.c_str());
+    residue.SetChainID('A');
+    residue.SetResidueNumber(1);
+    for (OESystem::OEIter<OEChem::OEAtomBase> atom = mol.GetAtoms(); atom; ++atom) {
+        OEChem::OEAtomSetResidue(atom, residue);
+    }
+}
+
 inline std::string trimmed(const std::string& text) {
     const auto first = text.find_first_not_of(' ');
     if (first == std::string::npos) {
