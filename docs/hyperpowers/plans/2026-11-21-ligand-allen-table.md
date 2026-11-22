@@ -32,11 +32,12 @@
 - `src/data/engh_huber_2001.cpp:1-20`: the generated file header (source, SHA-256, reference, command).
 - `src/context.cpp:36-86`: the residue table: residues in first-atom order, atoms in molecule order, `is_standard_amino_acid`.
 - `src/common.h:14-21`: `trim`, `is_standard_amino_acid`, `trimmed_atom_name`.
+- `src/assessments/atom_integrity.cpp:143-153`: empty atom names are left out of the duplicate-name test.
 - `src/assessments/clashes.cpp:103`: `atom->IsMetal()`, the metal test the spec names.
 - `src/assessments/ramachandran.cpp:6`: `#include <oebio.h>` for OEBio in a private source file. `:62-63`: `OESystem::OEIter<const OEChem::OEAtomBase>` over a const atom's neighbours.
 - `src/geometry/measure.h:1-14`: private header layout: guard `OEHEALTH_SRC_<PATH>_H`, project headers, `<oechem.h>`, standard headers, namespace.
 - `tests/cpp/test_context.cpp:1-12`: GoogleTest file layout: `<gtest/gtest.h>`, project headers, standard headers, `namespace OEHEALTH::test {` with helpers in an anonymous namespace.
-- `tests/cpp/test_helpers.h:15-23`: `read_crambin`, which Task 3's `read_pdb` generalizes.
+- `tests/cpp/test_helpers.h:15-23`: `read_crambin`, which Task 3's `read_test_molecule` generalizes.
 - `tests/cpp/test_reference_data.cpp:1-20`: tests over a generated table.
 - `CMakeLists.txt:62-86`: `OEHEALTH_SOURCES`. `tests/cpp/CMakeLists.txt:11-32`: the test executable's file list.
 - `pyproject.toml:107-111` and `:133`: ruff `include` and mypy `files`; `:143-145`: the strict-typing override for the generator modules.
@@ -64,17 +65,17 @@ Run every command from the repository root. `build/debug` is already configured.
 - Generation writes two files: `src/data/allen_1987.cpp` (the library table) and `tests/cpp/allen_1987_examples.h` (example and negative molecules, used only by tests). The spec names only the first; the second keeps test-only SMILES out of the library.
 - `RowSpan` moves from `src/data/engh_huber_2001.h` to `src/data/row_span.h` so both tables share it. The generated `engh_huber_2001.cpp` does not change.
 - Working copy, made exact: (1) every atom of a small-molecule residue; (2) every atom within four bonds of one; (3) every atom of a ring system with an atom from (1) or (2), followed through ring bonds; (4) every atom bonded to a ring atom of the copy; (5) every hydrogen bonded to an atom of the copy. Step (4) goes beyond the spec's text: an exocyclic double bond (a ring carbonyl) changes aromaticity, so ring substituents must be present for the copy's aromaticity to equal the full molecule's. Ring membership comes from the original molecule's ring flags, which OEChem's readers set; the copy never runs ring perception on the whole molecule. The copy holds element, formal charge, implicit hydrogen count, isotope and bond order, and no coordinates: Plan 2 measures on the original molecule through the copy's maps.
-- Repeated atom names are checked within small-molecule residues only. An attachment bond's protein atom is taken as given; the protein checks and `atom_integrity` cover its residue.
+- Repeated atom names are checked within small-molecule residues only. An attachment bond's protein atom is taken as given; the protein checks and `atom_integrity` cover its residue. Empty names, which SDF and SMILES input gives every atom, are never repeats, as in `atom_integrity`.
 - `OESubSearch` stops after 1024 matches by default and prints a warning (probed 2026-11-21: a 1200-carbon chain gave 1024 of 2398 matches). The matcher sets no limit (`SetMaxMatches(0)`), and a test covers it.
 - `OESubSearch` built from a SMARTS string counts `H` and `X` as totals, implicit plus explicit, so a pattern matches the same atoms with and without explicit hydrogens (probed 2026-11-21 on acetic acid).
 - Patterns may use recursive SMARTS (`$(...)`) only in two bounded forms, so the reach rule still holds (see "Curating Allen rows"). The paper's `C*` (an sp3 carbon whose other neighbours are C or H) cannot be written without recursion when hydrogens are implicit.
-- Expected counts below for the four fixtures (small-molecule residues, working-copy atoms, eligible bonds) come from a Python probe of the same algorithm on 2026-11-21. A different count from the C++ code is a bug to explain, not a number to re-pin.
+- Expected counts below for the five fixtures (four PDB entries and one SDF ligand: small-molecule residues, working-copy atoms, eligible bonds) come from a Python probe of the same algorithm on 2026-11-21. A different count from the C++ code is a bug to explain, not a number to re-pin.
 
 ---
 
 ## Curating Allen rows
 
-Tasks 5 to 18 follow this section. Read it in full before starting one.
+Tasks 7 to 32 follow this section. Read it in full before starting one.
 
 ### What a row needs
 
@@ -197,8 +198,8 @@ print("no usable row matches")
 
 **Interfaces:**
 - Produces: the CSV with header `Bond,Substructure,d,m,sigma,q_l,q_u,n,Note,row,smarts,example_smiles,negative_smiles,use,reason,check,image_note,reviewed`; reasons `no mean value: the paper lists CSD reference codes only`, `bonds to hydrogen are out of scope`, `awaiting curation`.
-- Produces: `check_allen_1987.tokenize_lines(text: str) -> list[list[str]]`, `check_allen_1987.text_layer_lines(pdf: Path) -> list[list[str]]`, `check_allen_1987.check_rows(rows: list[dict[str, str]], lines: list[list[str]]) -> CheckReport` with fields `matched: int`, `attested: int`, `failures: list[str]`.
-- Produces: `CURATED_ROWS` and `REVIEWED_ROWS` in `tests/python/test_allen_table.py`, which Tasks 5 to 18 extend.
+- Produces: `check_allen_1987.tokenize_lines(text: str) -> list[list[str]]`, `check_allen_1987.text_layer_lines(pdf: Path) -> list[list[str]]`, `check_allen_1987.find_values(wanted: list[str], lines: list[list[str]], start: int) -> int | None`, `check_allen_1987.check_rows(rows: list[dict[str, str]], lines: list[list[str]]) -> CheckReport` with fields `matched: int`, `attested: int`, `failures: list[str]`.
+- Produces: `CURATED_ROWS` and `REVIEWED_ROWS` in `tests/python/test_allen_table.py`, which Tasks 7 to 32 extend.
 
 **Mirror:** `scripts/generate_engh_huber.py:1-14` and `:368-385` for the script shape; `tests/python/test_generate_engh_huber.py:172-184` for the environment-variable test.
 
@@ -307,7 +308,8 @@ def test_use_and_reason_agree() -> None:
         assert row["use"] in ("yes", "no"), row["row"]
         if row["use"] == "no":
             assert row["reason"].strip(), row["row"]
-            assert not (row["smarts"] or row["example_smiles"] or row["negative_smiles"]), row["row"]
+            filled = row["smarts"] or row["example_smiles"] or row["negative_smiles"]
+            assert not filled, row["row"]
         else:
             assert row["reason"] == "", row["row"]
             assert row["smarts"] and row["example_smiles"], row["row"]
@@ -424,6 +426,30 @@ def test_checker_skips_rows_without_values() -> None:
     assert (report.matched, report.attested, report.failures) == (0, 0, [])
 
 
+# A made-up second row and its text-layer line, for the ordering tests.
+NEXT_LINE = "   Csp3-Cl   (test row)     1.767   1.768   0.020   1.755   1.778      25"
+NEXT_VALUES = {"d": "1.767", "m": "1.768", "sigma": "0.020", "q_l": "1.755", "q_u": "1.778",
+               "n": "25"}  # fmt: skip
+
+
+def test_checker_takes_rows_in_original_order() -> None:
+    checker = load_checker()
+    lines = checker.tokenize_lines(SAMPLE_LINE + "\n" + NEXT_LINE)
+    rows = [sample_row(row="248", **NEXT_VALUES), sample_row()]  # file order differs
+    report = checker.check_rows(rows, lines)
+    assert (report.matched, report.failures) == (2, [])
+
+
+def test_checker_rejects_a_row_carrying_another_rows_values() -> None:
+    checker = load_checker()
+    lines = checker.tokenize_lines(SAMPLE_LINE + "\n" + NEXT_LINE)
+    rows = [sample_row(**NEXT_VALUES), sample_row(row="248", **NEXT_VALUES)]
+    report = checker.check_rows(rows, lines)
+    assert report.matched == 1
+    assert len(report.failures) == 1
+    assert "row 248" in report.failures[0]
+
+
 def find_pdf() -> Path | None:
     """Return the paper's PDF named by OEHEALTH_ALLEN_PDF, or None when it is unset."""
     override = os.environ.get("OEHEALTH_ALLEN_PDF")
@@ -472,9 +498,12 @@ Create `scripts/check_allen_1987.py`:
 Compares the six numbers (d, m, sigma, q_l, q_u, n) of every row that carries
 values with the PDF's text layer, read with ``pdftotext -layout``. The text
 layer splits some numbers with a single space ("0.01 1" for 0.011), so a space
-between digits is removed before comparing. A row the text layer cannot
-confirm must be marked ``check = image`` with an ``image_note`` of the form
-``S<page>: d m sigma q_l q_u n``, copied from the printed page.
+between digits is removed before comparing. Rows are taken in the paper's
+order (the ``row`` column) and each text row must be found on a later line
+than the text row before it, so one row's numbers cannot confirm another row.
+A row the text layer cannot confirm must be marked ``check = image`` with an
+``image_note`` of the form ``S<page>: d m sigma q_l q_u n``, copied from the
+printed page.
 
 Usage::
 
@@ -524,33 +553,42 @@ def text_layer_lines(pdf: Path) -> list[list[str]]:
     return tokenize_lines(result.stdout)
 
 
-def in_text_layer(wanted: list[str], lines: list[list[str]]) -> bool:
-    """Return whether the values appear as consecutive tokens on one line."""
+def find_values(wanted: list[str], lines: list[list[str]], start: int) -> int | None:
+    """Return the first line at or after ``start`` holding the values as consecutive tokens."""
     width = len(wanted)
-    return any(
-        tokens[start : start + width] == wanted
-        for tokens in lines
-        for start in range(len(tokens) - width + 1)
-    )
+    for index in range(start, len(lines)):
+        tokens = lines[index]
+        if any(tokens[i : i + width] == wanted for i in range(len(tokens) - width + 1)):
+            return index
+    return None
 
 
 def check_rows(rows: list[dict[str, str]], lines: list[list[str]]) -> CheckReport:
-    """Check every row that carries values against the tokenized text layer."""
+    """Check every row that carries values against the tokenized text layer.
+
+    Rows are checked in original order whatever the file order, because
+    curation reorders rows within a bond type.
+    """
     report = CheckReport()
-    for row in rows:
+    cursor = 0
+    for row in sorted(rows, key=lambda r: int(r["row"])):
         if not row["d"]:
             continue
         label = f"row {row['row']} ({row['Bond']}: {row['Substructure']})"
         wanted = [row[name] for name in VALUE_FIELDS]
         if row["check"] == "text":
-            if in_text_layer(wanted, lines):
-                report.matched += 1
+            found = find_values(wanted, lines, cursor)
+            if found is None:
+                report.failures.append(
+                    f"{label}: marked text but not found in the text layer after the previous row"
+                )
             else:
-                report.failures.append(f"{label}: marked text but not found in the text layer")
+                report.matched += 1
+                cursor = found + 1
         elif row["check"] == "image":
             note = IMAGE_NOTE.match(row["image_note"])
             if note is None:
-                report.failures.append(f"{label}: marked image but image_note is missing or malformed")
+                report.failures.append(f"{label}: marked image but image_note is malformed")
             elif list(note.groups()[1:]) != wanted:
                 report.failures.append(f"{label}: image_note numbers differ from the row's values")
             else:
@@ -574,12 +612,12 @@ def main(argv: list[str] | None = None) -> int:
     try:
         lines = text_layer_lines(args.pdf)
     except (OSError, subprocess.CalledProcessError) as error:
-        print(f"check_allen_1987: cannot read the text layer with pdftotext: {error}", file=sys.stderr)
+        print(f"check_allen_1987: pdftotext failed: {error}", file=sys.stderr)
         return 1
     report = check_rows(read_rows(args.table), lines)
     for failure in report.failures:
         print(failure, file=sys.stderr)
-    print(f"{report.matched} rows matched in the text layer; {report.attested} attested by page image")
+    print(f"{report.matched} rows matched in the text layer; {report.attested} attested by image")
     return 1 if report.failures else 0
 
 
@@ -613,6 +651,7 @@ assert len(extracted) == 742
 curation = ["row", "smarts", "example_smiles", "negative_smiles", "use", "reason", "check",
             "image_note", "reviewed"]
 rows = []
+cursor = 0
 for number, row in enumerate(extracted, start=1):
     atoms = re.split(r"[-=≡≃]", re.sub(r"\([0-9n]\)|\+", "", row["Bond"]))
     out = dict(row)
@@ -627,7 +666,10 @@ for number, row in enumerate(extracted, start=1):
         out["reason"] = "awaiting curation"
     if row["d"]:
         wanted = [row[name] for name in checker.VALUE_FIELDS]
-        out["check"] = "text" if checker.in_text_layer(wanted, lines) else "image"
+        found = checker.find_values(wanted, lines, cursor)
+        out["check"] = "text" if found is not None else "image"
+        if found is not None:
+            cursor = found + 1
     rows.append(out)
 
 with open("src/data/allen_1987_organic_bonds.csv", "w", encoding="utf-8", newline="") as handle:
@@ -658,7 +700,7 @@ Run: `OEHEALTH_ALLEN_PDF="$ALLEN_SOURCE/p298700000s1.pdf" PYTHONPATH=python "$(s
 Expected: all pass, none skipped.
 
 Run: `python3 scripts/check_allen_1987.py src/data/allen_1987_organic_bonds.csv "$ALLEN_SOURCE/p298700000s1.pdf"`
-Expected: `672 rows matched in the text layer; 13 attested by page image`, exit status 0.
+Expected: `672 rows matched in the text layer; 13 attested by image`, exit status 0.
 
 - [ ] **Step 8: Lint**
 
@@ -734,7 +776,10 @@ COMMITTED_TABLE = ROOT / "src" / "data" / "allen_1987.cpp"
 COMMITTED_EXAMPLES = ROOT / "tests" / "cpp" / "allen_1987_examples.h"
 
 
-def run_generator(source: Path, tmp_path: Path) -> tuple[subprocess.CompletedProcess[str], Path, Path]:
+Run = tuple[subprocess.CompletedProcess[str], Path, Path]
+
+
+def run_generator(source: Path, tmp_path: Path) -> Run:
     """Run the generator as a separate process, as a developer would."""
     table = tmp_path / "allen_1987.cpp"
     examples = tmp_path / "allen_1987_examples.h"
@@ -1025,7 +1070,8 @@ def emit_array(declaration: str, type_name: str, name: str, entries: list[str]) 
         return [f"{declaration} std::array<{type_name}, 0> {name}{{}};", ""]
     # clang-format would pack several rows onto each line, which makes the
     # table hard to compare with the CSV.
-    lines = ["// clang-format off", f"{declaration} std::array<{type_name}, {len(entries)}> {name}{{{{"]
+    opening = f"{declaration} std::array<{type_name}, {len(entries)}> {name}{{{{"
+    lines = ["// clang-format off", opening]
     lines.extend(f"    {entry}," for entry in entries)
     lines += ["}};", "// clang-format on", ""]
     return lines
@@ -1287,54 +1333,67 @@ git commit -m "Generate the Allen (1987) C++ table and test examples from the cu
 
 ---
 
-### Task 3: Small-molecule selection and the working copy
+### Task 3: Small-molecule selection and the fixtures
 
-**Risk tier:** standard — two new private units and four committed fixtures, with no effect on existing checks.
+**Risk tier:** standard — a new private unit and five committed fixtures, with no effect on existing checks.
 
 **Depends on:** none
 
 **Files:**
 - Create: `src/ligand/small_molecules.h`, `src/ligand/small_molecules.cpp`
-- Create: `src/ligand/working_copy.h`, `src/ligand/working_copy.cpp`
-- Create: `tests/data/1A6M.pdb`, `tests/data/1IEP.pdb`, `tests/data/6LU7.pdb`, `tests/data/1IGT.pdb`
+- Create: `tests/data/1A6M.pdb`, `tests/data/1IEP.pdb`, `tests/data/6LU7.pdb`, `tests/data/1IGT.pdb`, `tests/data/STI_ideal.sdf`
 - Modify: `tests/cpp/test_helpers.h:15-23`
-- Create: `tests/cpp/test_ligand_selection.cpp`
+- Create: `tests/cpp/test_small_molecules.cpp`
 - Modify: `CMakeLists.txt`, `tests/cpp/CMakeLists.txt`
 
 **Interfaces:**
-- Consumes: `StructureContext`, `ResidueInfo` (`include/oehealth/context.h`); `trimmed_atom_name` (`src/common.h`).
-- Produces: `bool ligand::is_small_molecule(const ResidueInfo& residue)`; `std::vector<std::size_t> ligand::small_molecule_residues(const StructureContext& context)`; `class ligand::WorkingCopy` with `explicit WorkingCopy(const StructureContext& context)`, `const OEChem::OEMolBase& GetMolecule() const`, `const std::vector<std::size_t>& GetSmallMoleculeResidues() const`, `const OEChem::OEAtomBase* GetOriginalAtom(const OEChem::OEAtomBase* copy_atom) const`, `const OEChem::OEBondBase* GetOriginalBond(const OEChem::OEBondBase* copy_bond) const`, `const OEChem::OEAtomBase* GetCopyAtom(const OEChem::OEAtomBase* original) const`, `bool IsSmallMoleculeAtom(const OEChem::OEAtomBase* original) const`, `bool IsDuplicateName(const OEChem::OEAtomBase* original) const`; test helper `void read_pdb(OEChem::OEMolBase& mol, const std::string& file_name)`.
+- Consumes: `StructureContext`, `ResidueInfo` (`include/oehealth/context.h`).
+- Produces: `bool ligand::is_small_molecule(const ResidueInfo& residue)`; `std::vector<std::size_t> ligand::small_molecule_residues(const StructureContext& context)`; test helpers `void read_test_molecule(OEChem::OEMolBase& mol, const std::string& file_name)` and `void make_residue(OEChem::OEGraphMol& mol, const std::string& smiles, const std::string& name)` in `tests/cpp/test_helpers.h`.
 
-**Mirror:** `src/context.cpp:36-86` for residue iteration; `src/assessments/ramachandran.cpp:62-63` for const neighbour iteration; `tests/cpp/test_context.cpp:1-40` for test shape.
+**Mirror:** `src/context.cpp:36-86` for residue iteration; `tests/cpp/test_context.cpp:1-40` for test shape.
 
 - [ ] **Step 1: Add the fixtures**
 
-Copy the four PDB entries into `tests/data/` under the names above. The controller provides them (downloaded from files.rcsb.org on 2026-11-21; wwPDB data is CC0). Check them: `grep -c '^ATOM\|^HETATM' tests/data/1A6M.pdb tests/data/1IEP.pdb tests/data/6LU7.pdb tests/data/1IGT.pdb` gives 1584, 4710, 2500 and 12956. They hold: 1A6M, myoglobin with a heme, an O2 (OXY) and two sulfates; 1IEP, Abl kinase with two imatinib (STI) and chloride ions; 6LU7, the SARS-CoV-2 main protease with the covalent inhibitor N3 (residues 02J, PJE, 010 with LEU and ALA, bonded to Cys145); 1IGT, an IgG with two N-glycans on Asn297 (NAG, BMA, MAN, GAL, FUC, FUL) and explicit hydrogens.
+Copy the five files into `tests/data/` under the names above. The controller provides them. The four PDB entries were downloaded from files.rcsb.org on 2026-11-21 and the SDF from `https://files.rcsb.org/ligands/download/STI_ideal.sdf` the same day; wwPDB data is CC0. Check them: `grep -c '^ATOM\|^HETATM' tests/data/1A6M.pdb tests/data/1IEP.pdb tests/data/6LU7.pdb tests/data/1IGT.pdb` gives 1584, 4710, 2500 and 12956, and the fourth line of `tests/data/STI_ideal.sdf` starts ` 68 72`. They hold: 1A6M, myoglobin with a heme, an O2 (OXY) and two sulfates; 1IEP, Abl kinase with two imatinib (STI) and chloride ions; 6LU7, the SARS-CoV-2 main protease with the covalent inhibitor N3 (residues 02J, PJE, 010 with LEU and ALA, bonded to Cys145); 1IGT, an IgG with two N-glycans on Asn297 (NAG, BMA, MAN, GAL, FUC, FUL) and explicit hydrogens; STI_ideal.sdf, imatinib alone with explicit hydrogens, no residue data and no atom names (68 atoms, 72 bonds, 41 bonds between heavy atoms).
 
-- [ ] **Step 2: Add `read_pdb` to the test helpers**
+- [ ] **Step 2: Add the test helpers**
 
 In `tests/cpp/test_helpers.h`, add after `read_crambin`:
 
 ```cpp
-/// Read a PDB file from tests/data with OpenEye's default PDB reader.
-inline void read_pdb(OEChem::OEMolBase& mol, const std::string& file_name) {
+/// Read a file from tests/data; OEChem picks the format from the extension.
+inline void read_test_molecule(OEChem::OEMolBase& mol, const std::string& file_name) {
     const std::string path = std::string(OEHEALTH_TEST_DATA_DIR) + "/" + file_name;
     OEChem::oemolistream stream;
     if (!stream.open(path) || !OEChem::OEReadMolecule(stream, mol)) {
         throw std::runtime_error("cannot read " + path);
     }
 }
+
+/// Build a molecule from SMILES and put all its atoms in one residue, chain A, number 1.
+inline void make_residue(OEChem::OEGraphMol& mol, const std::string& smiles,
+                         const std::string& name) {
+    if (!OEChem::OESmilesToMol(mol, smiles)) {
+        throw std::runtime_error("cannot parse " + smiles);
+    }
+    OEChem::OEResidue residue;
+    residue.SetName(name.c_str());
+    residue.SetChainID('A');
+    residue.SetResidueNumber(1);
+    for (OESystem::OEIter<OEChem::OEAtomBase> atom = mol.GetAtoms(); atom; ++atom) {
+        OEChem::OEAtomSetResidue(atom, residue);
+    }
+}
 ```
 
 - [ ] **Step 3: Write the failing tests**
 
-Create `tests/cpp/test_ligand_selection.cpp`:
+Create `tests/cpp/test_small_molecules.cpp`:
 
 ```cpp
 #include <gtest/gtest.h>
 
 #include "ligand/small_molecules.h"
-#include "ligand/working_copy.h"
 #include "oehealth/context.h"
 #include "test_helpers.h"
 
@@ -1343,6 +1402,7 @@ Create `tests/cpp/test_ligand_selection.cpp`:
 #include <cstddef>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace OEHEALTH::test {
@@ -1357,18 +1417,6 @@ std::multiset<std::string> small_molecule_names(const StructureContext& ctx) {
     return names;
 }
 
-/// Build a molecule from SMILES and put all its atoms in one residue.
-void make_residue(OEChem::OEGraphMol& mol, const std::string& smiles, const std::string& name) {
-    ASSERT_TRUE(OEChem::OESmilesToMol(mol, smiles)) << smiles;
-    OEChem::OEResidue residue;
-    residue.SetName(name.c_str());
-    residue.SetChainID('A');
-    residue.SetResidueNumber(1);
-    for (OESystem::OEIter<OEChem::OEAtomBase> atom = mol.GetAtoms(); atom; ++atom) {
-        OEChem::OEAtomSetResidue(atom, residue);
-    }
-}
-
 bool single_residue_is_small_molecule(const std::string& smiles, const std::string& name) {
     OEChem::OEGraphMol mol;
     make_residue(mol, smiles, name);
@@ -1377,49 +1425,32 @@ bool single_residue_is_small_molecule(const std::string& smiles, const std::stri
     return ligand::is_small_molecule(ctx.GetResidues().front());
 }
 
-/// Put atoms [first, last) of a molecule in a residue.
-void set_residue(OEChem::OEMolBase& mol, unsigned int first, unsigned int last,
-                 const std::string& name, int number) {
-    OEChem::OEResidue residue;
-    residue.SetName(name.c_str());
-    residue.SetChainID('A');
-    residue.SetResidueNumber(number);
-    for (OESystem::OEIter<OEChem::OEAtomBase> atom = mol.GetAtoms(); atom; ++atom) {
-        if (atom->GetIdx() >= first && atom->GetIdx() < last) {
-            OEChem::OEAtomSetResidue(atom, residue);
-        }
-    }
-}
-
-struct Fixture {
-    const char* file;
-    std::multiset<std::string> names;
-    unsigned int copy_atoms;
-};
-
-const std::vector<Fixture>& fixtures() {
-    static const std::vector<Fixture> FIXTURES{
-        {"1A6M.pdb", {"HEM", "OXY", "SO4", "SO4"}, 55},
-        {"1IEP.pdb", {"STI", "STI"}, 74},
-        {"6LU7.pdb", {"010", "02J", "PJE"}, 47},
-        {"1IGT.pdb",
-         {"BMA", "BMA", "FUC", "FUL", "GAL", "GAL", "MAN", "MAN", "MAN", "MAN", "NAG", "NAG",
-          "NAG", "NAG", "NAG", "NAG", "NAG", "NAG"},
-         1170},
-    };
-    return FIXTURES;
-}
-
 } // namespace
 
 TEST(SmallMolecules, FixturesSelectTheExpectedResidues) {
-    for (const Fixture& fixture : fixtures()) {
-        SCOPED_TRACE(fixture.file);
+    const std::vector<std::pair<const char*, std::multiset<std::string>>> fixtures{
+        {"1A6M.pdb", {"HEM", "OXY", "SO4", "SO4"}},
+        {"1IEP.pdb", {"STI", "STI"}},
+        {"6LU7.pdb", {"010", "02J", "PJE"}},
+        {"1IGT.pdb",
+         {"BMA", "BMA", "FUC", "FUL", "GAL", "GAL", "MAN", "MAN", "MAN", "MAN", "NAG", "NAG",
+          "NAG", "NAG", "NAG", "NAG", "NAG", "NAG"}},
+    };
+    for (const auto& [file, names] : fixtures) {
+        SCOPED_TRACE(file);
         OEChem::OEGraphMol mol;
-        read_pdb(mol, fixture.file);
+        read_test_molecule(mol, file);
         const StructureContext ctx(mol);
-        EXPECT_EQ(small_molecule_names(ctx), fixture.names);
+        EXPECT_EQ(small_molecule_names(ctx), names);
     }
+}
+
+TEST(SmallMolecules, LigandReadFromSdfIsOneSmallMolecule) {
+    OEChem::OEGraphMol mol;
+    read_test_molecule(mol, "STI_ideal.sdf");
+    const StructureContext ctx(mol);
+    ASSERT_EQ(ctx.GetResidues().size(), 1U);
+    EXPECT_EQ(ligand::small_molecule_residues(ctx), std::vector<std::size_t>{0});
 }
 
 TEST(SmallMolecules, PolymerResiduesWaterAndSingleAtomsAreLeftOut) {
@@ -1449,21 +1480,224 @@ TEST(SmallMolecules, MoleculeWithoutResidueDataIsOneSmallMolecule) {
     EXPECT_EQ(ligand::small_molecule_residues(ctx), std::vector<std::size_t>{0});
 }
 
+TEST(SmallMolecules, CrambinHasNone) {
+    OEChem::OEGraphMol mol;
+    read_crambin(mol);
+    const StructureContext ctx(mol);
+    EXPECT_TRUE(ligand::small_molecule_residues(ctx).empty());
+}
+
+} // namespace OEHEALTH::test
+```
+
+Add `test_small_molecules.cpp` to the test executable's list.
+
+- [ ] **Step 4: Run the tests to see them fail**
+
+Run: `cmake --build build/debug -j8`
+Expected: compile error: `ligand/small_molecules.h` does not exist.
+
+- [ ] **Step 5: Write the selection**
+
+Create `src/ligand/small_molecules.h`:
+
+```cpp
+#ifndef OEHEALTH_SRC_LIGAND_SMALL_MOLECULES_H
+#define OEHEALTH_SRC_LIGAND_SMALL_MOLECULES_H
+
+#include "oehealth/context.h"
+
+#include <cstddef>
+#include <vector>
+
+namespace OEHEALTH::ligand {
+
+/// \brief Whether a residue is a small molecule for the ligand checks.
+///
+/// A residue is a small molecule unless it is a standard amino acid, its name
+/// is in the AminoAcid or NucleicAcid category of OEBio's residue category
+/// database (which lists polymer residues such as MSE, DA and PSU), or it has
+/// fewer than two heavy atoms that are not metals (waters, single ions). The
+/// rule is a name lookup and an atom count, so it takes in ligands, cofactors,
+/// sugars, lipids, buffer molecules and covalent ligands however they are
+/// bonded, which OEBio's complex splitter does not (it keeps N-glycans and
+/// parts of covalent inhibitors in the protein).
+bool is_small_molecule(const ResidueInfo& residue);
+
+/// \brief Indices into StructureContext::GetResidues() of the small-molecule residues, in order.
+std::vector<std::size_t> small_molecule_residues(const StructureContext& context);
+
+} // namespace OEHEALTH::ligand
+
+#endif // OEHEALTH_SRC_LIGAND_SMALL_MOLECULES_H
+```
+
+Create `src/ligand/small_molecules.cpp`:
+
+```cpp
+#include "ligand/small_molecules.h"
+
+#include <oebio.h>
+#include <oechem.h>
+
+#include <string>
+
+namespace OEHEALTH::ligand {
+
+namespace {
+
+/// Built once: FoundInDB is const, so the shared object is safe to use after
+/// C++11's thread-safe initialization of the static.
+const OEBio::OEResidueCategoryData& residue_categories() {
+    static const OEBio::OEResidueCategoryData CATEGORIES;
+    return CATEGORIES;
+}
+
+bool is_polymer_residue_name(const std::string& name) {
+    const OEBio::OEResidueCategoryData& categories = residue_categories();
+    return categories.FoundInDB(OEBio::OEResidueDatabaseCategory::AminoAcid, name) ||
+           categories.FoundInDB(OEBio::OEResidueDatabaseCategory::NucleicAcid, name);
+}
+
+} // namespace
+
+bool is_small_molecule(const ResidueInfo& residue) {
+    if (residue.is_standard_amino_acid || is_polymer_residue_name(residue.name)) {
+        return false;
+    }
+    int heavy_non_metal = 0;
+    for (const OEChem::OEAtomBase* atom : residue.atoms) {
+        if (atom->GetAtomicNum() > OEChem::OEElemNo::H && !atom->IsMetal() &&
+            ++heavy_non_metal == 2) {
+            return true;
+        }
+    }
+    return false;
+}
+
+std::vector<std::size_t> small_molecule_residues(const StructureContext& context) {
+    std::vector<std::size_t> indices;
+    const std::vector<ResidueInfo>& residues = context.GetResidues();
+    for (std::size_t i = 0; i < residues.size(); ++i) {
+        if (is_small_molecule(residues[i])) {
+            indices.push_back(i);
+        }
+    }
+    return indices;
+}
+
+} // namespace OEHEALTH::ligand
+```
+
+Add `src/ligand/small_molecules.cpp` to `OEHEALTH_SOURCES` in alphabetical order.
+
+- [ ] **Step 6: Run the tests**
+
+Run: `cmake --build build/debug -j8 && ./build/debug/tests/cpp/oehealth_tests --gtest_filter='SmallMolecules.*'`
+Expected: all pass. The fixture residue lists come from a Python probe of the same rule; if one differs, find out why before changing anything.
+
+Run: `ctest --test-dir build/debug --output-on-failure -j8`
+Expected: all pass.
+
+- [ ] **Step 7: Lint**
+
+Run clang-format and clang-tidy on `src/ligand/small_molecules.h`, `src/ligand/small_molecules.cpp`, `tests/cpp/test_helpers.h` and `tests/cpp/test_small_molecules.cpp`.
+Expected: clean.
+
+- [ ] **Step 8: Commit**
+
+```bash
+git add src/ligand/small_molecules.h src/ligand/small_molecules.cpp tests/data/1A6M.pdb tests/data/1IEP.pdb tests/data/6LU7.pdb tests/data/1IGT.pdb tests/data/STI_ideal.sdf tests/cpp/test_helpers.h tests/cpp/test_small_molecules.cpp CMakeLists.txt tests/cpp/CMakeLists.txt
+git commit -m "Select small-molecule residues for the ligand checks"
+```
+
+---
+
+### Task 4: The working copy
+
+**Risk tier:** standard — a new private unit whose atom selection decides what every Allen pattern sees.
+
+**Depends on:** Task 3
+
+**Files:**
+- Create: `src/ligand/working_copy.h`, `src/ligand/working_copy.cpp`
+- Create: `tests/cpp/test_working_copy.cpp`
+- Modify: `CMakeLists.txt`, `tests/cpp/CMakeLists.txt`
+
+**Interfaces:**
+- Consumes: `ligand::small_molecule_residues` (Task 3); `read_test_molecule`, `make_residue`, `read_crambin` (`tests/cpp/test_helpers.h`); `trimmed_atom_name` (`src/common.h`).
+- Produces: `class ligand::WorkingCopy` with `explicit WorkingCopy(const StructureContext& context)`, `const OEChem::OEMolBase& GetMolecule() const`, `const std::vector<std::size_t>& GetSmallMoleculeResidues() const`, `const OEChem::OEAtomBase* GetOriginalAtom(const OEChem::OEAtomBase* copy_atom) const`, `const OEChem::OEBondBase* GetOriginalBond(const OEChem::OEBondBase* copy_bond) const`, `const OEChem::OEAtomBase* GetCopyAtom(const OEChem::OEAtomBase* original) const`, `bool IsSmallMoleculeAtom(const OEChem::OEAtomBase* original) const`, `bool IsDuplicateName(const OEChem::OEAtomBase* original) const`.
+
+**Mirror:** `src/assessments/ramachandran.cpp:62-63` for const neighbour iteration; `src/assessments/atom_integrity.cpp:143-153` for skipping empty atom names; `tests/cpp/test_context.cpp:1-40` for test shape.
+
+- [ ] **Step 1: Write the failing tests**
+
+Create `tests/cpp/test_working_copy.cpp`:
+
+```cpp
+#include <gtest/gtest.h>
+
+#include "ligand/working_copy.h"
+#include "oehealth/context.h"
+#include "test_helpers.h"
+
+#include <oechem.h>
+
+#include <array>
+#include <cstddef>
+#include <set>
+#include <string>
+#include <vector>
+
+namespace OEHEALTH::test {
+
+namespace {
+
+/// Put atoms [first, last) of a molecule in a residue of chain A.
+void set_residue(OEChem::OEMolBase& mol, unsigned int first, unsigned int last,
+                 const std::string& name, int number) {
+    OEChem::OEResidue residue;
+    residue.SetName(name.c_str());
+    residue.SetChainID('A');
+    residue.SetResidueNumber(number);
+    for (OESystem::OEIter<OEChem::OEAtomBase> atom = mol.GetAtoms(); atom; ++atom) {
+        if (atom->GetIdx() >= first && atom->GetIdx() < last) {
+            OEChem::OEAtomSetResidue(atom, residue);
+        }
+    }
+}
+
+struct FixtureSize {
+    const char* file;
+    std::size_t residues;
+    unsigned int copy_atoms;
+};
+
+constexpr std::array<FixtureSize, 5> FIXTURE_SIZES{{
+    {"1A6M.pdb", 4, 55},
+    {"1IEP.pdb", 2, 74},
+    {"6LU7.pdb", 3, 47},
+    {"1IGT.pdb", 18, 1170},
+    {"STI_ideal.sdf", 1, 68},
+}};
+
+} // namespace
+
 TEST(WorkingCopy, FixtureSizes) {
-    for (const Fixture& fixture : fixtures()) {
+    for (const FixtureSize& fixture : FIXTURE_SIZES) {
         SCOPED_TRACE(fixture.file);
         OEChem::OEGraphMol mol;
-        read_pdb(mol, fixture.file);
+        read_test_molecule(mol, fixture.file);
         const StructureContext ctx(mol);
         const ligand::WorkingCopy copy(ctx);
         EXPECT_EQ(copy.GetMolecule().NumAtoms(), fixture.copy_atoms);
-        EXPECT_EQ(copy.GetSmallMoleculeResidues().size(), fixture.names.size());
+        EXPECT_EQ(copy.GetSmallMoleculeResidues().size(), fixture.residues);
     }
 }
 
 TEST(WorkingCopy, SizeDoesNotGrowWithUnbondedProtein) {
     OEChem::OEGraphMol mol;
-    read_pdb(mol, "1IEP.pdb");
+    read_test_molecule(mol, "1IEP.pdb");
     OEChem::OEGraphMol crambin;
     read_crambin(crambin);
     for (int i = 0; i < 20; ++i) {
@@ -1477,17 +1711,17 @@ TEST(WorkingCopy, SizeDoesNotGrowWithUnbondedProtein) {
 
 TEST(WorkingCopy, MapsAtomsAndBondsBothWays) {
     OEChem::OEGraphMol mol;
-    read_pdb(mol, "6LU7.pdb");
+    read_test_molecule(mol, "6LU7.pdb");
     const StructureContext ctx(mol);
     const ligand::WorkingCopy copy(ctx);
     for (OESystem::OEIter<OEChem::OEAtomBase> atom = copy.GetMolecule().GetAtoms(); atom; ++atom) {
-        const OEChem::OEAtomBase* original = copy.GetOriginalAtom(atom);
-        ASSERT_NE(original, nullptr);
         const OEChem::OEAtomBase* copy_atom = atom;
+        const OEChem::OEAtomBase* original = copy.GetOriginalAtom(copy_atom);
+        ASSERT_NE(original, nullptr);
         EXPECT_EQ(copy.GetCopyAtom(original), copy_atom);
-        EXPECT_EQ(original->GetAtomicNum(), atom->GetAtomicNum());
-        EXPECT_EQ(original->GetFormalCharge(), atom->GetFormalCharge());
-        EXPECT_EQ(original->GetImplicitHCount(), atom->GetImplicitHCount());
+        EXPECT_EQ(original->GetAtomicNum(), copy_atom->GetAtomicNum());
+        EXPECT_EQ(original->GetFormalCharge(), copy_atom->GetFormalCharge());
+        EXPECT_EQ(original->GetImplicitHCount(), copy_atom->GetImplicitHCount());
     }
     for (OESystem::OEIter<OEChem::OEBondBase> bond = copy.GetMolecule().GetBonds(); bond; ++bond) {
         const OEChem::OEBondBase* original = copy.GetOriginalBond(bond);
@@ -1563,6 +1797,17 @@ TEST(WorkingCopy, MarksRepeatedAtomNamesInSmallMolecules) {
     EXPECT_TRUE(copy.IsSmallMoleculeAtom(atoms[1]));
 }
 
+TEST(WorkingCopy, UnnamedAtomsAreNotDuplicates) {
+    // SDF and SMILES input gives every atom an empty name.
+    OEChem::OEGraphMol mol;
+    read_test_molecule(mol, "STI_ideal.sdf");
+    const StructureContext ctx(mol);
+    const ligand::WorkingCopy copy(ctx);
+    for (OESystem::OEIter<OEChem::OEAtomBase> atom = mol.GetAtoms(); atom; ++atom) {
+        EXPECT_FALSE(copy.IsDuplicateName(atom)) << "atom " << atom->GetIdx();
+    }
+}
+
 TEST(WorkingCopy, StructureWithoutSmallMoleculesGivesAnEmptyCopy) {
     OEChem::OEGraphMol mol;
     read_crambin(mol);
@@ -1575,104 +1820,14 @@ TEST(WorkingCopy, StructureWithoutSmallMoleculesGivesAnEmptyCopy) {
 } // namespace OEHEALTH::test
 ```
 
-Add `test_ligand_selection.cpp` to the test executable's list.
+Add `test_working_copy.cpp` to the test executable's list.
 
-- [ ] **Step 4: Run the tests to see them fail**
+- [ ] **Step 2: Run the tests to see them fail**
 
 Run: `cmake --build build/debug -j8`
-Expected: compile errors: `ligand/small_molecules.h` and `ligand/working_copy.h` do not exist.
+Expected: compile error: `ligand/working_copy.h` does not exist.
 
-- [ ] **Step 5: Write the selection**
-
-Create `src/ligand/small_molecules.h`:
-
-```cpp
-#ifndef OEHEALTH_SRC_LIGAND_SMALL_MOLECULES_H
-#define OEHEALTH_SRC_LIGAND_SMALL_MOLECULES_H
-
-#include "oehealth/context.h"
-
-#include <cstddef>
-#include <vector>
-
-namespace OEHEALTH::ligand {
-
-/// \brief Whether a residue is a small molecule for the ligand checks.
-///
-/// A residue is a small molecule unless it is a standard amino acid, its name
-/// is in the AminoAcid or NucleicAcid category of OEBio's residue category
-/// database (which lists polymer residues such as MSE, DA and PSU), or it has
-/// fewer than two heavy atoms that are not metals (waters, single ions). The
-/// rule is a name lookup and an atom count, so it takes in ligands, cofactors,
-/// sugars, lipids, buffer molecules and covalent ligands however they are
-/// bonded, which OEBio's complex splitter does not (it keeps N-glycans and
-/// parts of covalent inhibitors in the protein).
-bool is_small_molecule(const ResidueInfo& residue);
-
-/// \brief Indices into StructureContext::GetResidues() of the small-molecule residues, in order.
-std::vector<std::size_t> small_molecule_residues(const StructureContext& context);
-
-} // namespace OEHEALTH::ligand
-
-#endif // OEHEALTH_SRC_LIGAND_SMALL_MOLECULES_H
-```
-
-Create `src/ligand/small_molecules.cpp`:
-
-```cpp
-#include "ligand/small_molecules.h"
-
-#include <oebio.h>
-#include <oechem.h>
-
-namespace OEHEALTH::ligand {
-
-namespace {
-
-/// Read once: FoundInDB is const, so the shared object is safe to use after
-/// C++11's thread-safe initialization of the static.
-const OEBio::OEResidueCategoryData& residue_categories() {
-    static const OEBio::OEResidueCategoryData CATEGORIES;
-    return CATEGORIES;
-}
-
-bool is_polymer_residue_name(const std::string& name) {
-    const OEBio::OEResidueCategoryData& categories = residue_categories();
-    return categories.FoundInDB(OEBio::OEResidueDatabaseCategory::AminoAcid, name) ||
-           categories.FoundInDB(OEBio::OEResidueDatabaseCategory::NucleicAcid, name);
-}
-
-} // namespace
-
-bool is_small_molecule(const ResidueInfo& residue) {
-    if (residue.is_standard_amino_acid || is_polymer_residue_name(residue.name)) {
-        return false;
-    }
-    int heavy_non_metal = 0;
-    for (const OEChem::OEAtomBase* atom : residue.atoms) {
-        if (atom->GetAtomicNum() > OEChem::OEElemNo::H && !atom->IsMetal() &&
-            ++heavy_non_metal == 2) {
-            return true;
-        }
-    }
-    return false;
-}
-
-std::vector<std::size_t> small_molecule_residues(const StructureContext& context) {
-    std::vector<std::size_t> indices;
-    const std::vector<ResidueInfo>& residues = context.GetResidues();
-    for (std::size_t i = 0; i < residues.size(); ++i) {
-        if (is_small_molecule(residues[i])) {
-            indices.push_back(i);
-        }
-    }
-    return indices;
-}
-
-} // namespace OEHEALTH::ligand
-```
-
-- [ ] **Step 6: Write the working copy**
+- [ ] **Step 3: Write the working copy**
 
 Create `src/ligand/working_copy.h`:
 
@@ -1733,7 +1888,8 @@ public:
     bool IsSmallMoleculeAtom(const OEChem::OEAtomBase* original) const;
 
     /// \brief Whether an original atom repeats the name of an earlier atom of its
-    /// small-molecule residue (an alternate location the reader kept).
+    /// small-molecule residue (an alternate location the reader kept). Unnamed
+    /// atoms, as SDF and SMILES input gives, never repeat a name.
     bool IsDuplicateName(const OEChem::OEAtomBase* original) const;
 
 private:
@@ -1799,7 +1955,9 @@ WorkingCopy::WorkingCopy(const StructureContext& context)
         std::unordered_set<std::string> names;
         for (const OEChem::OEAtomBase* atom : residues[index].atoms) {
             small_molecule_atoms_.insert(atom->GetIdx());
-            if (!names.insert(trimmed_atom_name(atom)).second) {
+            // atom_integrity skips empty names too: SDF and SMILES atoms have none.
+            const std::string name = trimmed_atom_name(atom);
+            if (!name.empty() && !names.insert(name).second) {
                 duplicate_names_.insert(atom->GetIdx());
             }
             if (include(atom, 0)) {
@@ -1929,49 +2087,48 @@ bool WorkingCopy::IsDuplicateName(const OEChem::OEAtomBase* original) const {
 } // namespace OEHEALTH::ligand
 ```
 
-Add `src/ligand/small_molecules.cpp` and `src/ligand/working_copy.cpp` to `OEHEALTH_SOURCES` in alphabetical order.
+Add `src/ligand/working_copy.cpp` to `OEHEALTH_SOURCES` in alphabetical order.
 
-- [ ] **Step 7: Run the tests**
+- [ ] **Step 4: Run the tests**
 
-Run: `cmake --build build/debug -j8 && ./build/debug/tests/cpp/oehealth_tests --gtest_filter='SmallMolecules.*:WorkingCopy.*'`
-Expected: all pass. The fixture counts (55, 74, 47, 1170 atoms) come from a Python probe of the same five steps; if a count differs, find which step differs before changing anything.
+Run: `cmake --build build/debug -j8 && ./build/debug/tests/cpp/oehealth_tests --gtest_filter='WorkingCopy.*'`
+Expected: all pass. The fixture sizes (55, 74, 47, 1170 and 68 atoms) come from a Python probe of the same five steps; if a count differs, find which step differs before changing anything.
 
 Run: `ctest --test-dir build/debug --output-on-failure -j8`
 Expected: all pass.
 
-- [ ] **Step 8: Lint**
+- [ ] **Step 5: Lint**
 
-Run clang-format and clang-tidy on the four new source files, `tests/cpp/test_helpers.h` and `tests/cpp/test_ligand_selection.cpp`.
+Run clang-format and clang-tidy on `src/ligand/working_copy.h`, `src/ligand/working_copy.cpp` and `tests/cpp/test_working_copy.cpp`.
 Expected: clean.
 
-- [ ] **Step 9: Commit**
+- [ ] **Step 6: Commit**
 
 ```bash
-git add src/ligand/small_molecules.h src/ligand/small_molecules.cpp src/ligand/working_copy.h src/ligand/working_copy.cpp tests/data/1A6M.pdb tests/data/1IEP.pdb tests/data/6LU7.pdb tests/data/1IGT.pdb tests/cpp/test_helpers.h tests/cpp/test_ligand_selection.cpp CMakeLists.txt tests/cpp/CMakeLists.txt
-git commit -m "Select small-molecule residues and build the ligand working copy"
+git add src/ligand/working_copy.h src/ligand/working_copy.cpp tests/cpp/test_working_copy.cpp CMakeLists.txt tests/cpp/CMakeLists.txt
+git commit -m "Build the ligand working copy with OpenEye aromaticity"
 ```
 
 ---
 
-### Task 4: Match bonds to Allen rows, and the pattern rules
+### Task 5: Match bonds to Allen rows
 
 **Risk tier:** standard — the matching logic that decides every bond's reference, tested on hand-written rows before any curated row exists.
 
-**Depends on:** Task 2, Task 3
+**Depends on:** Task 2, Task 4
 
 **Files:**
 - Create: `src/ligand/allen_matcher.h`, `src/ligand/allen_matcher.cpp`
 - Create: `tests/cpp/test_allen_matcher.cpp`
-- Modify: `tests/python/test_allen_table.py`
 - Modify: `CMakeLists.txt`, `tests/cpp/CMakeLists.txt`
 
 **Interfaces:**
-- Consumes: `data::AllenRow`, `data::allen_rows()`, `data::RowSpan` (Task 2); `test::ALLEN_EXAMPLES` (Task 2); `ligand::WorkingCopy` (Task 3); `read_pdb` (Task 3).
-- Produces: `struct ligand::BondMatch { const OEChem::OEBondBase* bond; const data::AllenRow* row; }`; `void ligand::assign_openeye_aromaticity(OEChem::OEMolBase& mol)`; `std::vector<const data::AllenRow*> ligand::first_matching_rows(const OEChem::OEMolBase& mol, const std::vector<const OEChem::OEBondBase*>& bonds, data::RowSpan<data::AllenRow> rows)`; `std::vector<ligand::BondMatch> ligand::match_allen_rows(const ligand::WorkingCopy& copy, data::RowSpan<data::AllenRow> rows = data::allen_rows())`. Plan 2's assessments call `match_allen_rows`.
+- Consumes: `data::AllenRow`, `data::allen_rows()`, `data::RowSpan` (Task 2); `test::ALLEN_EXAMPLES`, `test::AllenExample` (Task 2); `ligand::WorkingCopy` (Task 4); `read_test_molecule` (Task 3).
+- Produces: `struct ligand::BondMatch { const OEChem::OEBondBase* bond; const data::AllenRow* row; }`; `void ligand::assign_openeye_aromaticity(OEChem::OEMolBase& mol)`; `std::vector<const data::AllenRow*> ligand::first_matching_rows(const OEChem::OEMolBase& mol, const std::vector<const OEChem::OEBondBase*>& bonds, data::RowSpan<data::AllenRow> rows)`; `std::vector<ligand::BondMatch> ligand::match_allen_rows(const ligand::WorkingCopy& copy, data::RowSpan<data::AllenRow> rows = data::allen_rows())`. Plan 2's assessments call `match_allen_rows`; Task 33 adds a test to `tests/cpp/test_allen_matcher.cpp`.
 
 **Mirror:** `tests/cpp/test_context.cpp:1-40` for test shape.
 
-- [ ] **Step 1: Write the failing C++ tests**
+- [ ] **Step 1: Write the failing tests**
 
 Create `tests/cpp/test_allen_matcher.cpp`:
 
@@ -2071,11 +2228,12 @@ struct FixtureBonds {
     std::size_t attachment;
 };
 
-constexpr std::array<FixtureBonds, 4> FIXTURE_BONDS{{
+constexpr std::array<FixtureBonds, 5> FIXTURE_BONDS{{
     {"1A6M.pdb", 55, 0},
     {"1IEP.pdb", 82, 0},
     {"6LU7.pdb", 33, 3},
     {"1IGT.pdb", 238, 2},
+    {"STI_ideal.sdf", 41, 0},
 }};
 
 } // namespace
@@ -2136,11 +2294,25 @@ TEST(FirstMatchingRows, InvalidSmartsThrows) {
                  std::logic_error);
 }
 
+TEST(FirstMatchingRows, InvalidSmartsThrowsEvenAfterEveryBondMatched) {
+    // Every row is compiled before matching, so a broken row after the one
+    // that matches still fails the call.
+    constexpr std::array<data::AllenRow, 2> ROWS{{
+        {1, "test", "any C-C", "[#6:1]-[#6:2]", 1.5, 0.01, 1},
+        {9, "test", "broken", "[C:1", 1.5, 0.01, 1},
+    }};
+    OEChem::OEGraphMol mol;
+    smiles_molecule(mol, "CC");
+    EXPECT_THROW(
+        ligand::first_matching_rows(mol, {bond_between(mol, 0, 1)}, {ROWS.data(), ROWS.size()}),
+        std::logic_error);
+}
+
 TEST(AllenMatcher, EligibleBondCountsOnFixtures) {
     for (const FixtureBonds& fixture : FIXTURE_BONDS) {
         SCOPED_TRACE(fixture.file);
         OEChem::OEGraphMol mol;
-        read_pdb(mol, fixture.file);
+        read_test_molecule(mol, fixture.file);
         const StructureContext ctx(mol);
         const ligand::WorkingCopy copy(ctx);
         const auto matches = ligand::match_allen_rows(copy, test_rows());
@@ -2167,13 +2339,21 @@ TEST(AllenMatcher, DuplicateNamedAtomsAreNotEligible) {
     OEChem::OEGraphMol mol;
     ASSERT_TRUE(OEChem::OESmilesToMol(mol, "CCO"));
     const std::array<const char*, 3> names{"C1", "C1", "O1"};
-    unsigned int i = 0;
+    std::size_t i = 0;
     for (OESystem::OEIter<OEChem::OEAtomBase> atom = mol.GetAtoms(); atom; ++atom) {
-        atom->SetName(names[i++]);
+        atom->SetName(names.at(i++));
     }
     const StructureContext ctx(mol);
     const ligand::WorkingCopy copy(ctx);
     EXPECT_TRUE(ligand::match_allen_rows(copy, test_rows()).empty());
+}
+
+TEST(AllenMatcher, UnnamedAtomsAreEligible) {
+    OEChem::OEGraphMol mol;
+    ASSERT_TRUE(OEChem::OESmilesToMol(mol, "CCO"));
+    const StructureContext ctx(mol);
+    const ligand::WorkingCopy copy(ctx);
+    EXPECT_EQ(row_numbers(ligand::match_allen_rows(copy, test_rows())), (std::vector<int>{4, 2}));
 }
 
 TEST(AllenMatcher, WorkingCopyMatchesTheFullMolecule) {
@@ -2181,7 +2361,7 @@ TEST(AllenMatcher, WorkingCopyMatchesTheFullMolecule) {
     for (const FixtureBonds& fixture : FIXTURE_BONDS) {
         SCOPED_TRACE(fixture.file);
         OEChem::OEGraphMol mol;
-        read_pdb(mol, fixture.file);
+        read_test_molecule(mol, fixture.file);
         const StructureContext ctx(mol);
         const ligand::WorkingCopy copy(ctx);
 
@@ -2212,7 +2392,7 @@ TEST(AllenRows, EveryUsableRowHasAnExampleInTableOrder) {
     const auto rows = data::allen_rows();
     ASSERT_EQ(rows.size(), ALLEN_EXAMPLES.size());
     for (std::size_t i = 0; i < rows.size(); ++i) {
-        EXPECT_EQ(rows.begin()[i].row, ALLEN_EXAMPLES[i].row);
+        EXPECT_EQ(rows.begin()[i].row, ALLEN_EXAMPLES.at(i).row);
     }
 }
 
@@ -2223,8 +2403,9 @@ TEST(AllenRows, EveryUsableRowWinsForItsExample) {
             const int winner = winning_row_for(example.example_smiles, explicit_hydrogens);
             if (winner != example.row) {
                 failures.push_back("row " + std::to_string(example.row) + " example " +
-                                   example.example_smiles + (explicit_hydrogens ? " (explicit H)" : "") +
-                                   ": won by row " + std::to_string(winner));
+                                   example.example_smiles +
+                                   (explicit_hydrogens ? " (explicit H)" : "") + ": won by row " +
+                                   std::to_string(winner));
             }
         }
     }
@@ -2239,8 +2420,8 @@ TEST(AllenRows, NegativeExamplesDoNotWin) {
         }
         for (const bool explicit_hydrogens : {false, true}) {
             if (winning_row_for(example.negative_smiles, explicit_hydrogens) == example.row) {
-                failures.push_back("row " + std::to_string(example.row) + " wins for its negative " +
-                                   example.negative_smiles);
+                failures.push_back("row " + std::to_string(example.row) +
+                                   " wins for its negative " + example.negative_smiles);
             }
         }
     }
@@ -2249,6 +2430,8 @@ TEST(AllenRows, NegativeExamplesDoNotWin) {
 
 } // namespace OEHEALTH::test
 ```
+
+`UnnamedAtomsAreEligible` expects rows 4 and 2: both carbons of ethanol are four-coordinate, so row 4 wins the C–C bond, and row 2 wins the C–O bond.
 
 Add `test_allen_matcher.cpp` to the test executable's list.
 
@@ -2292,8 +2475,9 @@ void assign_openeye_aromaticity(OEChem::OEMolBase& mol);
 ///
 /// A row matches a bond when a match of its pattern puts the atoms mapped 1
 /// and 2 on the bond's two atoms, in either order. ``mol`` must carry OpenEye
-/// aromaticity. Throws std::logic_error when a row's SMARTS does not parse,
-/// which is a defect in the generated table.
+/// aromaticity. Throws std::logic_error when any row's SMARTS does not parse,
+/// which is a defect in the generated table; every row is compiled before
+/// matching starts, so the error does not depend on the molecule.
 std::vector<const data::AllenRow*> first_matching_rows(
     const OEChem::OEMolBase& mol, const std::vector<const OEChem::OEBondBase*>& bonds,
     data::RowSpan<data::AllenRow> rows);
@@ -2351,24 +2535,28 @@ void assign_openeye_aromaticity(OEChem::OEMolBase& mol) {
 std::vector<const data::AllenRow*> first_matching_rows(
     const OEChem::OEMolBase& mol, const std::vector<const OEChem::OEBondBase*>& bonds,
     data::RowSpan<data::AllenRow> rows) {
-    std::vector<const data::AllenRow*> found(bonds.size(), nullptr);
-    std::unordered_map<const OEChem::OEBondBase*, std::size_t> pending;
-    for (std::size_t i = 0; i < bonds.size(); ++i) {
-        pending.emplace(bonds[i], i);
-    }
-    for (const data::AllenRow& row : rows) {
-        if (pending.empty()) {
-            break;
-        }
-        OEChem::OESubSearch search;
-        if (!search.Init(row.smarts)) {
+    // Compile every row first: a broken row must fail every call, not only
+    // the calls that happen to reach it.
+    std::vector<OEChem::OESubSearch> searches(rows.size());
+    for (std::size_t i = 0; i < rows.size(); ++i) {
+        const data::AllenRow& row = rows.begin()[i];
+        if (!searches[i].Init(row.smarts)) {
             throw std::logic_error("Allen row " + std::to_string(row.row) +
                                    " has an invalid SMARTS: " + row.smarts);
         }
         // The default limit of 1024 matches would leave bonds of large
         // molecules unmatched without any error.
-        search.SetMaxMatches(0);
-        for (OESystem::OEIter<OEChem::OEMatchBase> match = search.Match(mol); match; ++match) {
+        searches[i].SetMaxMatches(0);
+    }
+
+    std::vector<const data::AllenRow*> found(bonds.size(), nullptr);
+    std::unordered_map<const OEChem::OEBondBase*, std::size_t> pending;
+    for (std::size_t i = 0; i < bonds.size(); ++i) {
+        pending.emplace(bonds[i], i);
+    }
+    for (std::size_t i = 0; i < rows.size() && !pending.empty(); ++i) {
+        for (OESystem::OEIter<OEChem::OEMatchBase> match = searches[i].Match(mol); match;
+             ++match) {
             const OEChem::OEAtomBase* first = nullptr;
             const OEChem::OEAtomBase* second = nullptr;
             for (OESystem::OEIter<OEChem::OEMatchPair<OEChem::OEAtomBase>> pair = match->GetAtoms();
@@ -2384,7 +2572,7 @@ std::vector<const data::AllenRow*> first_matching_rows(
             }
             const auto entry = pending.find(first->GetBond(second));
             if (entry != pending.end()) {
-                found[entry->second] = &row;
+                found[entry->second] = &rows.begin()[i];
                 pending.erase(entry);
             }
         }
@@ -2418,12 +2606,44 @@ std::vector<BondMatch> match_allen_rows(const WorkingCopy& copy,
 
 Add `src/ligand/allen_matcher.cpp` to `OEHEALTH_SOURCES`.
 
-- [ ] **Step 4: Run the C++ tests**
+- [ ] **Step 4: Run the tests**
 
 Run: `cmake --build build/debug -j8 && ./build/debug/tests/cpp/oehealth_tests --gtest_filter='FirstMatchingRows.*:AllenMatcher.*:AllenRows.*'`
-Expected: all pass. `InvalidSmartsThrows` prints an OEChem SMARTS parse error; that output is expected. The `AllenRows` tests pass trivially until curation adds rows.
+Expected: all pass. The two `InvalidSmarts` tests print OEChem SMARTS parse errors; that output is expected. The `AllenRows` tests pass trivially until curation adds rows.
 
-- [ ] **Step 5: Write the failing pattern-rule tests**
+Run: `ctest --test-dir build/debug --output-on-failure -j8`
+Expected: all pass.
+
+- [ ] **Step 5: Lint**
+
+Run clang-format and clang-tidy on `src/ligand/allen_matcher.h`, `src/ligand/allen_matcher.cpp` and `tests/cpp/test_allen_matcher.cpp`.
+Expected: clean.
+
+- [ ] **Step 6: Commit**
+
+```bash
+git add src/ligand/allen_matcher.h src/ligand/allen_matcher.cpp tests/cpp/test_allen_matcher.cpp CMakeLists.txt tests/cpp/CMakeLists.txt
+git commit -m "Match small-molecule bonds to Allen rows"
+```
+
+---
+
+### Task 6: Check the pattern rules in Python
+
+**Risk tier:** standard — test code that enforces the reach rule every curated pattern must satisfy.
+
+**Depends on:** Task 1
+
+**Files:**
+- Modify: `tests/python/test_allen_table.py`
+
+**Interfaces:**
+- Consumes: `load_rows()` in `tests/python/test_allen_table.py` (Task 1).
+- Produces: `pattern_problems(smarts: str) -> list[str]` and `mapped_bond_problem(smiles: str) -> str | None` in `tests/python/test_allen_table.py`, and the tests `test_usable_rows_follow_the_pattern_rules` and `test_examples_map_one_bond`, which every curation task runs.
+
+**Mirror:** `tests/python/test_generate_engh_huber.py:26-41` for test shape.
+
+- [ ] **Step 1: Write the rule tests and the rule code**
 
 Append to `tests/python/test_allen_table.py`:
 
@@ -2493,8 +2713,10 @@ def distances_from_bond(query: Any) -> dict[int, int]:
 def is_single_ring(query: Any) -> bool:
     """Whether every atom of a query lies on one cycle and nothing else."""
     atoms = list(query.GetAtoms())
-    return len(atoms) >= 3 and query.NumBonds() == len(atoms) and all(
-        sum(1 for _ in atom.GetAtoms()) == 2 for atom in atoms
+    return (
+        len(atoms) >= 3
+        and query.NumBonds() == len(atoms)
+        and all(sum(1 for _ in atom.GetAtoms()) == 2 for atom in atoms)
     )
 
 
@@ -2594,6 +2816,22 @@ def test_pattern_rules_reject(smarts: str, problem: str) -> None:
     assert any(problem in found for found in pattern_problems(smarts))
 
 
+@pytest.mark.parametrize(
+    ("smiles", "problem"),
+    [
+        ("C[CH2:1][Cl:2]", None),
+        ("C[CH2:1]C[Cl:2]", "not bonded"),
+        ("C[CH2:1][Cl:3]", "map numbers"),
+    ],
+)
+def test_mapped_bond_problem(smiles: str, problem: str | None) -> None:
+    found = mapped_bond_problem(smiles)
+    if problem is None:
+        assert found is None
+    else:
+        assert found is not None and problem in found
+
+
 def test_usable_rows_follow_the_pattern_rules() -> None:
     problems = {
         row["row"]: found
@@ -2616,515 +2854,949 @@ def test_examples_map_one_bond() -> None:
 
 Add `from typing import Any` to the file's imports.
 
-- [ ] **Step 6: Run the Python tests**
+- [ ] **Step 2: Run the tests**
 
 Run: `PYTHONPATH=python "$(sed -n 's/^Python3_EXECUTABLE:[A-Z]*=//p' build/debug/CMakeCache.txt)" -m pytest tests/python/test_allen_table.py -q`
-Expected: all pass (the rule tests run on the hand-written patterns; no row is usable yet).
+Expected: all pass. The rule code was run against these accept and reject cases on 2026-11-21 and behaved as the tests expect. No row is usable yet, so the two table-wide tests pass trivially.
 
-- [ ] **Step 7: Run everything and lint**
+To confirm the rule tests can fail, change `> 2` to `> 3` in `pattern_problems`, run the file, see `test_pattern_rules_reject[[C:1]-[C:2]-C-C-C-more than two bonds]` fail, and change it back.
 
-Run: `ctest --test-dir build/debug --output-on-failure -j8`, the full pytest command, clang-format and clang-tidy on the matcher files and `tests/cpp/test_allen_matcher.cpp`, and the Python lint commands.
-Expected: all pass and clean.
+- [ ] **Step 3: Lint**
 
-- [ ] **Step 8: Commit**
-
-```bash
-git add src/ligand/allen_matcher.h src/ligand/allen_matcher.cpp tests/cpp/test_allen_matcher.cpp tests/python/test_allen_table.py CMakeLists.txt tests/cpp/CMakeLists.txt
-git commit -m "Match small-molecule bonds to Allen rows and check the pattern rules"
-```
-
----
-
-### Task 5: Write Allen rows 1 to 98 (As, B, Br, Csp3-Csp3)
-
-**Risk tier:** standard — curated data that sets reference lengths, reviewed in Task 6.
-
-**Depends on:** Task 4
-
-**Files:**
-- Modify: `src/data/allen_1987_organic_bonds.csv` (rows 1-98)
-- Modify (generated): `src/data/allen_1987.cpp`, `tests/cpp/allen_1987_examples.h`
-- Modify: `tests/python/test_allen_table.py` (`CURATED_ROWS`)
-
-**Interfaces:**
-- Consumes: the CSV columns (Task 1), the generator (Task 2), the `AllenRows.*` tests and pattern rules (Task 4).
-- Produces: rows 1-98 decided; `CURATED_ROWS` includes `range(1, 99)`.
-
-- [ ] **Step 1: Read the procedure**
-
-Read "Curating Allen rows" in this plan in full. The rows are on pages S5 and S6. 72 of them carry values and wait for curation; the rest are reference-code rows already set to `no`.
-
-- [ ] **Step 2: Decide the rows**
-
-Follow "Author task steps" 1 to 3 for rows 1 to 98. Many As, B and Br rows describe one or two coordination environments with an unqualified `X`; express them through coordination counts.
-
-- [ ] **Step 3: Record the range, regenerate and test**
-
-Follow "Author task steps" 4 to 7 with `range(1, 99)`.
+Run: `ruff check . && ruff format --check scripts tests/python && mypy --python-executable "$(sed -n 's/^Python3_EXECUTABLE:[A-Z]*=//p' build/debug/CMakeCache.txt)"`
+Expected: clean.
 
 - [ ] **Step 4: Commit**
 
 ```bash
-git add src/data/allen_1987_organic_bonds.csv src/data/allen_1987.cpp tests/cpp/allen_1987_examples.h tests/python/test_allen_table.py
-git commit -m "Curate Allen rows 1-98: As, B, Br and Csp3-Csp3"
+git add tests/python/test_allen_table.py
+git commit -m "Check Allen patterns against the reach and hydrogen rules"
 ```
 
 ---
 
-### Task 6: Review Allen rows 1 to 98
-
-**Risk tier:** standard — independent check of curated data that sets reference lengths.
-
-**Depends on:** Task 5
-
-**Files:**
-- Modify: `src/data/allen_1987_organic_bonds.csv` (rows 1-98)
-- Modify (generated): `src/data/allen_1987.cpp`, `tests/cpp/allen_1987_examples.h`
-- Modify: `tests/python/test_allen_table.py` (`REVIEWED_ROWS`)
-
-**Interfaces:**
-- Consumes: rows 1-98 from Task 5.
-- Produces: rows 1-98 reviewed; `REVIEWED_ROWS` includes `range(1, 99)`.
-
-- [ ] **Step 1: Read the procedure**
-
-Read "Curating Allen rows" in this plan in full. You did not write these rows; check them as a reviewer.
-
-- [ ] **Step 2: Review and fix**
-
-Follow "Review task steps" 1 to 5 for rows 1 to 98.
-
-- [ ] **Step 3: Record the range, regenerate and test**
-
-Follow "Review task steps" 6 and 7 with `range(1, 99)`.
-
-- [ ] **Step 4: Commit**
-
-```bash
-git add src/data/allen_1987_organic_bonds.csv src/data/allen_1987.cpp tests/cpp/allen_1987_examples.h tests/python/test_allen_table.py
-git commit -m "Review Allen rows 1-98"
-```
-
----
-
-### Task 7: Write Allen rows 99 to 217 (Csp3-Csp2 to Csp2=Csp2)
+### Task 7: Write Allen rows 1 to 71 (As(3)-As(3) to Br-Te)
 
 **Risk tier:** standard — curated data that sets reference lengths, reviewed in Task 8.
 
-**Depends on:** Task 6
+**Depends on:** Task 5, Task 6
 
 **Files:**
-- Modify: `src/data/allen_1987_organic_bonds.csv` (rows 99-217)
+- Modify: `src/data/allen_1987_organic_bonds.csv` (rows 1-71)
 - Modify (generated): `src/data/allen_1987.cpp`, `tests/cpp/allen_1987_examples.h`
 - Modify: `tests/python/test_allen_table.py` (`CURATED_ROWS`)
 
 **Interfaces:**
-- Consumes: as Task 5.
-- Produces: rows 99-217 decided; `CURATED_ROWS` includes `range(99, 218)`.
+- Consumes: the CSV columns (Task 1), the generator (Task 2), the `AllenRows.*` tests (Task 5) and the pattern rules (Task 6).
+- Produces: rows 1-71 decided; `CURATED_ROWS` includes `range(1, 72)`.
 
 - [ ] **Step 1: Read the procedure**
 
-Read "Curating Allen rows" in this plan in full. The rows are on pages S6 to S8; all 119 carry values. Rows 107, 109, 118, 119, 124, 129, 130 and 133 were attested from the page image in Task 1, so read their text from the image.
+Read "Curating Allen rows" in this plan in full. The rows are on pages S5 and S6; 45 of them wait for curation, and the rest were decided in Task 1. Many As, B and Br rows describe one or two coordination environments with an unqualified `X`; express them through coordination counts.
 
 - [ ] **Step 2: Decide the rows**
 
-Follow "Author task steps" 1 to 3 for rows 99 to 217. Many rows separate ring sizes and conjugation; several C=C rows depend on conformation and may be `distinguished by geometry`.
+Follow "Author task steps" 1 to 3 for rows 1 to 71.
 
 - [ ] **Step 3: Record the range, regenerate and test**
 
-Follow "Author task steps" 4 to 7 with `range(99, 218)`.
+Follow "Author task steps" 4 to 7 with `range(1, 72)`.
 
 - [ ] **Step 4: Commit**
 
 ```bash
 git add src/data/allen_1987_organic_bonds.csv src/data/allen_1987.cpp tests/cpp/allen_1987_examples.h tests/python/test_allen_table.py
-git commit -m "Curate Allen rows 99-217: Csp3-Csp2 to Csp2=Csp2"
+git commit -m "Curate Allen rows 1-71: As(3)-As(3) to Br-Te"
 ```
 
 ---
 
-### Task 8: Review Allen rows 99 to 217
+### Task 8: Review Allen rows 1 to 71
 
 **Risk tier:** standard — independent check of curated data that sets reference lengths.
 
 **Depends on:** Task 7
 
 **Files:**
-- Modify: `src/data/allen_1987_organic_bonds.csv` (rows 99-217)
+- Modify: `src/data/allen_1987_organic_bonds.csv` (rows 1-71)
 - Modify (generated): `src/data/allen_1987.cpp`, `tests/cpp/allen_1987_examples.h`
 - Modify: `tests/python/test_allen_table.py` (`REVIEWED_ROWS`)
 
 **Interfaces:**
-- Consumes: rows 99-217 from Task 7.
-- Produces: rows 99-217 reviewed; `REVIEWED_ROWS` includes `range(99, 218)`.
+- Consumes: rows 1-71 from Task 7.
+- Produces: rows 1-71 reviewed; `REVIEWED_ROWS` includes `range(1, 72)`.
 
 - [ ] **Step 1: Read the procedure**
 
-Read "Curating Allen rows" in this plan in full. You did not write these rows; check them as a reviewer.
+Read "Curating Allen rows" in this plan in full. You did not write these rows; check them as a reviewer. Many As, B and Br rows describe one or two coordination environments with an unqualified `X`; express them through coordination counts.
 
 - [ ] **Step 2: Review and fix**
 
-Follow "Review task steps" 1 to 5 for rows 99 to 217.
+Follow "Review task steps" 1 to 5 for rows 1 to 71.
 
 - [ ] **Step 3: Record the range, regenerate and test**
 
-Follow "Review task steps" 6 and 7 with `range(99, 218)`.
+Follow "Review task steps" 6 and 7 with `range(1, 72)`.
 
 - [ ] **Step 4: Commit**
 
 ```bash
 git add src/data/allen_1987_organic_bonds.csv src/data/allen_1987.cpp tests/cpp/allen_1987_examples.h tests/python/test_allen_table.py
-git commit -m "Review Allen rows 99-217"
+git commit -m "Review Allen rows 1-71"
 ```
 
 ---
 
-### Task 9: Write Allen rows 218 to 317 (Car≃Car to Csp3-N(2))
+### Task 9: Write Allen rows 72 to 128 (Csp3-Csp3 to Csp3-Csp2)
 
 **Risk tier:** standard — curated data that sets reference lengths, reviewed in Task 10.
 
 **Depends on:** Task 8
 
 **Files:**
-- Modify: `src/data/allen_1987_organic_bonds.csv` (rows 218-317)
+- Modify: `src/data/allen_1987_organic_bonds.csv` (rows 72-128)
 - Modify (generated): `src/data/allen_1987.cpp`, `tests/cpp/allen_1987_examples.h`
 - Modify: `tests/python/test_allen_table.py` (`CURATED_ROWS`)
 
 **Interfaces:**
-- Consumes: as Task 5.
-- Produces: rows 218-317 decided; `CURATED_ROWS` includes `range(218, 318)`.
+- Consumes: the CSV columns (Task 1), the generator (Task 2), the `AllenRows.*` tests (Task 5) and the pattern rules (Task 6).
+- Produces: rows 72-128 decided; `CURATED_ROWS` includes `range(72, 129)`.
 
 - [ ] **Step 1: Read the procedure**
 
-Read "Curating Allen rows" in this plan in full. The rows are on pages S8 to S10. Rows 277 to 286 (C–H) are already `no`. Rows 279 and 312 were attested from the page image. The aromatic rows name positions in fused ring systems (naphthalene, anthracene, pyridinium); use Figure 6 on page S4 for the numbering. The Csp3–Cl rows "omit 1,2-dichlorides" and need negative examples, as does the nitro row 312 ("1,2-dinitro omitted").
+Read "Curating Allen rows" in this plan in full. The rows are on pages S6 and S7; 57 of them wait for curation, and the rest were decided in Task 1. The Csp3–Csp3 rows separate ring sizes and substitution (`C*`, `C#`). Rows 107, 109, 118, 119 and 124 were attested from the page image in Task 1, so read their text from the image.
 
 - [ ] **Step 2: Decide the rows**
 
-Follow "Author task steps" 1 to 3 for rows 218 to 317.
+Follow "Author task steps" 1 to 3 for rows 72 to 128.
 
 - [ ] **Step 3: Record the range, regenerate and test**
 
-Follow "Author task steps" 4 to 7 with `range(218, 318)`.
+Follow "Author task steps" 4 to 7 with `range(72, 129)`.
 
 - [ ] **Step 4: Commit**
 
 ```bash
 git add src/data/allen_1987_organic_bonds.csv src/data/allen_1987.cpp tests/cpp/allen_1987_examples.h tests/python/test_allen_table.py
-git commit -m "Curate Allen rows 218-317: aromatic C-C, C-halogen and Csp3-N"
+git commit -m "Curate Allen rows 72-128: Csp3-Csp3 to Csp3-Csp2"
 ```
 
 ---
 
-### Task 10: Review Allen rows 218 to 317
+### Task 10: Review Allen rows 72 to 128
 
 **Risk tier:** standard — independent check of curated data that sets reference lengths.
 
 **Depends on:** Task 9
 
 **Files:**
-- Modify: `src/data/allen_1987_organic_bonds.csv` (rows 218-317)
+- Modify: `src/data/allen_1987_organic_bonds.csv` (rows 72-128)
 - Modify (generated): `src/data/allen_1987.cpp`, `tests/cpp/allen_1987_examples.h`
 - Modify: `tests/python/test_allen_table.py` (`REVIEWED_ROWS`)
 
 **Interfaces:**
-- Consumes: rows 218-317 from Task 9.
-- Produces: rows 218-317 reviewed; `REVIEWED_ROWS` includes `range(218, 318)`.
+- Consumes: rows 72-128 from Task 9.
+- Produces: rows 72-128 reviewed; `REVIEWED_ROWS` includes `range(72, 129)`.
 
 - [ ] **Step 1: Read the procedure**
 
-Read "Curating Allen rows" in this plan in full. You did not write these rows; check them as a reviewer.
+Read "Curating Allen rows" in this plan in full. You did not write these rows; check them as a reviewer. The Csp3–Csp3 rows separate ring sizes and substitution (`C*`, `C#`). Rows 107, 109, 118, 119 and 124 were attested from the page image in Task 1, so read their text from the image.
 
 - [ ] **Step 2: Review and fix**
 
-Follow "Review task steps" 1 to 5 for rows 218 to 317.
+Follow "Review task steps" 1 to 5 for rows 72 to 128.
 
 - [ ] **Step 3: Record the range, regenerate and test**
 
-Follow "Review task steps" 6 and 7 with `range(218, 318)`.
+Follow "Review task steps" 6 and 7 with `range(72, 129)`.
 
 - [ ] **Step 4: Commit**
 
 ```bash
 git add src/data/allen_1987_organic_bonds.csv src/data/allen_1987.cpp tests/cpp/allen_1987_examples.h tests/python/test_allen_table.py
-git commit -m "Review Allen rows 218-317"
+git commit -m "Review Allen rows 72-128"
 ```
 
 ---
 
-### Task 11: Write Allen rows 318 to 386 (Csp2-N(3) to Csp1≡N(1))
+### Task 11: Write Allen rows 129 to 183 (Csp3-Car to Csp1-Csp1)
 
 **Risk tier:** standard — curated data that sets reference lengths, reviewed in Task 12.
 
 **Depends on:** Task 10
 
 **Files:**
-- Modify: `src/data/allen_1987_organic_bonds.csv` (rows 318-386)
+- Modify: `src/data/allen_1987_organic_bonds.csv` (rows 129-183)
 - Modify (generated): `src/data/allen_1987.cpp`, `tests/cpp/allen_1987_examples.h`
 - Modify: `tests/python/test_allen_table.py` (`CURATED_ROWS`)
 
 **Interfaces:**
-- Consumes: as Task 5.
-- Produces: rows 318-386 decided; `CURATED_ROWS` includes `range(318, 387)`.
+- Consumes: the CSV columns (Task 1), the generator (Task 2), the `AllenRows.*` tests (Task 5) and the pattern rules (Task 6).
+- Produces: rows 129-183 decided; `CURATED_ROWS` includes `range(129, 184)`.
 
 - [ ] **Step 1: Read the procedure**
 
-Read "Curating Allen rows" in this plan in full. The rows are on pages S10 and S11. Many C–N rows split planar from pyramidal nitrogen (Figure 4 on page S2 shows why); those are `distinguished by geometry` unless an overall row covers them. Row 325 was attested from the page image.
+Read "Curating Allen rows" in this plan in full. The rows are on pages S7 and S8; 55 of them wait for curation, and the rest were decided in Task 1. Conjugation and ring context separate many rows. Rows 129, 130 and 133 were attested from the page image in Task 1, so read their text from the image.
 
 - [ ] **Step 2: Decide the rows**
 
-Follow "Author task steps" 1 to 3 for rows 318 to 386.
+Follow "Author task steps" 1 to 3 for rows 129 to 183.
 
 - [ ] **Step 3: Record the range, regenerate and test**
 
-Follow "Author task steps" 4 to 7 with `range(318, 387)`.
+Follow "Author task steps" 4 to 7 with `range(129, 184)`.
 
 - [ ] **Step 4: Commit**
 
 ```bash
 git add src/data/allen_1987_organic_bonds.csv src/data/allen_1987.cpp tests/cpp/allen_1987_examples.h tests/python/test_allen_table.py
-git commit -m "Curate Allen rows 318-386: Csp2-N to Csp1-N"
+git commit -m "Curate Allen rows 129-183: Csp3-Car to Csp1-Csp1"
 ```
 
 ---
 
-### Task 12: Review Allen rows 318 to 386
+### Task 12: Review Allen rows 129 to 183
 
 **Risk tier:** standard — independent check of curated data that sets reference lengths.
 
 **Depends on:** Task 11
 
 **Files:**
-- Modify: `src/data/allen_1987_organic_bonds.csv` (rows 318-386)
+- Modify: `src/data/allen_1987_organic_bonds.csv` (rows 129-183)
 - Modify (generated): `src/data/allen_1987.cpp`, `tests/cpp/allen_1987_examples.h`
 - Modify: `tests/python/test_allen_table.py` (`REVIEWED_ROWS`)
 
 **Interfaces:**
-- Consumes: rows 318-386 from Task 11.
-- Produces: rows 318-386 reviewed; `REVIEWED_ROWS` includes `range(318, 387)`.
+- Consumes: rows 129-183 from Task 11.
+- Produces: rows 129-183 reviewed; `REVIEWED_ROWS` includes `range(129, 184)`.
 
 - [ ] **Step 1: Read the procedure**
 
-Read "Curating Allen rows" in this plan in full. You did not write these rows; check them as a reviewer.
+Read "Curating Allen rows" in this plan in full. You did not write these rows; check them as a reviewer. Conjugation and ring context separate many rows. Rows 129, 130 and 133 were attested from the page image in Task 1, so read their text from the image.
 
 - [ ] **Step 2: Review and fix**
 
-Follow "Review task steps" 1 to 5 for rows 318 to 386.
+Follow "Review task steps" 1 to 5 for rows 129 to 183.
 
 - [ ] **Step 3: Record the range, regenerate and test**
 
-Follow "Review task steps" 6 and 7 with `range(318, 387)`.
+Follow "Review task steps" 6 and 7 with `range(129, 184)`.
 
 - [ ] **Step 4: Commit**
 
 ```bash
 git add src/data/allen_1987_organic_bonds.csv src/data/allen_1987.cpp tests/cpp/allen_1987_examples.h tests/python/test_allen_table.py
-git commit -m "Review Allen rows 318-386"
+git commit -m "Review Allen rows 129-183"
 ```
 
 ---
 
-### Task 13: Write Allen rows 387 to 467 (Csp3-O(2) to Car-O(2))
+### Task 13: Write Allen rows 184 to 241 (Csp2=Csp2 to Car≃Car)
 
 **Risk tier:** standard — curated data that sets reference lengths, reviewed in Task 14.
 
 **Depends on:** Task 12
 
 **Files:**
-- Modify: `src/data/allen_1987_organic_bonds.csv` (rows 387-467)
+- Modify: `src/data/allen_1987_organic_bonds.csv` (rows 184-241)
 - Modify (generated): `src/data/allen_1987.cpp`, `tests/cpp/allen_1987_examples.h`
 - Modify: `tests/python/test_allen_table.py` (`CURATED_ROWS`)
 
 **Interfaces:**
-- Consumes: as Task 5.
-- Produces: rows 387-467 decided; `CURATED_ROWS` includes `range(387, 468)`.
+- Consumes: the CSV columns (Task 1), the generator (Task 2), the `AllenRows.*` tests (Task 5) and the pattern rules (Task 6).
+- Produces: rows 184-241 decided; `CURATED_ROWS` includes `range(184, 242)`.
 
 - [ ] **Step 1: Read the procedure**
 
-Read "Curating Allen rows" in this plan in full. The rows are on pages S11 to S13. Esters, ethers, alcohols and sugars (pyranose and furanose ring positions) dominate; `C*` is common here. Row 457 was attested from the page image.
+Read "Curating Allen rows" in this plan in full. The rows are on pages S8 and S9; 58 of them wait for curation, and the rest were decided in Task 1. Several C=C rows depend on conformation and may be `distinguished by geometry`. The aromatic rows name positions in fused ring systems (naphthalene, anthracene, pyridinium); use Figure 6 on page S4 for the numbering.
 
 - [ ] **Step 2: Decide the rows**
 
-Follow "Author task steps" 1 to 3 for rows 387 to 467.
+Follow "Author task steps" 1 to 3 for rows 184 to 241.
 
 - [ ] **Step 3: Record the range, regenerate and test**
 
-Follow "Author task steps" 4 to 7 with `range(387, 468)`.
+Follow "Author task steps" 4 to 7 with `range(184, 242)`.
 
 - [ ] **Step 4: Commit**
 
 ```bash
 git add src/data/allen_1987_organic_bonds.csv src/data/allen_1987.cpp tests/cpp/allen_1987_examples.h tests/python/test_allen_table.py
-git commit -m "Curate Allen rows 387-467: single C-O bonds"
+git commit -m "Curate Allen rows 184-241: Csp2=Csp2 to Car≃Car"
 ```
 
 ---
 
-### Task 14: Review Allen rows 387 to 467
+### Task 14: Review Allen rows 184 to 241
 
 **Risk tier:** standard — independent check of curated data that sets reference lengths.
 
 **Depends on:** Task 13
 
 **Files:**
-- Modify: `src/data/allen_1987_organic_bonds.csv` (rows 387-467)
+- Modify: `src/data/allen_1987_organic_bonds.csv` (rows 184-241)
 - Modify (generated): `src/data/allen_1987.cpp`, `tests/cpp/allen_1987_examples.h`
 - Modify: `tests/python/test_allen_table.py` (`REVIEWED_ROWS`)
 
 **Interfaces:**
-- Consumes: rows 387-467 from Task 13.
-- Produces: rows 387-467 reviewed; `REVIEWED_ROWS` includes `range(387, 468)`.
+- Consumes: rows 184-241 from Task 13.
+- Produces: rows 184-241 reviewed; `REVIEWED_ROWS` includes `range(184, 242)`.
 
 - [ ] **Step 1: Read the procedure**
 
-Read "Curating Allen rows" in this plan in full. You did not write these rows; check them as a reviewer.
+Read "Curating Allen rows" in this plan in full. You did not write these rows; check them as a reviewer. Several C=C rows depend on conformation and may be `distinguished by geometry`. The aromatic rows name positions in fused ring systems (naphthalene, anthracene, pyridinium); use Figure 6 on page S4 for the numbering.
 
 - [ ] **Step 2: Review and fix**
 
-Follow "Review task steps" 1 to 5 for rows 387 to 467.
+Follow "Review task steps" 1 to 5 for rows 184 to 241.
 
 - [ ] **Step 3: Record the range, regenerate and test**
 
-Follow "Review task steps" 6 and 7 with `range(387, 468)`.
+Follow "Review task steps" 6 and 7 with `range(184, 242)`.
 
 - [ ] **Step 4: Commit**
 
 ```bash
 git add src/data/allen_1987_organic_bonds.csv src/data/allen_1987.cpp tests/cpp/allen_1987_examples.h tests/python/test_allen_table.py
-git commit -m "Review Allen rows 387-467"
+git commit -m "Review Allen rows 184-241"
 ```
 
 ---
 
-### Task 15: Write Allen rows 468 to 572 (Csp2=O(1) to Csp2=Te)
+### Task 15: Write Allen rows 242 to 293 (Csp1≡Csp1 to Csp3-N(4))
 
 **Risk tier:** standard — curated data that sets reference lengths, reviewed in Task 16.
 
 **Depends on:** Task 14
 
 **Files:**
-- Modify: `src/data/allen_1987_organic_bonds.csv` (rows 468-572)
+- Modify: `src/data/allen_1987_organic_bonds.csv` (rows 242-293)
 - Modify (generated): `src/data/allen_1987.cpp`, `tests/cpp/allen_1987_examples.h`
 - Modify: `tests/python/test_allen_table.py` (`CURATED_ROWS`)
 
 **Interfaces:**
-- Consumes: as Task 5.
-- Produces: rows 468-572 decided; `CURATED_ROWS` includes `range(468, 573)`.
+- Consumes: the CSV columns (Task 1), the generator (Task 2), the `AllenRows.*` tests (Task 5) and the pattern rules (Task 6).
+- Produces: rows 242-293 decided; `CURATED_ROWS` includes `range(242, 294)`.
 
 - [ ] **Step 1: Read the procedure**
 
-Read "Curating Allen rows" in this plan in full. The rows are on pages S13 and S14. Carbonyl rows separate ketones, acids, carboxylates (delocalized: write `~`), esters, amides, lactones and quinones; then C–P, C–S, C–Se, C–Si and C–Te.
+Read "Curating Allen rows" in this plan in full. The rows are on pages S9; 41 of them wait for curation, and the rest were decided in Task 1. Rows 277 to 286 (C–H, row 279 among them) are already `no`. The Csp3–Cl rows "omit 1,2-dichlorides" and need negative examples. Row 262 (Car–Cl, o-Cl2) prints a median above its upper quartile in the paper itself; it stays as printed.
 
 - [ ] **Step 2: Decide the rows**
 
-Follow "Author task steps" 1 to 3 for rows 468 to 572.
+Follow "Author task steps" 1 to 3 for rows 242 to 293.
 
 - [ ] **Step 3: Record the range, regenerate and test**
 
-Follow "Author task steps" 4 to 7 with `range(468, 573)`.
+Follow "Author task steps" 4 to 7 with `range(242, 294)`.
 
 - [ ] **Step 4: Commit**
 
 ```bash
 git add src/data/allen_1987_organic_bonds.csv src/data/allen_1987.cpp tests/cpp/allen_1987_examples.h tests/python/test_allen_table.py
-git commit -m "Curate Allen rows 468-572: C=O and carbon to P, S, Se, Si, Te"
+git commit -m "Curate Allen rows 242-293: Csp1≡Csp1 to Csp3-N(4)"
 ```
 
 ---
 
-### Task 16: Review Allen rows 468 to 572
+### Task 16: Review Allen rows 242 to 293
 
 **Risk tier:** standard — independent check of curated data that sets reference lengths.
 
 **Depends on:** Task 15
 
 **Files:**
-- Modify: `src/data/allen_1987_organic_bonds.csv` (rows 468-572)
+- Modify: `src/data/allen_1987_organic_bonds.csv` (rows 242-293)
 - Modify (generated): `src/data/allen_1987.cpp`, `tests/cpp/allen_1987_examples.h`
 - Modify: `tests/python/test_allen_table.py` (`REVIEWED_ROWS`)
 
 **Interfaces:**
-- Consumes: rows 468-572 from Task 15.
-- Produces: rows 468-572 reviewed; `REVIEWED_ROWS` includes `range(468, 573)`.
+- Consumes: rows 242-293 from Task 15.
+- Produces: rows 242-293 reviewed; `REVIEWED_ROWS` includes `range(242, 294)`.
 
 - [ ] **Step 1: Read the procedure**
 
-Read "Curating Allen rows" in this plan in full. You did not write these rows; check them as a reviewer.
+Read "Curating Allen rows" in this plan in full. You did not write these rows; check them as a reviewer. Rows 277 to 286 (C–H, row 279 among them) are already `no`. The Csp3–Cl rows "omit 1,2-dichlorides" and need negative examples. Row 262 (Car–Cl, o-Cl2) prints a median above its upper quartile in the paper itself; it stays as printed.
 
 - [ ] **Step 2: Review and fix**
 
-Follow "Review task steps" 1 to 5 for rows 468 to 572.
+Follow "Review task steps" 1 to 5 for rows 242 to 293.
 
 - [ ] **Step 3: Record the range, regenerate and test**
 
-Follow "Review task steps" 6 and 7 with `range(468, 573)`.
+Follow "Review task steps" 6 and 7 with `range(242, 294)`.
 
 - [ ] **Step 4: Commit**
 
 ```bash
 git add src/data/allen_1987_organic_bonds.csv src/data/allen_1987.cpp tests/cpp/allen_1987_examples.h tests/python/test_allen_table.py
-git commit -m "Review Allen rows 468-572"
+git commit -m "Review Allen rows 242-293"
 ```
 
 ---
 
-### Task 17: Write Allen rows 573 to 742 (Cl-Cl to Te-Te)
+### Task 17: Write Allen rows 294 to 347 (Csp3-N(3) to Car-N(4))
 
 **Risk tier:** standard — curated data that sets reference lengths, reviewed in Task 18.
 
 **Depends on:** Task 16
 
 **Files:**
-- Modify: `src/data/allen_1987_organic_bonds.csv` (rows 573-742)
+- Modify: `src/data/allen_1987_organic_bonds.csv` (rows 294-347)
 - Modify (generated): `src/data/allen_1987.cpp`, `tests/cpp/allen_1987_examples.h`
 - Modify: `tests/python/test_allen_table.py` (`CURATED_ROWS`)
 
 **Interfaces:**
-- Consumes: as Task 5.
-- Produces: rows 573-742 decided; `CURATED_ROWS` includes `range(573, 743)`.
+- Consumes: the CSV columns (Task 1), the generator (Task 2), the `AllenRows.*` tests (Task 5) and the pattern rules (Task 6).
+- Produces: rows 294-347 decided; `CURATED_ROWS` includes `range(294, 348)`.
 
 - [ ] **Step 1: Read the procedure**
 
-Read "Curating Allen rows" in this plan in full. The rows are on pages S14 to S17; 139 carry values and wait for curation, and rows 595 to 599 (H–N, H–O) are already `no`. N–N, N–O, N–S, P–O and S–O rows dominate, with many delocalized bonds (nitro, sulfonyl, phosphate). Row 693 was attested from the page image. On page S15 the aryl nitro N=O row prints a median outside its quartiles, a print error in the paper; it stays as printed.
+Read "Curating Allen rows" in this plan in full. The rows are on pages S10; 54 of them wait for curation, and the rest were decided in Task 1. Many C–N rows split planar from pyramidal nitrogen (Figure 4 on page S2 shows why); those are `distinguished by geometry` unless an overall row covers them. Row 312 ("1,2-dinitro omitted") needs a negative example. Rows 312 and 325 were attested from the page image in Task 1.
 
 - [ ] **Step 2: Decide the rows**
 
-Follow "Author task steps" 1 to 3 for rows 573 to 742.
+Follow "Author task steps" 1 to 3 for rows 294 to 347.
 
 - [ ] **Step 3: Record the range, regenerate and test**
 
-Follow "Author task steps" 4 to 7 with `range(573, 743)`.
+Follow "Author task steps" 4 to 7 with `range(294, 348)`.
 
 - [ ] **Step 4: Commit**
 
 ```bash
 git add src/data/allen_1987_organic_bonds.csv src/data/allen_1987.cpp tests/cpp/allen_1987_examples.h tests/python/test_allen_table.py
-git commit -m "Curate Allen rows 573-742: Cl to Te"
+git commit -m "Curate Allen rows 294-347: Csp3-N(3) to Car-N(4)"
 ```
 
 ---
 
-### Task 18: Review Allen rows 573 to 742 and check full coverage
+### Task 18: Review Allen rows 294 to 347
 
-**Risk tier:** standard — independent check of curated data that sets reference lengths, and the test that closes the table.
+**Risk tier:** standard — independent check of curated data that sets reference lengths.
 
 **Depends on:** Task 17
 
 **Files:**
-- Modify: `src/data/allen_1987_organic_bonds.csv` (rows 573-742)
+- Modify: `src/data/allen_1987_organic_bonds.csv` (rows 294-347)
+- Modify (generated): `src/data/allen_1987.cpp`, `tests/cpp/allen_1987_examples.h`
+- Modify: `tests/python/test_allen_table.py` (`REVIEWED_ROWS`)
+
+**Interfaces:**
+- Consumes: rows 294-347 from Task 17.
+- Produces: rows 294-347 reviewed; `REVIEWED_ROWS` includes `range(294, 348)`.
+
+- [ ] **Step 1: Read the procedure**
+
+Read "Curating Allen rows" in this plan in full. You did not write these rows; check them as a reviewer. Many C–N rows split planar from pyramidal nitrogen (Figure 4 on page S2 shows why); those are `distinguished by geometry` unless an overall row covers them. Row 312 ("1,2-dinitro omitted") needs a negative example. Rows 312 and 325 were attested from the page image in Task 1.
+
+- [ ] **Step 2: Review and fix**
+
+Follow "Review task steps" 1 to 5 for rows 294 to 347.
+
+- [ ] **Step 3: Record the range, regenerate and test**
+
+Follow "Review task steps" 6 and 7 with `range(294, 348)`.
+
+- [ ] **Step 4: Commit**
+
+```bash
+git add src/data/allen_1987_organic_bonds.csv src/data/allen_1987.cpp tests/cpp/allen_1987_examples.h tests/python/test_allen_table.py
+git commit -m "Review Allen rows 294-347"
+```
+
+---
+
+### Task 19: Write Allen rows 348 to 386 (Car-N(3) to Csp1≡N(1))
+
+**Risk tier:** standard — curated data that sets reference lengths, reviewed in Task 20.
+
+**Depends on:** Task 18
+
+**Files:**
+- Modify: `src/data/allen_1987_organic_bonds.csv` (rows 348-386)
+- Modify (generated): `src/data/allen_1987.cpp`, `tests/cpp/allen_1987_examples.h`
+- Modify: `tests/python/test_allen_table.py` (`CURATED_ROWS`)
+
+**Interfaces:**
+- Consumes: the CSV columns (Task 1), the generator (Task 2), the `AllenRows.*` tests (Task 5) and the pattern rules (Task 6).
+- Produces: rows 348-386 decided; `CURATED_ROWS` includes `range(348, 387)`.
+
+- [ ] **Step 1: Read the procedure**
+
+Read "Curating Allen rows" in this plan in full. The rows are on pages S10 and S11; 39 of them wait for curation, and the rest were decided in Task 1. Planar and pyramidal nitrogen again separate rows; amides, imines and nitriles follow.
+
+- [ ] **Step 2: Decide the rows**
+
+Follow "Author task steps" 1 to 3 for rows 348 to 386.
+
+- [ ] **Step 3: Record the range, regenerate and test**
+
+Follow "Author task steps" 4 to 7 with `range(348, 387)`.
+
+- [ ] **Step 4: Commit**
+
+```bash
+git add src/data/allen_1987_organic_bonds.csv src/data/allen_1987.cpp tests/cpp/allen_1987_examples.h tests/python/test_allen_table.py
+git commit -m "Curate Allen rows 348-386: Car-N(3) to Csp1≡N(1)"
+```
+
+---
+
+### Task 20: Review Allen rows 348 to 386
+
+**Risk tier:** standard — independent check of curated data that sets reference lengths.
+
+**Depends on:** Task 19
+
+**Files:**
+- Modify: `src/data/allen_1987_organic_bonds.csv` (rows 348-386)
+- Modify (generated): `src/data/allen_1987.cpp`, `tests/cpp/allen_1987_examples.h`
+- Modify: `tests/python/test_allen_table.py` (`REVIEWED_ROWS`)
+
+**Interfaces:**
+- Consumes: rows 348-386 from Task 19.
+- Produces: rows 348-386 reviewed; `REVIEWED_ROWS` includes `range(348, 387)`.
+
+- [ ] **Step 1: Read the procedure**
+
+Read "Curating Allen rows" in this plan in full. You did not write these rows; check them as a reviewer. Planar and pyramidal nitrogen again separate rows; amides, imines and nitriles follow.
+
+- [ ] **Step 2: Review and fix**
+
+Follow "Review task steps" 1 to 5 for rows 348 to 386.
+
+- [ ] **Step 3: Record the range, regenerate and test**
+
+Follow "Review task steps" 6 and 7 with `range(348, 387)`.
+
+- [ ] **Step 4: Commit**
+
+```bash
+git add src/data/allen_1987_organic_bonds.csv src/data/allen_1987.cpp tests/cpp/allen_1987_examples.h tests/python/test_allen_table.py
+git commit -m "Review Allen rows 348-386"
+```
+
+---
+
+### Task 21: Write Allen rows 387 to 446 (Csp3-O(2))
+
+**Risk tier:** standard — curated data that sets reference lengths, reviewed in Task 22.
+
+**Depends on:** Task 20
+
+**Files:**
+- Modify: `src/data/allen_1987_organic_bonds.csv` (rows 387-446)
+- Modify (generated): `src/data/allen_1987.cpp`, `tests/cpp/allen_1987_examples.h`
+- Modify: `tests/python/test_allen_table.py` (`CURATED_ROWS`)
+
+**Interfaces:**
+- Consumes: the CSV columns (Task 1), the generator (Task 2), the `AllenRows.*` tests (Task 5) and the pattern rules (Task 6).
+- Produces: rows 387-446 decided; `CURATED_ROWS` includes `range(387, 447)`.
+
+- [ ] **Step 1: Read the procedure**
+
+Read "Curating Allen rows" in this plan in full. The rows are on pages S11 and S12; 60 of them wait for curation, and the rest were decided in Task 1. Ethers, alcohols, esters and sugars (pyranose and furanose ring positions); `C*` is common here.
+
+- [ ] **Step 2: Decide the rows**
+
+Follow "Author task steps" 1 to 3 for rows 387 to 446.
+
+- [ ] **Step 3: Record the range, regenerate and test**
+
+Follow "Author task steps" 4 to 7 with `range(387, 447)`.
+
+- [ ] **Step 4: Commit**
+
+```bash
+git add src/data/allen_1987_organic_bonds.csv src/data/allen_1987.cpp tests/cpp/allen_1987_examples.h tests/python/test_allen_table.py
+git commit -m "Curate Allen rows 387-446: Csp3-O(2)"
+```
+
+---
+
+### Task 22: Review Allen rows 387 to 446
+
+**Risk tier:** standard — independent check of curated data that sets reference lengths.
+
+**Depends on:** Task 21
+
+**Files:**
+- Modify: `src/data/allen_1987_organic_bonds.csv` (rows 387-446)
+- Modify (generated): `src/data/allen_1987.cpp`, `tests/cpp/allen_1987_examples.h`
+- Modify: `tests/python/test_allen_table.py` (`REVIEWED_ROWS`)
+
+**Interfaces:**
+- Consumes: rows 387-446 from Task 21.
+- Produces: rows 387-446 reviewed; `REVIEWED_ROWS` includes `range(387, 447)`.
+
+- [ ] **Step 1: Read the procedure**
+
+Read "Curating Allen rows" in this plan in full. You did not write these rows; check them as a reviewer. Ethers, alcohols, esters and sugars (pyranose and furanose ring positions); `C*` is common here.
+
+- [ ] **Step 2: Review and fix**
+
+Follow "Review task steps" 1 to 5 for rows 387 to 446.
+
+- [ ] **Step 3: Record the range, regenerate and test**
+
+Follow "Review task steps" 6 and 7 with `range(387, 447)`.
+
+- [ ] **Step 4: Commit**
+
+```bash
+git add src/data/allen_1987_organic_bonds.csv src/data/allen_1987.cpp tests/cpp/allen_1987_examples.h tests/python/test_allen_table.py
+git commit -m "Review Allen rows 387-446"
+```
+
+---
+
+### Task 23: Write Allen rows 447 to 505 (Csp2-O(2) to Csp2=O(1))
+
+**Risk tier:** standard — curated data that sets reference lengths, reviewed in Task 24.
+
+**Depends on:** Task 22
+
+**Files:**
+- Modify: `src/data/allen_1987_organic_bonds.csv` (rows 447-505)
+- Modify (generated): `src/data/allen_1987.cpp`, `tests/cpp/allen_1987_examples.h`
+- Modify: `tests/python/test_allen_table.py` (`CURATED_ROWS`)
+
+**Interfaces:**
+- Consumes: the CSV columns (Task 1), the generator (Task 2), the `AllenRows.*` tests (Task 5) and the pattern rules (Task 6).
+- Produces: rows 447-505 decided; `CURATED_ROWS` includes `range(447, 506)`.
+
+- [ ] **Step 1: Read the procedure**
+
+Read "Curating Allen rows" in this plan in full. The rows are on pages S12 and S13; 59 of them wait for curation, and the rest were decided in Task 1. Esters, acids and phenols, then carbonyls: ketones, acids, carboxylates (delocalized: write `~`), esters, amides, lactones and quinones. Row 457 was attested from the page image in Task 1.
+
+- [ ] **Step 2: Decide the rows**
+
+Follow "Author task steps" 1 to 3 for rows 447 to 505.
+
+- [ ] **Step 3: Record the range, regenerate and test**
+
+Follow "Author task steps" 4 to 7 with `range(447, 506)`.
+
+- [ ] **Step 4: Commit**
+
+```bash
+git add src/data/allen_1987_organic_bonds.csv src/data/allen_1987.cpp tests/cpp/allen_1987_examples.h tests/python/test_allen_table.py
+git commit -m "Curate Allen rows 447-505: Csp2-O(2) to Csp2=O(1)"
+```
+
+---
+
+### Task 24: Review Allen rows 447 to 505
+
+**Risk tier:** standard — independent check of curated data that sets reference lengths.
+
+**Depends on:** Task 23
+
+**Files:**
+- Modify: `src/data/allen_1987_organic_bonds.csv` (rows 447-505)
+- Modify (generated): `src/data/allen_1987.cpp`, `tests/cpp/allen_1987_examples.h`
+- Modify: `tests/python/test_allen_table.py` (`REVIEWED_ROWS`)
+
+**Interfaces:**
+- Consumes: rows 447-505 from Task 23.
+- Produces: rows 447-505 reviewed; `REVIEWED_ROWS` includes `range(447, 506)`.
+
+- [ ] **Step 1: Read the procedure**
+
+Read "Curating Allen rows" in this plan in full. You did not write these rows; check them as a reviewer. Esters, acids and phenols, then carbonyls: ketones, acids, carboxylates (delocalized: write `~`), esters, amides, lactones and quinones. Row 457 was attested from the page image in Task 1.
+
+- [ ] **Step 2: Review and fix**
+
+Follow "Review task steps" 1 to 5 for rows 447 to 505.
+
+- [ ] **Step 3: Record the range, regenerate and test**
+
+Follow "Review task steps" 6 and 7 with `range(447, 506)`.
+
+- [ ] **Step 4: Commit**
+
+```bash
+git add src/data/allen_1987_organic_bonds.csv src/data/allen_1987.cpp tests/cpp/allen_1987_examples.h tests/python/test_allen_table.py
+git commit -m "Review Allen rows 447-505"
+```
+
+---
+
+### Task 25: Write Allen rows 506 to 568 (Csp3-P(4) to Car-Si(4))
+
+**Risk tier:** standard — curated data that sets reference lengths, reviewed in Task 26.
+
+**Depends on:** Task 24
+
+**Files:**
+- Modify: `src/data/allen_1987_organic_bonds.csv` (rows 506-568)
+- Modify (generated): `src/data/allen_1987.cpp`, `tests/cpp/allen_1987_examples.h`
+- Modify: `tests/python/test_allen_table.py` (`CURATED_ROWS`)
+
+**Interfaces:**
+- Consumes: the CSV columns (Task 1), the generator (Task 2), the `AllenRows.*` tests (Task 5) and the pattern rules (Task 6).
+- Produces: rows 506-568 decided; `CURATED_ROWS` includes `range(506, 569)`.
+
+- [ ] **Step 1: Read the procedure**
+
+Read "Curating Allen rows" in this plan in full. The rows are on pages S13 and S14; 60 of them wait for curation, and the rest were decided in Task 1. Carbon to phosphorus, sulfur, selenium and silicon; oxidation state at P and S (sulfide, sulfoxide, sulfone) separates many rows.
+
+- [ ] **Step 2: Decide the rows**
+
+Follow "Author task steps" 1 to 3 for rows 506 to 568.
+
+- [ ] **Step 3: Record the range, regenerate and test**
+
+Follow "Author task steps" 4 to 7 with `range(506, 569)`.
+
+- [ ] **Step 4: Commit**
+
+```bash
+git add src/data/allen_1987_organic_bonds.csv src/data/allen_1987.cpp tests/cpp/allen_1987_examples.h tests/python/test_allen_table.py
+git commit -m "Curate Allen rows 506-568: Csp3-P(4) to Car-Si(4)"
+```
+
+---
+
+### Task 26: Review Allen rows 506 to 568
+
+**Risk tier:** standard — independent check of curated data that sets reference lengths.
+
+**Depends on:** Task 25
+
+**Files:**
+- Modify: `src/data/allen_1987_organic_bonds.csv` (rows 506-568)
+- Modify (generated): `src/data/allen_1987.cpp`, `tests/cpp/allen_1987_examples.h`
+- Modify: `tests/python/test_allen_table.py` (`REVIEWED_ROWS`)
+
+**Interfaces:**
+- Consumes: rows 506-568 from Task 25.
+- Produces: rows 506-568 reviewed; `REVIEWED_ROWS` includes `range(506, 569)`.
+
+- [ ] **Step 1: Read the procedure**
+
+Read "Curating Allen rows" in this plan in full. You did not write these rows; check them as a reviewer. Carbon to phosphorus, sulfur, selenium and silicon; oxidation state at P and S (sulfide, sulfoxide, sulfone) separates many rows.
+
+- [ ] **Step 2: Review and fix**
+
+Follow "Review task steps" 1 to 5 for rows 506 to 568.
+
+- [ ] **Step 3: Record the range, regenerate and test**
+
+Follow "Review task steps" 6 and 7 with `range(506, 569)`.
+
+- [ ] **Step 4: Commit**
+
+```bash
+git add src/data/allen_1987_organic_bonds.csv src/data/allen_1987.cpp tests/cpp/allen_1987_examples.h tests/python/test_allen_table.py
+git commit -m "Review Allen rows 506-568"
+```
+
+---
+
+### Task 27: Write Allen rows 569 to 640 (Csp1-Si(4) to N(3)=O(1))
+
+**Risk tier:** standard — curated data that sets reference lengths, reviewed in Task 28.
+
+**Depends on:** Task 26
+
+**Files:**
+- Modify: `src/data/allen_1987_organic_bonds.csv` (rows 569-640)
+- Modify (generated): `src/data/allen_1987.cpp`, `tests/cpp/allen_1987_examples.h`
+- Modify: `tests/python/test_allen_table.py` (`CURATED_ROWS`)
+
+**Interfaces:**
+- Consumes: the CSV columns (Task 1), the generator (Task 2), the `AllenRows.*` tests (Task 5) and the pattern rules (Task 6).
+- Produces: rows 569-640 decided; `CURATED_ROWS` includes `range(569, 641)`.
+
+- [ ] **Step 1: Read the procedure**
+
+Read "Curating Allen rows" in this plan in full. The rows are on pages S14 and S15; 55 of them wait for curation, and the rest were decided in Task 1. The last carbon rows, then bonds between heteroatoms. Rows 595 to 599 (H–N, H–O) are already `no`. Nitro groups are delocalized. Row 639 (aryl nitro N=O) prints a median above its upper quartile in the paper itself; it stays as printed.
+
+- [ ] **Step 2: Decide the rows**
+
+Follow "Author task steps" 1 to 3 for rows 569 to 640.
+
+- [ ] **Step 3: Record the range, regenerate and test**
+
+Follow "Author task steps" 4 to 7 with `range(569, 641)`.
+
+- [ ] **Step 4: Commit**
+
+```bash
+git add src/data/allen_1987_organic_bonds.csv src/data/allen_1987.cpp tests/cpp/allen_1987_examples.h tests/python/test_allen_table.py
+git commit -m "Curate Allen rows 569-640: Csp1-Si(4) to N(3)=O(1)"
+```
+
+---
+
+### Task 28: Review Allen rows 569 to 640
+
+**Risk tier:** standard — independent check of curated data that sets reference lengths.
+
+**Depends on:** Task 27
+
+**Files:**
+- Modify: `src/data/allen_1987_organic_bonds.csv` (rows 569-640)
+- Modify (generated): `src/data/allen_1987.cpp`, `tests/cpp/allen_1987_examples.h`
+- Modify: `tests/python/test_allen_table.py` (`REVIEWED_ROWS`)
+
+**Interfaces:**
+- Consumes: rows 569-640 from Task 27.
+- Produces: rows 569-640 reviewed; `REVIEWED_ROWS` includes `range(569, 641)`.
+
+- [ ] **Step 1: Read the procedure**
+
+Read "Curating Allen rows" in this plan in full. You did not write these rows; check them as a reviewer. The last carbon rows, then bonds between heteroatoms. Rows 595 to 599 (H–N, H–O) are already `no`. Nitro groups are delocalized. Row 639 (aryl nitro N=O) prints a median above its upper quartile in the paper itself; it stays as printed.
+
+- [ ] **Step 2: Review and fix**
+
+Follow "Review task steps" 1 to 5 for rows 569 to 640.
+
+- [ ] **Step 3: Record the range, regenerate and test**
+
+Follow "Review task steps" 6 and 7 with `range(569, 641)`.
+
+- [ ] **Step 4: Commit**
+
+```bash
+git add src/data/allen_1987_organic_bonds.csv src/data/allen_1987.cpp tests/cpp/allen_1987_examples.h tests/python/test_allen_table.py
+git commit -m "Review Allen rows 569-640"
+```
+
+---
+
+### Task 29: Write Allen rows 641 to 703 (N(3)-P(4) to O(2)-S(4))
+
+**Risk tier:** standard — curated data that sets reference lengths, reviewed in Task 30.
+
+**Depends on:** Task 28
+
+**Files:**
+- Modify: `src/data/allen_1987_organic_bonds.csv` (rows 641-703)
+- Modify (generated): `src/data/allen_1987.cpp`, `tests/cpp/allen_1987_examples.h`
+- Modify: `tests/python/test_allen_table.py` (`CURATED_ROWS`)
+
+**Interfaces:**
+- Consumes: the CSV columns (Task 1), the generator (Task 2), the `AllenRows.*` tests (Task 5) and the pattern rules (Task 6).
+- Produces: rows 641-703 decided; `CURATED_ROWS` includes `range(641, 704)`.
+
+- [ ] **Step 1: Read the procedure**
+
+Read "Curating Allen rows" in this plan in full. The rows are on pages S15 and S16; 56 of them wait for curation, and the rest were decided in Task 1. N–P, N–S, O–P and O–S rows, with many delocalized bonds (sulfonyl, phosphate). Row 693 was attested from the page image in Task 1.
+
+- [ ] **Step 2: Decide the rows**
+
+Follow "Author task steps" 1 to 3 for rows 641 to 703.
+
+- [ ] **Step 3: Record the range, regenerate and test**
+
+Follow "Author task steps" 4 to 7 with `range(641, 704)`.
+
+- [ ] **Step 4: Commit**
+
+```bash
+git add src/data/allen_1987_organic_bonds.csv src/data/allen_1987.cpp tests/cpp/allen_1987_examples.h tests/python/test_allen_table.py
+git commit -m "Curate Allen rows 641-703: N(3)-P(4) to O(2)-S(4)"
+```
+
+---
+
+### Task 30: Review Allen rows 641 to 703
+
+**Risk tier:** standard — independent check of curated data that sets reference lengths.
+
+**Depends on:** Task 29
+
+**Files:**
+- Modify: `src/data/allen_1987_organic_bonds.csv` (rows 641-703)
+- Modify (generated): `src/data/allen_1987.cpp`, `tests/cpp/allen_1987_examples.h`
+- Modify: `tests/python/test_allen_table.py` (`REVIEWED_ROWS`)
+
+**Interfaces:**
+- Consumes: rows 641-703 from Task 29.
+- Produces: rows 641-703 reviewed; `REVIEWED_ROWS` includes `range(641, 704)`.
+
+- [ ] **Step 1: Read the procedure**
+
+Read "Curating Allen rows" in this plan in full. You did not write these rows; check them as a reviewer. N–P, N–S, O–P and O–S rows, with many delocalized bonds (sulfonyl, phosphate). Row 693 was attested from the page image in Task 1.
+
+- [ ] **Step 2: Review and fix**
+
+Follow "Review task steps" 1 to 5 for rows 641 to 703.
+
+- [ ] **Step 3: Record the range, regenerate and test**
+
+Follow "Review task steps" 6 and 7 with `range(641, 704)`.
+
+- [ ] **Step 4: Commit**
+
+```bash
+git add src/data/allen_1987_organic_bonds.csv src/data/allen_1987.cpp tests/cpp/allen_1987_examples.h tests/python/test_allen_table.py
+git commit -m "Review Allen rows 641-703"
+```
+
+---
+
+### Task 31: Write Allen rows 704 to 742 (O(1)=S(4) to Te-Te)
+
+**Risk tier:** standard — curated data that sets reference lengths, reviewed in Task 32.
+
+**Depends on:** Task 30
+
+**Files:**
+- Modify: `src/data/allen_1987_organic_bonds.csv` (rows 704-742)
+- Modify (generated): `src/data/allen_1987.cpp`, `tests/cpp/allen_1987_examples.h`
+- Modify: `tests/python/test_allen_table.py` (`CURATED_ROWS`)
+
+**Interfaces:**
+- Consumes: the CSV columns (Task 1), the generator (Task 2), the `AllenRows.*` tests (Task 5) and the pattern rules (Task 6).
+- Produces: rows 704-742 decided; `CURATED_ROWS` includes `range(704, 743)`.
+
+- [ ] **Step 1: Read the procedure**
+
+Read "Curating Allen rows" in this plan in full. The rows are on pages S16 and S17; 31 of them wait for curation, and the rest were decided in Task 1. S=O, S–S, Se and Te rows; delocalized sulfonyl and sulfate oxygens need `~` with an environment that fixes the group.
+
+- [ ] **Step 2: Decide the rows**
+
+Follow "Author task steps" 1 to 3 for rows 704 to 742.
+
+- [ ] **Step 3: Record the range, regenerate and test**
+
+Follow "Author task steps" 4 to 7 with `range(704, 743)`.
+
+- [ ] **Step 4: Commit**
+
+```bash
+git add src/data/allen_1987_organic_bonds.csv src/data/allen_1987.cpp tests/cpp/allen_1987_examples.h tests/python/test_allen_table.py
+git commit -m "Curate Allen rows 704-742: O(1)=S(4) to Te-Te"
+```
+
+---
+
+### Task 32: Review Allen rows 704 to 742 and check full coverage
+
+**Risk tier:** standard — independent check of curated data that sets reference lengths, and the test that closes the table.
+
+**Depends on:** Task 31
+
+**Files:**
+- Modify: `src/data/allen_1987_organic_bonds.csv` (rows 704-742)
 - Modify (generated): `src/data/allen_1987.cpp`, `tests/cpp/allen_1987_examples.h`
 - Modify: `tests/python/test_allen_table.py` (`REVIEWED_ROWS`, one new test)
 
 **Interfaces:**
-- Consumes: rows 573-742 from Task 17.
-- Produces: every row decided and reviewed; the test `test_every_row_is_curated_and_reviewed`.
+- Consumes: rows 704-742 from Task 31.
+- Produces: rows 704-742 reviewed; `REVIEWED_ROWS` includes `range(704, 743)`; the test `test_every_row_is_curated_and_reviewed`.
 
 - [ ] **Step 1: Read the procedure**
 
-Read "Curating Allen rows" in this plan in full. You did not write these rows; check them as a reviewer.
+Read "Curating Allen rows" in this plan in full. You did not write these rows; check them as a reviewer. S=O, S–S, Se and Te rows; delocalized sulfonyl and sulfate oxygens need `~` with an environment that fixes the group.
 
 - [ ] **Step 2: Review and fix**
 
-Follow "Review task steps" 1 to 5 for rows 573 to 742.
+Follow "Review task steps" 1 to 5 for rows 704 to 742.
 
 - [ ] **Step 3: Add the coverage test**
 
@@ -3140,12 +3812,114 @@ def test_every_row_is_curated_and_reviewed() -> None:
 
 - [ ] **Step 4: Record the range, regenerate and test**
 
-Follow "Review task steps" 6 and 7 with `range(573, 743)`. Then run the full suites: `ctest --test-dir build/debug --output-on-failure -j8` and the full pytest command, and, with `OEHEALTH_ALLEN_PDF` set to `$ALLEN_SOURCE/p298700000s1.pdf`, the PDF check test.
+Follow "Review task steps" 6 and 7 with `range(704, 743)`. Then run the full suites: `ctest --test-dir build/debug --output-on-failure -j8` and the full pytest command, and, with `OEHEALTH_ALLEN_PDF` set to `$ALLEN_SOURCE/p298700000s1.pdf`, the PDF check test.
 Expected: all pass.
 
 - [ ] **Step 5: Commit**
 
 ```bash
 git add src/data/allen_1987_organic_bonds.csv src/data/allen_1987.cpp tests/cpp/allen_1987_examples.h tests/python/test_allen_table.py
-git commit -m "Review Allen rows 573-742 and require every row to be curated and reviewed"
+git commit -m "Review Allen rows 704-742 and require every row to be curated and reviewed"
 ```
+
+---
+
+### Task 33: Pin the Allen matches on the fixtures
+
+**Risk tier:** standard — checks the finished table against real structures and may correct curated rows.
+
+**Depends on:** Task 32
+
+**Files:**
+- Modify: `tests/cpp/test_allen_matcher.cpp`
+- Modify (only if a row is wrong): `src/data/allen_1987_organic_bonds.csv`, `src/data/allen_1987.cpp`, `tests/cpp/allen_1987_examples.h`
+
+**Interfaces:**
+- Consumes: `FIXTURE_BONDS`, `read_test_molecule`, `ligand::match_allen_rows` (Task 5); the curated table (Tasks 7 to 32).
+- Produces: the test `AllenMatcher.FixtureMatchCountsWithTheCuratedTable`.
+
+- [ ] **Step 1: List the unmatched bonds**
+
+Add this temporary test at the end of `tests/cpp/test_allen_matcher.cpp` (before the closing namespace), with `#include <iostream>` among the standard headers:
+
+```cpp
+// Temporary: lists every eligible fixture bond no usable row matches. Delete before committing.
+TEST(AllenMatcher, ListUnmatchedBonds) {
+    for (const FixtureBonds& fixture : FIXTURE_BONDS) {
+        OEChem::OEGraphMol mol;
+        read_test_molecule(mol, fixture.file);
+        const StructureContext ctx(mol);
+        const ligand::WorkingCopy copy(ctx);
+        std::size_t matched = 0;
+        for (const ligand::BondMatch& match : ligand::match_allen_rows(copy)) {
+            if (match.row != nullptr) {
+                ++matched;
+                continue;
+            }
+            const OEChem::OEAtomBase* a = match.bond->GetBgn();
+            const OEChem::OEAtomBase* b = match.bond->GetEnd();
+            const OEChem::OEBondBase* copy_bond = copy.GetCopyAtom(a)->GetBond(copy.GetCopyAtom(b));
+            std::cout << fixture.file << " " << OEChem::OEAtomGetResidue(a).GetName() << " "
+                      << OEChem::OEAtomGetResidue(a).GetResidueNumber() << " " << a->GetName()
+                      << "(" << OEChem::OEGetAtomicSymbol(a->GetAtomicNum()) << ")-"
+                      << b->GetName() << "(" << OEChem::OEGetAtomicSymbol(b->GetAtomicNum())
+                      << ") order " << match.bond->GetOrder()
+                      << (copy_bond->IsAromatic() ? " aromatic" : "") << "\n";
+        }
+        std::cout << fixture.file << ": " << matched << " matched\n";
+    }
+}
+```
+
+Run: `cmake --build build/debug -j8 && ./build/debug/tests/cpp/oehealth_tests --gtest_filter='AllenMatcher.ListUnmatchedBonds'`
+
+- [ ] **Step 2: Account for every unmatched bond**
+
+For each unmatched bond, find the paper's bond type and the row that describes its environment ("Curating Allen rows" explains the notation). Then:
+
+- If a row with `use = yes` should match it, the row's pattern or its order is wrong. Fix it as "Curating Allen rows" describes, add a molecule with this environment as a second check while you work (with `which_row.py`), regenerate, and run the `AllenRows.*` tests and the Python table tests.
+- If the describing row is `use = no`, or the paper has no row for the environment, leave it unmatched.
+
+Re-run the listing after any fix. The commit body lists each remaining unmatched environment once, with the reason (`row <N> is use = no: <reason>` or `no row in the paper`), and each corrected row as `row <N>: <change> (<why>)`.
+
+Unknown: the matched count of each fixture, validate via the listing in Step 1 after Step 2's fixes, before Step 3 of this task.
+
+- [ ] **Step 3: Pin the counts**
+
+Delete `ListUnmatchedBonds` and the `<iostream>` include. Add this test, writing each fixture's matched count from the final listing in place of the `0` placeholders before running it:
+
+```cpp
+TEST(AllenMatcher, FixtureMatchCountsWithTheCuratedTable) {
+    // Counts measured when the table was finished; the commit that set them
+    // lists every unmatched environment and why no row covers it.
+    const std::array<std::size_t, FIXTURE_BONDS.size()> matched_counts{0, 0, 0, 0, 0};
+    for (std::size_t i = 0; i < FIXTURE_BONDS.size(); ++i) {
+        SCOPED_TRACE(FIXTURE_BONDS.at(i).file);
+        OEChem::OEGraphMol mol;
+        read_test_molecule(mol, FIXTURE_BONDS.at(i).file);
+        const StructureContext ctx(mol);
+        const ligand::WorkingCopy copy(ctx);
+        std::size_t matched = 0;
+        for (const ligand::BondMatch& match : ligand::match_allen_rows(copy)) {
+            matched += match.row != nullptr ? 1U : 0U;
+        }
+        EXPECT_EQ(matched, matched_counts.at(i));
+    }
+}
+```
+
+The array follows `FIXTURE_BONDS` order: 1A6M, 1IEP, 6LU7, 1IGT, STI_ideal.sdf.
+
+- [ ] **Step 4: Run the tests and lint**
+
+Run: `cmake --build build/debug -j8 && ctest --test-dir build/debug --output-on-failure -j8` and the full pytest command. Then clang-format and clang-tidy on `tests/cpp/test_allen_matcher.cpp`, and the Python lint commands if the CSV changed.
+Expected: all pass and clean.
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add tests/cpp/test_allen_matcher.cpp
+git commit -m "Pin the Allen matches on the ligand fixtures"
+```
+
+Add the CSV and both generated files to the commit if Step 2 corrected a row.
