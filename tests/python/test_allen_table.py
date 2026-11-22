@@ -240,6 +240,39 @@ def test_checker_rejects_a_row_carrying_another_rows_values() -> None:
     assert "row 248" in report.failures[0]
 
 
+IMAGE_NOTE = "S9: 1.790 1.790 0.007 1.783 1.795 13"
+
+
+def test_checker_rejects_a_text_row_matching_the_image_rows_line() -> None:
+    checker = load_checker()
+    image_row = sample_row(check="image", image_note=IMAGE_NOTE)
+    report = checker.check_rows(
+        [image_row, sample_row(row="248")], checker.tokenize_lines(SAMPLE_LINE)
+    )
+    assert report.attested == 1
+    assert report.matched == 0
+    assert len(report.failures) == 1
+    assert "row 248" in report.failures[0]
+
+
+def test_checker_rejects_an_image_row_with_no_line_in_the_text_layer() -> None:
+    checker = load_checker()
+    row = sample_row(check="image", image_note=IMAGE_NOTE)
+    report = checker.check_rows([row], checker.tokenize_lines(NEXT_LINE))
+    assert report.attested == 0
+    assert len(report.failures) == 1
+    assert "row 247" in report.failures[0]
+
+
+def test_checker_anchors_a_garbled_image_row_line() -> None:
+    checker = load_checker()
+    garbled = "   Csp3-Cl   C-CH2-CI       1SO5   1.790   0,004   1.783   1.795      13"
+    lines = checker.tokenize_lines(garbled + "\n" + NEXT_LINE)
+    rows = [sample_row(check="image", image_note=IMAGE_NOTE), sample_row(row="248", **NEXT_VALUES)]
+    report = checker.check_rows(rows, lines)
+    assert (report.matched, report.attested, report.failures) == (1, 1, [])
+
+
 def find_pdf() -> Path | None:
     """Return the paper's PDF named by OEHEALTH_ALLEN_PDF, or None when it is unset."""
     override = os.environ.get("OEHEALTH_ALLEN_PDF")
