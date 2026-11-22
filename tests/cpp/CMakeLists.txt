@@ -9,6 +9,7 @@ FetchContent_Declare(
 FetchContent_MakeAvailable(googletest)
 
 add_executable(oehealth_tests
+    test_allen_table.cpp
     test_assessments_geometry.cpp
     test_atom_integrity.cpp
     test_ca_chirality.cpp

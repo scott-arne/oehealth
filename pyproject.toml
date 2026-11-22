@@ -108,6 +108,7 @@ include = [
     "python/oehealth/**/*.py",
     "scripts/generate_engh_huber.py",
     "scripts/check_allen_1987.py",
+    "scripts/generate_allen_1987.py",
     "tests/python/**/*.py",
 ]
 extend-exclude = [
@@ -131,7 +132,7 @@ known-first-party = ["oehealth"]
 [tool.mypy]
 python_version = "3.11"
 mypy_path = "python"
-files = ["python/oehealth", "scripts/generate_engh_huber.py", "scripts/check_allen_1987.py", "tests/python"]
+files = ["python/oehealth", "scripts/generate_engh_huber.py", "scripts/check_allen_1987.py", "scripts/generate_allen_1987.py", "tests/python"]
 exclude = ['^python/oehealth/oehealth\.py$', '^python/oehealth/_build_info\.py$']
 warn_unused_ignores = true
 warn_redundant_casts = true
@@ -142,5 +143,5 @@ ignore_missing_imports = true
 follow_imports = "skip"
 
 [[tool.mypy.overrides]]
-module = ["generate_engh_huber", "test_generate_engh_huber", "check_allen_1987", "test_allen_table"]
+module = ["generate_engh_huber", "test_generate_engh_huber", "check_allen_1987", "test_allen_table", "generate_allen_1987", "test_generate_allen_1987"]
 disallow_untyped_defs = true

@@ -1,7 +1,7 @@
 #ifndef OEHEALTH_DATA_ENGH_HUBER_2001_H
 #define OEHEALTH_DATA_ENGH_HUBER_2001_H
 
-#include <cstddef>
+#include "data/row_span.h"
 
 namespace OEHEALTH::data {
 
@@ -56,17 +56,6 @@ struct LinkAngle {
     LinkVariant link_variant;
     double ideal;
     double sigma;
-};
-
-/// \brief A read-only view of one generated table.
-template <typename Row>
-struct RowSpan {
-    const Row* first;
-    std::size_t count;
-
-    const Row* begin() const { return first; }
-    const Row* end() const { return first + count; }
-    std::size_t size() const { return count; }
 };
 
 RowSpan<ResidueBond> residue_bonds();

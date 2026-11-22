@@ -76,6 +76,7 @@ set(OEHEALTH_SOURCES
     src/common.cpp
     src/context.cpp
     src/data/engh_huber_2001.cpp
+    src/data/allen_1987.cpp
     src/geometry/expected_atoms.cpp
     src/geometry/ideal_cbeta.cpp
     src/geometry/measure.cpp
