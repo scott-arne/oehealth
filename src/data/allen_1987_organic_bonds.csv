@@ -1,64 +1,64 @@
 Bond,Substructure,d,m,sigma,q_l,q_u,n,Note,row,smarts,example_smiles,negative_smiles,use,reason,check,image_note,reviewed
-As(3)-As(3),X2-As-As-X2,2.459,2.457,0.011,2.456,2.466,8,,1,[AsX3:1]-[AsX3:2],C[As:1](C)[As:2](C)C,,yes,,text,,
+As(3)-As(3),X2-As-As-X2,2.459,2.457,0.011,2.456,2.466,8,,1,[AsX3:1]-[AsX3:2],C[As:1](C)[As:2](C)C,,yes,,text,,2026-11-22
 As-B,"see CUDLOC (2.065), CUDLUI (2.041)",,,,,,,,2,,,,no,no mean value: the paper lists CSD reference codes only,,,
 As-Br,"see CODDEE, CODDII (2.346-3.203)",,,,,,,,3,,,,no,no mean value: the paper lists CSD reference codes only,,,
-As(4)-C,X3-As-CH3,1.903,1.907,0.016,1.893,1.916,12,,4,[AsX4;!$([As]=[!#1]):1]-[CX4H3:2],C[As+:1](C)(C)[CH3:2],C[As:1](C)(=O)[CH3:2],yes,,text,,
-As(4)-C,"(X)2(C,O,S=)As-Csp3",1.927,1.929,0.017,1.921,1.937,16,,5,"[AsX4:1](=[#6,#8,#16])-[#6X4:2]",C[As:1](C)(=O)[CH3:2],,yes,,text,,
-As(4)-C,As-Car in Ph4As+,1.905,1.909,0.012,1.897,1.912,108,,6,[As+X4:1](-[c;$(c1[cH][cH][cH][cH][cH]1)])(-[c;$(c1[cH][cH][cH][cH][cH]1)])(-[c;$(c1[cH][cH][cH][cH][cH]1)])-[c;$(c1[cH][cH][cH][cH][cH]1):2],c1ccc(cc1)[As+:1](c1ccccc1)(c1ccccc1)[c:2]1ccccc1,,yes,,text,,
-As(4)-C,"(X)2(C,O,S=)As-Car",1.922,1.927,0.016,1.908,1.934,36,,7,"[AsX4:1](=[#6,#8,#16])-[c;$(c1aaaaa1):2]",O=[As:1](c1ccccc1)(c1ccccc1)[c:2]1ccccc1,,yes,,text,,
-As(3)-C,X2-As-Csp3,1.963,1.965,0.017,1.948,1.978,6,,8,[AsX3:1]-[#6X4:2],C[As:1](C)[CH3:2],,yes,,text,,
-As(3)-C,X2-As-Car,1.956,1.956,0.015,1.944,1.964,41,,9,[AsX3:1]-[c;$(c1aaaaa1):2],c1ccc(cc1)[As:1](c1ccccc1)[c:2]1ccccc1,,yes,,text,,
-As(3)-Cl,X2-As-Cl,2.268,2.256,0.039,2.247,2.281,10,,10,[AsX3:1]-[Cl:2],C[As:1](C)[Cl:2],,yes,,text,,
-As(6)-F,in AsF6-,1.678,1.676,0.020,1.659,1.695,36,,11,[As-X6:1](-F)(-F)(-F)(-F)(-F)-[F:2],F[As-:1](F)(F)(F)(F)[F:2],,yes,,text,,
+As(4)-C,X3-As-CH3,1.903,1.907,0.016,1.893,1.916,12,,4,[AsX4;!$([As]=[!#1]):1]-[CX4H3:2],C[As+:1](C)(C)[CH3:2],C[As:1](C)(=O)[CH3:2],yes,,text,,2026-11-22
+As(4)-C,"(X)2(C,O,S=)As-Csp3",1.927,1.929,0.017,1.921,1.937,16,,5,"[AsX4:1](=[#6,#8,#16])-[#6X4:2]",C[As:1](C)(=O)[CH3:2],,yes,,text,,2026-11-22
+As(4)-C,As-Car in Ph4As+,1.905,1.909,0.012,1.897,1.912,108,,6,[As+X4:1](-[c;$(c1[cH][cH][cH][cH][cH]1)])(-[c;$(c1[cH][cH][cH][cH][cH]1)])(-[c;$(c1[cH][cH][cH][cH][cH]1)])-[c;$(c1[cH][cH][cH][cH][cH]1):2],c1ccc(cc1)[As+:1](c1ccccc1)(c1ccccc1)[c:2]1ccccc1,,yes,,text,,2026-11-22
+As(4)-C,"(X)2(C,O,S=)As-Car",1.922,1.927,0.016,1.908,1.934,36,,7,"[AsX4:1](=[#6,#8,#16])-[c;$(c1aaaaa1):2]",O=[As:1](c1ccccc1)(c1ccccc1)[c:2]1ccccc1,,yes,,text,,2026-11-22
+As(3)-C,X2-As-Csp3,1.963,1.965,0.017,1.948,1.978,6,,8,[AsX3:1]-[#6X4:2],C[As:1](C)[CH3:2],,yes,,text,,2026-11-22
+As(3)-C,X2-As-Car,1.956,1.956,0.015,1.944,1.964,41,,9,[AsX3:1]-[c;$(c1aaaaa1):2],c1ccc(cc1)[As:1](c1ccccc1)[c:2]1ccccc1,,yes,,text,,2026-11-22
+As(3)-Cl,X2-As-Cl,2.268,2.256,0.039,2.247,2.281,10,,10,[AsX3:1]-[Cl:2],C[As:1](C)[Cl:2],,yes,,text,,2026-11-22
+As(6)-F,in AsF6-,1.678,1.676,0.020,1.659,1.695,36,,11,[As-X6:1](-F)(-F)(-F)(-F)(-F)-[F:2],F[As-:1](F)(F)(F)(F)[F:2],,yes,,text,,2026-11-22
 As(3)-I,"see OPIMAS (2.579, 2.590)",,,,,,,,12,,,,no,no mean value: the paper lists CSD reference codes only,,,
-As(3)-N(3),X2-As-N-X2,1.858,1.858,0.029,1.839,1.873,19,,13,[AsX3:1]-[#7X3:2],C[As:1](C)[N:2](C)C,,yes,,text,,
+As(3)-N(3),X2-As-N-X2,1.858,1.858,0.029,1.839,1.873,19,,13,[AsX3:1]-[#7X3:2],C[As:1](C)[N:2](C)C,,yes,,text,,2026-11-22
 As(4)=N(2),see TPASSN (1.837),,,,,,,,14,,,,no,no mean value: the paper lists CSD reference codes only,,,
-As(4)-O,(X)2(O=)As-OH,1.710,1.712,0.017,1.695,1.726,6,,15,[AsX4:1](=[OX1])-[OX2H1:2],C[As:1](C)(=O)[OH:2],,yes,,text,,
+As(4)-O,(X)2(O=)As-OH,1.710,1.712,0.017,1.695,1.726,6,,15,[AsX4:1](=[OX1])-[OX2H1:2],C[As:1](C)(=O)[OH:2],,yes,,text,,2026-11-22
 As(3)-O,"see ASAZOC, PHASOC01 (1.787-1.845)",,,,,,,,16,,,,no,no mean value: the paper lists CSD reference codes only,,,
-As(4)=O,X3-As=O,1.661,1.661,0.016,1.652,1.667,9,,17,[AsX4:1]=[OX1:2],C[As:1](C)(C)=[O:2],,yes,,text,,
+As(4)=O,X3-As=O,1.661,1.661,0.016,1.652,1.667,9,,17,[AsX4:1]=[OX1:2],C[As:1](C)(C)=[O:2],,yes,,text,,2026-11-22
 As(3)-P(3),"see BELNIP (2.350, 2.362)",,,,,,,†,18,,,,no,no mean value: the paper lists CSD reference codes only,,,
 As(3)-P(3),see BUTHAZ10 (2.124),,,,,,,†,19,,,,no,no mean value: the paper lists CSD reference codes only,,,
-As(3)-S,X2-As-S,2.275,2.266,0.032,2.247,2.298,14,,20,[AsX3:1]-[#16:2],C[As:1](C)[S:2]C,,yes,,text,,
-As(4)=S,X3-As=S,2.083,2.082,0.004,2.080,2.086,9,,21,[AsX4:1]=[#16X1:2],C[As:1](C)(C)=[S:2],,yes,,text,,
+As(3)-S,X2-As-S,2.275,2.266,0.032,2.247,2.298,14,,20,[AsX3:1]-[#16:2],C[As:1](C)[S:2]C,,yes,,text,,2026-11-22
+As(4)=S,X3-As=S,2.083,2.082,0.004,2.080,2.086,9,,21,[AsX4:1]=[#16X1:2],C[As:1](C)(C)=[S:2],,yes,,text,,2026-11-22
 As(3)-Se(2),"see COSDIX, ESEARS (2.355-2.401)",,,,,,,†,22,,,,no,no mean value: the paper lists CSD reference codes only,,,
 As(3)-Si(4),"see BICGEZ, MESIAD (2.351-2.365)",,,,,,,†,23,,,,no,no mean value: the paper lists CSD reference codes only,,,
 As(3)-Te(2),"see ETEARS (2.571, 2.576)",,,,,,,†,24,,,,no,no mean value: the paper lists CSD reference codes only,,,
-B(n)-B(n),n = 5-7 in boron cages,1.775,1.773,0.031,1.763,1.786,688,,25,"[#5;X5,X6,X7:1]-[#5;X5,X6,X7:2]",[CH]1234[CH]567[BH]189[BH]212[BH]33%10[BH]454[BH:1]656[BH:2]787[BH]911[BH]232[BH]%1045[BH]6712,,yes,,text,,
+B(n)-B(n),n = 5-7 in boron cages,1.775,1.773,0.031,1.763,1.786,688,,25,"[#5;X5,X6,X7:1]-[#5;X5,X6,X7:2]",[CH]1234[CH]567[BH]189[BH]212[BH]33%10[BH]454[BH:1]656[BH:2]787[BH]911[BH]232[BH]%1045[BH]6712,,yes,,text,,2026-11-22
 B(4)-B(4),see CETTAW (2.041),,,,,,,,26,,,,no,no mean value: the paper lists CSD reference codes only,,,
 B(4)-B(3),see COFVOI (1.698),,,,,,,,27,,,,no,no mean value: the paper lists CSD reference codes only,,,
-B(3)-B(3),X2-B-B-X2,1.701,1.700,0.014,1.691,1.712,8,,28,[#5X3:1]-[#5X3:2],CO[B:1](OC)[B:2](OC)OC,,yes,,text,,
-B(6)-Br,,1.967,1.971,0.014,1.954,1.979,7,†,29,[#5X6:1]-[Br:2],[CH]1234[CH]567[BH]189[BH]212[BH]33%10[BH]454[BH]656[BH]787[BH]911[BH]232[BH]%1045[B:1]6712[Br:2],,yes,,text,,
-B(4)-Br,,2.017,2.008,0.031,1.990,2.044,15,†,30,[#5X4:1]-[Br:2],C[N+](C)(C)[B-:1](Br)(Br)[Br:2],,yes,,text,,
-B(n)-C,n = 5-7: B-C in cages,1.716,1.717,0.020,1.707,1.728,96,,31,"[#5;X5,X6,X7:1]-[#6;X5,X6:2]",[CH:2]1234[CH]567[BH:1]189[BH]212[BH]33%10[BH]454[BH]656[BH]787[BH]911[BH]232[BH]%1045[BH]6712,,yes,,text,,
-B(n)-C,n = 3-4: B-Csp3 not cages,1.597,1.599,0.022,1.585,1.611,29,1,32,"[#5;X3,X4:1]-[#6X4:2]",C[B:1](C)[CH3:2],[CH]1234[CH]567[BH]189[BH]212[BH]33%10[BH]454[BH]656[BH]787[BH]911[BH]232[BH]%1045[B:1]6712[CH3:2],yes,,text,,
-B(n)-C,n = 4: B-Car in Ph4B-,1.643,1.643,0.006,1.641,1.645,16,,34,[#5-X4:1](-[c;$(c1[cH][cH][cH][cH][cH]1)])(-[c;$(c1[cH][cH][cH][cH][cH]1)])(-[c;$(c1[cH][cH][cH][cH][cH]1)])-[c;$(c1[cH][cH][cH][cH][cH]1):2],c1ccc(cc1)[B-:1](c1ccccc1)(c1ccccc1)[c:2]1ccccc1,,yes,,text,,
-B(n)-C,n = 4: B-Car,1.606,1.607,0.012,1.596,1.615,41,,33,[#5X4:1]-[c;$(c1aaaaa1):2],F[B-:1](F)(F)[c:2]1ccccc1,,yes,,text,,
-B(n)-C,n = 3: B-Car,1.556,1.552,0.015,1.546,1.566,24,,35,[#5X3:1]-[c;$(c1aaaaa1):2],O[B:1](O)[c:2]1ccccc1,,yes,,text,,
-B(n)-Cl,B(5)-Cl and B(3)-Cl,1.751,1.751,0.011,1.743,1.761,14,,36,"[#5;X3,X5:1]-[Cl:2]",C[B:1](C)[Cl:2],,yes,,text,,
-B(n)-Cl,B(4)-Cl,1.833,1.833,0.013,1.821,1.843,22,,37,[#5X4:1]-[Cl:2],C[N+](C)(C)[B-:1](Cl)(Cl)[Cl:2],,yes,,text,,
-B(4)-F,B-F (B neutral),1.366,1.368,0.017,1.356,1.375,25,,38,"[#5X4;+0,$([#5-]-[!#1;+]):1]-[F:2]",C[N+](C)(C)[B-:1](F)(F)[F:2],[F:2][B-:1](F)(F)c1ccccc1,yes,,text,,
-B(4)-F,B--F in BF4-,1.365,1.372,0.029,1.352,1.390,84,,39,[#5-X4:1](-F)(-F)(-F)-[F:2],F[B-:1](F)(F)[F:2],,yes,,text,,
+B(3)-B(3),X2-B-B-X2,1.701,1.700,0.014,1.691,1.712,8,,28,[#5X3:1]-[#5X3:2],CO[B:1](OC)[B:2](OC)OC,,yes,,text,,2026-11-22
+B(6)-Br,,1.967,1.971,0.014,1.954,1.979,7,†,29,[#5X6:1]-[Br:2],[CH]1234[CH]567[BH]189[BH]212[BH]33%10[BH]454[BH]656[BH]787[BH]911[BH]232[BH]%1045[B:1]6712[Br:2],,yes,,text,,2026-11-22
+B(4)-Br,,2.017,2.008,0.031,1.990,2.044,15,†,30,[#5X4:1]-[Br:2],C[N+](C)(C)[B-:1](Br)(Br)[Br:2],,yes,,text,,2026-11-22
+B(n)-C,n = 5-7: B-C in cages,1.716,1.717,0.020,1.707,1.728,96,,31,"[#5;X5,X6,X7:1]-[#6;X5,X6:2]",[CH:2]1234[CH]567[BH:1]189[BH]212[BH]33%10[BH]454[BH]656[BH]787[BH]911[BH]232[BH]%1045[BH]6712,,yes,,text,,2026-11-22
+B(n)-C,n = 3-4: B-Csp3 not cages,1.597,1.599,0.022,1.585,1.611,29,1,32,"[#5;X3,X4:1]-[#6X4:2]",C[B:1](C)[CH3:2],[CH]1234[CH]567[BH]189[BH]212[BH]33%10[BH]454[BH]656[BH]787[BH]911[BH]232[BH]%1045[B:1]6712[CH3:2],yes,,text,,2026-11-22
+B(n)-C,n = 4: B-Car in Ph4B-,1.643,1.643,0.006,1.641,1.645,16,,34,[#5-X4:1](-[c;$(c1[cH][cH][cH][cH][cH]1)])(-[c;$(c1[cH][cH][cH][cH][cH]1)])(-[c;$(c1[cH][cH][cH][cH][cH]1)])-[c;$(c1[cH][cH][cH][cH][cH]1):2],c1ccc(cc1)[B-:1](c1ccccc1)(c1ccccc1)[c:2]1ccccc1,,yes,,text,,2026-11-22
+B(n)-C,n = 4: B-Car,1.606,1.607,0.012,1.596,1.615,41,,33,[#5X4:1]-[c;$(c1aaaaa1):2],F[B-:1](F)(F)[c:2]1ccccc1,,yes,,text,,2026-11-22
+B(n)-C,n = 3: B-Car,1.556,1.552,0.015,1.546,1.566,24,,35,[#5X3:1]-[c;$(c1aaaaa1):2],O[B:1](O)[c:2]1ccccc1,,yes,,text,,2026-11-22
+B(n)-Cl,B(5)-Cl and B(3)-Cl,1.751,1.751,0.011,1.743,1.761,14,,36,"[#5;X3,X5:1]-[Cl:2]",C[B:1](C)[Cl:2],,yes,,text,,2026-11-22
+B(n)-Cl,B(4)-Cl,1.833,1.833,0.013,1.821,1.843,22,,37,[#5X4:1]-[Cl:2],C[N+](C)(C)[B-:1](Cl)(Cl)[Cl:2],,yes,,text,,2026-11-22
+B(4)-F,B-F (B neutral),1.366,1.368,0.017,1.356,1.375,25,,38,"[#5X4;+0,$([#5-]-[!#1;+]):1]-[F:2]",C[N+](C)(C)[B-:1](F)(F)[F:2],[F:2][B-:1](F)(F)c1ccccc1,yes,,text,,2026-11-22
+B(4)-F,B--F in BF4-,1.365,1.372,0.029,1.352,1.390,84,,39,[#5-X4:1](-F)(-F)(-F)-[F:2],F[B-:1](F)(F)[F:2],,yes,,text,,2026-11-22
 B(4)-I,"see TMPBTI (2.220, 2.253)",,,,,,,,40,,,,no,no mean value: the paper lists CSD reference codes only,,,
-B(4)-N(3),X3-B-N(=C)(X),1.611,1.617,0.013,1.601,1.625,8,,41,[#5X4:1]-[#7X3:2]=[#6],CC=[N+:2](C)[B-:1](F)(F)F,,yes,,text,,
-B(4)-N(3),in pyrazaboles,1.549,1.552,0.015,1.536,1.560,10,,42,[#5X4;$([#5]1-[#7]~[#7]-[#5]-[#7]~[#7]-1):1]-[#7X3:2],[BH2-:1]1-[n+:2]2cccn2-[BH2-]-[n+]2cccn12,,yes,,text,,
+B(4)-N(3),X3-B-N(=C)(X),1.611,1.617,0.013,1.601,1.625,8,,41,[#5X4:1]-[#7X3:2]=[#6],CC=[N+:2](C)[B-:1](F)(F)F,,yes,,text,,2026-11-22
+B(4)-N(3),in pyrazaboles,1.549,1.552,0.015,1.536,1.560,10,,42,[#5X4:1]1-[#7X3:2]:[#7X3]-[#5X4]-[#7X3]:[#7X3]-1,[BH2-:1]1-[n+:2]2cccn2-[BH2-]-[n+]2cccn12,,yes,,text,,2026-11-22
 B(3)-N(3),X2-B-N-C2: all coplanar,1.404,1.404,0.014,1.389,1.408,40,2,43,,,,no,"distinguished by geometry (all coplanar: tau(BN) = 0 +/- 15 degrees, Note 2; the paper gives no mean for the twisted form, tau(BN) > 30 degrees, 1.434-1.530, and no overall row)",text,,
 B(3)-N(3),"for τ(BN) > 30° see BOGSUL, BUSHAY, CILRUK (1.434-1.530)",,,,,,,,44,,,,no,no mean value: the paper lists CSD reference codes only,,,
-B(3)-N(3),S2-B-N-X2,1.447,1.443,0.013,1.435,1.470,14,,45,[#5X3:1](-[#16])(-[#16])-[#7X3:2],CS[B:1](SC)[N:2](C)C,,yes,,text,,
-B(4)-O,B--O in BO4-,1.468,1.468,0.022,1.453,1.479,24,,46,[#5-X4:1](-[#8])(-[#8])(-[#8])-[#8:2],O[B-:1](O)(O)[OH:2],,yes,,text,,
+B(3)-N(3),S2-B-N-X2,1.447,1.443,0.013,1.435,1.470,14,,45,[#5X3:1](-[#16])(-[#16])-[#7X3:2],CS[B:1](SC)[N:2](C)C,,yes,,text,,2026-11-22
+B(4)-O,B--O in BO4-,1.468,1.468,0.022,1.453,1.479,24,,46,[#5-X4:1](-[#8])(-[#8])(-[#8])-[#8:2],O[B-:1](O)(O)[OH:2],,yes,,text,,2026-11-22
 B(4)-O,for neutral B-O see Note 3,,,,,,,3,47,,,,no,no mean value: the paper lists CSD reference codes only,,,
-B(3)-O(2),X2-B-O-X,1.367,1.367,0.024,1.349,1.382,35,,48,[#5X3:1]-[#8X2:2],CO[B:1](OC)[O:2]C,,yes,,text,,
-B(n)-P,n = 4: B-P,1.922,1.927,0.027,1.900,1.954,10,,49,[#5X4:1]-[#15:2],C[P+:2](C)(C)[BH3-:1],,yes,,text,,
+B(3)-O(2),X2-B-O-X,1.367,1.367,0.024,1.349,1.382,35,,48,[#5X3:1]-[#8X2:2],CO[B:1](OC)[O:2]C,,yes,,text,,2026-11-22
+B(n)-P,n = 4: B-P,1.922,1.927,0.027,1.900,1.954,10,,49,[#5X4:1]-[#15:2],C[P+:2](C)(C)[BH3-:1],,yes,,text,,2026-11-22
 B(n)-P,"n = 3: see BUPSIB10 (1.892, 1.893)",,,,,,,,50,,,,no,no mean value: the paper lists CSD reference codes only,,,
-B(4)-S,B(4)-S(3),1.930,1.927,0.009,1.925,1.934,10,,51,[#5X4:1]-[#16X3:2],C[S+:2](C)[BH3-:1],,yes,,text,,
-B(4)-S,B(4)-S(2),1.896,1.896,0.004,1.893,1.899,6,,52,[#5X4:1]-[#16X2:2],C[S:2][BH3-:1],,yes,,text,,
-B(3)-S,N-B-S2,1.806,1.806,0.010,1.799,1.816,28,,53,[#5X3:1](-[#7])(-[#16])-[#16:2],CN(C)[B:1](SC)[S:2]C,,yes,,text,,
-B(3)-S,(=X-)(N-)B-S,1.851,1.854,0.013,1.842,1.859,10,,54,[#5X3:1](-[!#1]=[!#1])(-[#7])-[#16:2],C=C[B:1](N(C)C)[S:2]C,,yes,,text,,
+B(4)-S,B(4)-S(3),1.930,1.927,0.009,1.925,1.934,10,,51,[#5X4:1]-[#16X3:2],C[S+:2](C)[BH3-:1],,yes,,text,,2026-11-22
+B(4)-S,B(4)-S(2),1.896,1.896,0.004,1.893,1.899,6,,52,[#5X4:1]-[#16X2:2],C[S:2][BH3-:1],,yes,,text,,2026-11-22
+B(3)-S,N-B-S2,1.806,1.806,0.010,1.799,1.816,28,,53,[#5X3:1](-[#7])(-[#16])-[#16:2],CN(C)[B:1](SC)[S:2]C,,yes,,text,,2026-11-22
+B(3)-S,(=X-)(N-)B-S,1.851,1.854,0.013,1.842,1.859,10,,54,[#5X3:1](-[!#1]=[!#1])(-[#7])-[#16:2],C=C[B:1](N(C)C)[S:2]C,,yes,,text,,2026-11-22
 Br-Br,"see BEPZEB, TPASTB",2.542,2.548,0.015,2.526,2.551,4,,55,,,,no,"no stated environment: the paper lists CSD reference codes only (BEPZEB, TPASTB)",text,,
-Br-C,Br-Csp3 (cyclopropane),1.910,1.910,0.010,1.900,1.914,8,,57,[Br:1]-[CX4;$(C1CC1):2],[Br:1][CH:2]1CC1,,yes,,text,,
-Br-C,Br-C*,1.966,1.967,0.029,1.951,1.983,100,4,56,[Br:1]-[CX4;!$(C(~[!#6;!#1])~[!#6;!#1]):2],C[CH2:2][Br:1],Cl[CH2:2][Br:1],yes,,text,,
-Br-C,Br-Csp2,1.883,1.881,0.015,1.874,1.894,31,4,58,[Br:1]-[#6X3;!$(c1aaaaa1):2],C=[CH:2][Br:1],,yes,,text,,
-Br-C,Br-Car (o-Br2),1.875,1.872,0.011,1.864,1.884,8,4,60,[Br:1]-[c;$(c1aaaaa1):2]:c-Br,Brc1cccc[c:2]1[Br:1],,yes,,text,,
-Br-C,"Br-Car (mono-Br + m,p-Br2)",1.899,1.899,0.012,1.892,1.906,119,4,59,[Br:1]-[c;$(c1aaaaa1):2],[Br:1][c:2]1ccccc1,Brc1cccc[c:2]1[Br:1],yes,,text,,
+Br-C,Br-Csp3 (cyclopropane),1.910,1.910,0.010,1.900,1.914,8,,57,[Br:1]-[CX4;$(C1CC1):2],[Br:1][CH:2]1CC1,,yes,,text,,2026-11-22
+Br-C,Br-C*,1.966,1.967,0.029,1.951,1.983,100,4,56,[Br:1]-[CX4;!$(C(~[!#6;!#1])~[!#6;!#1]):2],C[CH2:2][Br:1],Cl[CH2:2][Br:1],yes,,text,,2026-11-22
+Br-C,Br-Csp2,1.883,1.881,0.015,1.874,1.894,31,4,58,[Br:1]-[#6X3;!$(c1aaaaa1):2],C=[CH:2][Br:1],,yes,,text,,2026-11-22
+Br-C,Br-Car (o-Br2),1.875,1.872,0.011,1.864,1.884,8,4,60,[Br:1]-[c;$(c1aaaaa1):2]:c-Br,Brc1cccc[c:2]1[Br:1],,yes,,text,,2026-11-22
+Br-C,"Br-Car (mono-Br + m,p-Br2)",1.899,1.899,0.012,1.892,1.906,119,4,59,[Br:1]-[c;$(c1aaaaa1):2],[Br:1][c:2]1ccccc1,Brc1cccc[c:2]1[Br:1],yes,,text,,2026-11-22
 -Br(2)-Cl,see TEACBR (2.362-2.402),,,,,,,†,61,,,,no,no mean value: the paper lists CSD reference codes only,,,
 Br-I,"see DTHIBR10 (2.646), TPHOSI (2.695)",,,,,,,,62,,,,no,no mean value: the paper lists CSD reference codes only,,,
 Br-N,see NBBZAM (1.843),,,,,,,,63,,,,no,no mean value: the paper lists CSD reference codes only,,,
