@@ -37,6 +37,12 @@ In scope:
 - Ligand fixtures from public PDB entries, and tests.
 - README updates, with citations.
 
+The work is delivered in two implementation plans, each tested on its own.
+The first builds the Allen table and the matcher: the curated CSV, the
+generator, the PDF check, the working copy, small-molecule selection and
+the per-row pattern tests. The second builds the two assessments, the
+suite, the Python bindings and the README on top of it.
+
 Out of scope for this round:
 
 - Bond angles and strain energy. Both are deferred to a round that designs
@@ -51,9 +57,13 @@ Out of scope for this round:
 ## Decisions
 
 - **Ligand checks are origin agnostic and use the chemistry the molecule
-  carries.** Bond orders, aromaticity and hydrogen counts come from the
-  molecule as given, including bond orders OEChem's PDB reader assigned from
-  the coordinates; the checks do not look up a ligand by name. When the
+  carries.** Connectivity, bond orders, formal charges and hydrogen counts
+  come from the molecule as given, including bond orders OEChem's PDB
+  reader assigned from the coordinates; the checks do not look up a
+  ligand's chemistry by name. Aromaticity is the one perceived property:
+  it is recomputed from those bond orders with OEChem's OpenEye
+  aromaticity model on the copy the checks work on, so a pattern written
+  for that model matches however the input was read. When the
   reader infers bond orders wrongly for a badly distorted ligand, the checks
   judge the molecule as the reader understood it, as `clashes` assesses the
   atoms as given. Rejected: chemistry from the wwPDB Chemical Component
@@ -68,18 +78,29 @@ Out of scope for this round:
   giving `bond_lengths` a second reference for ligands (it would change the
   meaning of results that check already publishes); adding the checks to
   `protein_health` (its name and its recorded scope are protein-only).
-- **Ligands are every small molecule.** The checks cover residues that
-  OEBio's complex categorization puts in its Ligand, Cofactor, Saccharide
-  or Lipid categories or treats as a covalent ligand. Water, metals,
-  counter-ions and polymer residues are not covered. A bond is assessed
-  when at least one of its atoms is in such a residue and neither is a metal
-  or a hydrogen, so a covalent ligand's attachment bond and an N-glycan's
-  link to its asparagine are covered. Rejected: every residue Engh & Huber
-  does not cover, including modified amino acids and nucleic acids (polymer
-  residues need their own crystallographic standards, as the 20 amino acids
-  have Engh & Huber); OEBio's Ligand category alone (it leaves out
-  cofactors such as heme and NAD, which are often built by hand and worth
-  checking).
+- **Ligands are every small molecule.** A residue is a small molecule
+  unless it is a standard amino acid, its name is in the AminoAcid or
+  NucleicAcid category of OEBio's residue category database
+  (`OEResidueCategoryData`, which lists polymer residues such as MSE, DA
+  and PSU), or it has fewer than two heavy atoms that are not metals
+  (waters, single ions, metal ions). Ligands, cofactors, saccharides,
+  lipids, buffer molecules such as sulfate and glycerol, covalent ligands
+  and a molecule with no residue data are therefore covered. A bond is
+  assessed when at least one of its atoms is in a small molecule and
+  neither is a metal or a hydrogen, so a covalent ligand's attachment bond
+  and an N-glycan's link to its asparagine are covered. A probe on four
+  PDB entries (2026-11-21) showed the residue database classifying MSE as
+  AminoAcid, DA and PSU as NucleicAcid, NAG as Saccharide, HEM as
+  Cofactor and PLM as Lipid, and leaving STI, PJE, 010, 02J and UNL out of
+  every category. Rejected: OEBio's complex splitter
+  (`OEGetMolComplexFragments` with category filters), which the same probe
+  showed keeping the N-glycans of 1IGT in the protein and, even with
+  covalent splitting on, keeping the 02J cap of the 6LU7 inhibitor N3 in
+  the protein; every residue Engh & Huber does not cover, including
+  modified amino acids and nucleic acids (polymer residues need their own
+  crystallographic standards, as the 20 amino acids have Engh & Huber);
+  ligands alone (it leaves out cofactors such as heme and NAD, which are
+  often built by hand and worth checking).
 - **Bond reference values come from Allen et al. (1987).** Each assessed
   bond is compared with the mean `d` and standard deviation `sigma` of the
   table row that describes its chemical environment. The table gives
@@ -95,7 +116,10 @@ Out of scope for this round:
 - **The Allen table is a committed, curated CSV, published with a
   citation.** The repository is public, and the RSC states that reusing the
   paper's material needs its permission; the owner decided to commit the
-  values with a citation to the paper. The CSV was machine-extracted from
+  values with a citation to the paper, choosing the option that read "you
+  accept publishing the values with citation (or have permission)". This
+  is an accepted risk; the design does not depend on permission being
+  granted. The CSV was machine-extracted from
   the PDF by the owner and is committed as
   `src/data/allen_1987_organic_bonds.csv` with added curation columns; a
   committed script generates `src/data/allen_1987.cpp` from it, recording
@@ -162,10 +186,18 @@ Out of scope for this round:
 ### Common rules
 
 Both assessments work on the small-molecule residues defined below, heavy
-atoms only. Each is NOT_APPLICABLE when it could assess nothing, with its
-count metrics 0 and `message` saying why (messages are given in each
-section). Status follows the existing rule: FAIL when any finding is an
+atoms only. Each is NOT_APPLICABLE when it could assess nothing, with
+`message` saying why (messages are given in each section). Its metrics
+then report what was counted before assessment stopped (for example
+`n_bonds` and `n_unmatched`), with `n_assessed` and `n_outliers` 0 and the
+summary metric (`rmsz`, `max_distance`) left out; each section lists the
+metrics. Status follows the existing rule: FAIL when any finding is an
 ERROR, WARN when any is a WARNING, otherwise PASS.
+
+Every bond and every planar group is identified by the original
+molecule's atom and bond indices and assessed once, however many
+small-molecule residues it touches; a bond between two small molecules
+(two sugars of a glycan) gives at most one finding.
 
 - Within a residue, an atom whose name repeats an earlier atom's name is
   left out, so with alternate locations kept by the reader the first-listed
@@ -177,24 +209,29 @@ ERROR, WARN when any is a WARNING, otherwise PASS.
 - Metals are never part of an assessed bond or a planar group. A metal is
   an atom for which `OEAtomBase::IsMetal()` is true, the test `clashes`
   uses.
-- Matching and planarity work on a copy of the molecule whose aromaticity is
-  reassigned with OEChem's OpenEye aromaticity model, so a pattern written
-  for that model matches however the input was read. Hydrogen counts in
-  patterns are total counts (implicit plus explicit), so a ligand gives the
-  same result with and without explicit hydrogens.
+- Matching and planarity work on one working copy: every small-molecule
+  residue, every atom within four bonds of one, and every atom of a ring
+  system that has an atom among those, so no ring is cut. Its aromaticity
+  is reassigned with OEChem's OpenEye aromaticity model (decision 1), and
+  each copied atom and bond keeps a map to its original index. Hydrogen
+  counts in patterns are total counts (implicit plus explicit), so a
+  ligand gives the same result with and without explicit hydrogens.
 
 ### Small-molecule residues
 
-A residue is a small molecule when OEBio's complex categorization puts its
-atoms in the Ligand, Cofactor, Saccharide or Lipid category, or marks it as
-a covalent ligand. A molecule with no polymer, such as a single ligand read
-from an SDF file, is one small molecule.
+The residues are those of the context's residue table
+(`StructureContext::GetResidues`). A residue is a small molecule unless:
 
-Assumption: OEBio's split options can be configured to select exactly these
-categories, including cofactors (a default `OESplitMolComplex` put a heme
-residue in its "other" component), and a lone ligand read from SDF is
-categorized as a ligand; validate via a probe on the test fixtures before
-the first implementation task.
+- `is_standard_amino_acid` is true;
+- its name is in the `AminoAcid` or `NucleicAcid` category of a
+  default-constructed `OEResidueCategoryData`; or
+- it has fewer than two heavy atoms for which `IsMetal()` is false.
+
+A molecule without residue data, such as a ligand read from SDF, is one
+residue (OEChem gives its atoms the residue UNL 1) and so one small
+molecule. A peptide-like ligand built partly from standard amino acids
+(N3 in 6LU7) has those residues checked by the protein checks and its
+other residues checked here.
 
 ### The Allen table
 
@@ -208,7 +245,14 @@ unchanged (`Bond`, `Substructure`, `d`, `m`, `sigma`, `q_l`, `q_u`, `n`,
 - `example_smiles`: a molecule with the target bond's atoms mapped 1 and 2;
 - `use`: `yes` or `no`, and `reason`, required when `use` is `no`;
 - `check`: `text` when the PDF check matched the row in the text layer,
-  `image` when it was checked against the page image instead.
+  `image` when it was checked against the page image instead;
+- `image_note`: required for an `image` row, giving the page and the six
+  numbers as printed there;
+- `negative_smiles`: for a row whose description states an exclusion
+  ("Omitting 1,2-dichlorides", "1,2-dinitro omitted"), a molecule with a
+  mapped bond of the excluded kind, on which this row must not win;
+- `reviewed`: who checked the pattern against the row's description, which
+  must be someone other than the pattern's author.
 
 Facts about the extraction (2026-11-21): 742 rows, of which 685 carry values
 and 57 only point to CSD reference codes ("see CUDLOC ..."); the 57 have
@@ -227,20 +271,23 @@ substructure text, SMARTS, `d`, `sigma` and `n`, and a
 `// Source SHA-256:` line for the CSV. The generated file and the README
 cite the paper.
 
-`scripts/check_allen_1987.py` compares each row with the PDF's text layer,
-allowing for spaces inside numbers. It runs when `OEHEALTH_ALLEN_PDF` names
-the PDF and is skipped otherwise; a named file that is missing is an error,
-as for `OEHEALTH_STANDARD_GEOMETRY_CIF`.
+`scripts/check_allen_1987.py` compares every row that carries values with
+the PDF's text layer, allowing for spaces inside numbers. It fails when a
+`text` row does not match, when a row that does not match is not marked
+`image`, or when an `image` row has no `image_note`; it prints the number
+of rows matched and the number attested by image. It runs when
+`OEHEALTH_ALLEN_PDF` names the PDF and is skipped otherwise; a named file
+that is missing is an error, as for `OEHEALTH_STANDARD_GEOMETRY_CIF`.
 
 A pattern may reach at most two bonds beyond either atom of its target
 bond, and uses total connectivity (`X`) and total hydrogen count (`H`)
 rather than explicit degree (`D`) or explicit hydrogen atoms, so explicit
 hydrogens do not change which row matches. Patterns are matched against
-each small-molecule residue together with every atom within four bonds of
-it. A target bond may have one atom outside the residue (an attachment
-bond), so a pattern atom can lie three bonds out; with four bonds included,
-every atom a pattern can touch has all its neighbours present, and a
-covalent ligand keeps its real attachment.
+the working copy described under "Common rules". A target bond may have
+one atom outside the small molecules (an attachment bond), so a pattern
+atom can lie three bonds out; the four-bond neighbourhood gives every atom
+a pattern can touch all its neighbours, and a covalent ligand keeps its
+real attachment.
 
 ### `ligand_bond_lengths` (`LigandBondLengthAssessment`)
 
@@ -272,7 +319,8 @@ anilines), sigma_eff 0.025, Z 3.1`.
 
 Metrics: `n_ligands` (small-molecule residues), `n_bonds` (eligible bonds),
 `n_assessed`, `n_unmatched`, `n_outliers`, `rmsz`. Skipped measurements are
-in `n_bonds` only.
+in `n_bonds` only. When NOT_APPLICABLE, `rmsz` is left out and the other
+five are reported, with `n_assessed` and `n_outliers` 0.
 
 NOT_APPLICABLE messages: "no small-molecule residues"; "no small-molecule
 bonds matched an Allen (1987) row"; "no matched small-molecule bonds could
@@ -290,26 +338,37 @@ struct LigandPlanarityOptions {
 Validation as for `LigandBondLengthOptions`, with `error_distance <
 warning_distance` throwing.
 
-Planar groups, built from the small-molecule residues' heavy atoms:
+Planar groups are built on the working copy. Each group has core atoms,
+which must all be small-molecule atoms, and member atoms, which may lie
+outside the small molecules (a protein atom bonded to a ligand ring lies
+in the ring's plane). Members are heavy atoms that are not metals.
 
-1. `aromatic_ring`: each ring of five or six atoms whose bonds are all
-   aromatic, with the heavy atoms bonded to its atoms. Each ring of a fused
-   system is its own group.
-2. `double_bond`: each non-aromatic double bond whose two atoms are each
-   C, N, O, or an S atom with at most two heavy neighbours, with both
-   atoms' heavy neighbours. So double bonds to P, and to S with more than
-   two heavy neighbours (sulfoxides, sulfones), are excluded, as are double
-   bonds at an atom with two double bonds (allenes, ketenes, azides).
+1. `aromatic_ring`: each simple cycle of five or six atoms all of whose
+   bonds are aromatic. The cycle's atoms are the core; the members are the
+   core plus every heavy atom bonded to a core atom. In a fused system each
+   such cycle is its own group (naphthalene gives two; azulene gives one,
+   for its five-membered ring).
+2. `double_bond`: each non-aromatic double bond whose two atoms (the core)
+   meet all of these conditions: each is C, N, O, or an S atom with at most
+   two heavy neighbours; and neither has a second double bond. The
+   members are the core plus both atoms' heavy neighbours. Double bonds to
+   P, to S with more than two heavy neighbours (sulfoxides, sulfones), and
+   at an atom with two double bonds (allenes, ketenes, azides) therefore
+   give no group.
 3. `amide_like`: a `double_bond` group whose carbon is double-bonded to O,
-   N or S also takes in the heavy neighbours of each N single-bonded to
-   that carbon. It replaces the plain `double_bond` group, covering
-   amides, ureas, carbamates, amidines and guanidinium.
+   N or S also takes in, as members, the heavy neighbours of each N
+   single-bonded to that carbon. It replaces the plain `double_bond`
+   group, covering amides, ureas, carbamates, amidines and guanidinium.
 
-A group with fewer than four atoms is not assessed, and a group with the
-same atoms as one already built is assessed once. The group's
-least-squares plane is the plane through its centroid normal to the
-eigenvector of the smallest eigenvalue of the 3×3 covariance matrix of its
-coordinates. The largest atom distance from that plane ≥ `warning_distance`
+A group with fewer than four members is not assessed, and a group whose
+members are the same atoms as an earlier group's is assessed once. The
+group's least-squares plane is the plane through its centroid normal to
+the eigenvector of the smallest eigenvalue of the 3×3 covariance matrix of
+its members' coordinates, computed with a self-contained Jacobi
+eigenvalue routine (no new dependency) so the result is deterministic for
+a given input. When the members are collinear or coincident, every
+distance is 0 and the group passes; `atom_integrity` reports coincident
+atoms. The largest atom distance from that plane ≥ `warning_distance`
 gives a WARNING and ≥ `error_distance` an ERROR, code
 `ligand_planarity_outlier`.
 
@@ -320,7 +379,8 @@ names the residue, the group kind and the atom names, for example
 plane (rms 0.091)`.
 
 Metrics: `n_ligands`, `n_groups`, `n_assessed`, `n_outliers`,
-`max_distance`.
+`max_distance`. When NOT_APPLICABLE, `max_distance` is left out and the
+other four are reported, with `n_assessed` and `n_outliers` 0.
 
 NOT_APPLICABLE messages: "no small-molecule residues"; "no planar groups in
 the small molecules"; "no planar groups could be measured".
@@ -351,10 +411,12 @@ metrics.
 
 ### Speed
 
-Pattern matching covers each small-molecule residue and its four-bond
-neighbourhood, and planarity covers only small-molecule atoms, so the time
-of both checks grows with the number of small-molecule atoms and not with
-the size of the protein.
+Selecting the small molecules is one pass over the residue table, so it
+grows linearly with the number of residues. Everything after that,
+building the working copy, matching and plane fitting, covers only the
+small molecules and their neighbourhood, so it grows with the number of
+small-molecule atoms and not with the size of the protein. Neither check
+copies or re-perceives the whole molecule.
 
 ## Testing
 
@@ -363,15 +425,18 @@ Python tests (pytest):
 - The generator reproduces `src/data/allen_1987.cpp` byte for byte from the
   committed CSV, and the file records the CSV's SHA-256.
 - Every row with `use = no` has a reason; every row with `use = yes` has a
-  SMARTS pattern, an example, and a `check` value.
+  SMARTS pattern, an example, a `check` value and a `reviewed` value; every
+  `image` row has an `image_note`.
 - The PDF check passes when `OEHEALTH_ALLEN_PDF` names the PDF, is skipped
   when the variable is unset, and fails when it names a missing file.
 
 C++ tests (GoogleTest):
 
-- Patterns: for every usable row, the row wins for the mapped bond of its
-  example molecule, both with implicit and with explicit hydrogens; this
-  fails when an earlier, more general row shadows it.
+- Patterns: for every usable row, the row wins against all rows for the
+  mapped bond of its example molecule, both with implicit and with
+  explicit hydrogens; this fails when an earlier, more general row shadows
+  it. For every row with a `negative_smiles`, the row does not win for that
+  molecule's mapped bond.
 - Fixtures: ligands from public PDB entries, committed under `tests/data/`
   and chosen during planning, covering a drug-like ligand, a heme, an
   N-glycan linked to asparagine, and a covalent inhibitor, plus one ligand
@@ -388,9 +453,18 @@ C++ tests (GoogleTest):
   iron are never assessed.
 - Suite: `ligand_geometry` has the two children, and its status is the
   worse of theirs.
-- Speed: both checks on the 20,000-residue crambin copy used in earlier
-  rounds, with the fixture ligands added, run in time that does not grow
-  with the protein size, measured as in the earlier scaling tests.
+- Selection: the residue rule on the fixtures and on residues built in
+  the test, including MSE kept out, a
+  sulfate and a glycerol taken in, a water and a zinc ion left out, the
+  1IGT N-glycans taken in, and a single SDF ligand as one small molecule.
+- Ownership: a bond between two sugars of a glycan, and a planar group
+  that spans two small-molecule residues, each give at most one finding.
+- Speed: the working copy for a fixture complex holds only the small
+  molecules, their four-bond neighbourhood and any rings it reaches; its
+  atom count is pinned, and does not change when 20 copies of crambin,
+  bonded to nothing, are added to the structure. (The earlier rounds have
+  no timing tests; they checked scaling through the algorithm, and this
+  test does the same.)
 
 Python tests mirror the C++ ones at a smaller scale: each assessment on one
 fixture, options returned by value, and the suite.
