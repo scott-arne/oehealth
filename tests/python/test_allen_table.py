@@ -9,6 +9,7 @@ import re
 import sys
 from pathlib import Path
 from types import ModuleType
+from typing import Any
 
 import pytest
 
@@ -304,3 +305,207 @@ def test_committed_table_matches_the_pdf() -> None:
     report = checker.check_rows(load_rows(), checker.text_layer_lines(pdf))
     assert report.failures == []
     assert (report.matched, report.attested) == (672, 13)
+
+
+FORBIDDEN = (
+    (re.compile(r"\[(?:\d*H|#1)(?=[\];:+\-])"), "a hydrogen atom"),
+    (re.compile(r"\[[^\]]*D"), "the D primitive"),
+)
+
+
+def recursive_parts(smarts: str) -> tuple[str, list[tuple[int, str]]]:
+    """Replace each top-level $(...) with '*'.
+
+    Returns the rewritten pattern and, for each recursive part, its position in
+    the rewritten pattern and its text.
+    """
+    out: list[str] = []
+    parts: list[tuple[int, str]] = []
+    i = 0
+    while i < len(smarts):
+        if smarts.startswith("$(", i):
+            depth = 0
+            j = i + 1
+            while True:
+                if smarts[j] == "(":
+                    depth += 1
+                elif smarts[j] == ")":
+                    depth -= 1
+                    if depth == 0:
+                        break
+                j += 1
+            parts.append((len("".join(out)), smarts[i + 2 : j]))
+            out.append("*")
+            i = j + 1
+        else:
+            out.append(smarts[i])
+            i += 1
+    return "".join(out), parts
+
+
+def parse_query(smarts: str) -> Any:
+    """Parse SMARTS into an OEQMol, failing the test when it does not parse."""
+    from openeye import oechem
+
+    query = oechem.OEQMol()
+    assert oechem.OEParseSmarts(query, smarts), smarts
+    return query
+
+
+def distances_from_bond(query: Any) -> dict[int, int]:
+    """Bond distance of every query atom from the nearer of the atoms mapped 1 and 2."""
+    atoms = {atom.GetIdx(): atom for atom in query.GetAtoms()}
+    start = [idx for idx, atom in atoms.items() if atom.GetMapIdx() in (1, 2)]
+    distance = {idx: 0 for idx in start}
+    frontier = list(start)
+    while frontier:
+        following = []
+        for idx in frontier:
+            for nbr in atoms[idx].GetAtoms():
+                if nbr.GetIdx() not in distance:
+                    distance[nbr.GetIdx()] = distance[idx] + 1
+                    following.append(nbr.GetIdx())
+        frontier = following
+    return distance
+
+
+def is_single_ring(query: Any) -> bool:
+    """Whether every atom of a query lies on one cycle and nothing else."""
+    atoms = list(query.GetAtoms())
+    return (
+        len(atoms) >= 3
+        and query.NumBonds() == len(atoms)
+        and all(sum(1 for _ in atom.GetAtoms()) == 2 for atom in atoms)
+    )
+
+
+def anchor_distance(rewritten: str, position: int) -> int:
+    """Distance from the bond of the bracket atom holding a recursive part at ``position``."""
+    close = rewritten.index("]", position)
+    bracket = rewritten[rewritten.rindex("[", 0, position) : close + 1]
+    mapped = re.search(r":(\d+)\]$", bracket)
+    if mapped is not None and mapped.group(1) in ("1", "2"):
+        return 0
+    marked = rewritten[:close] + ":9" + rewritten[close:]
+    query = parse_query(marked)
+    distance = distances_from_bond(query)
+    return next(distance[atom.GetIdx()] for atom in query.GetAtoms() if atom.GetMapIdx() == 9)
+
+
+def pattern_problems(smarts: str) -> list[str]:
+    """Return every pattern rule a SMARTS breaks (see "Curating Allen rows" in Plan 1)."""
+    from openeye import oechem
+
+    problems = [what for pattern, what in FORBIDDEN if pattern.search(smarts)]
+    if not oechem.OESubSearch(smarts).IsValid():
+        return [*problems, "does not parse"]
+    rewritten, parts = recursive_parts(smarts)
+    query = parse_query(rewritten)
+    maps = [atom.GetMapIdx() for atom in query.GetAtoms() if atom.GetMapIdx()]
+    if sorted(maps) != [1, 2]:
+        return [*problems, f"map numbers are {sorted(maps)}, expected exactly 1 and 2"]
+    first, second = (
+        next(atom for atom in query.GetAtoms() if atom.GetMapIdx() == n) for n in (1, 2)
+    )
+    if first.GetBond(second) is None:
+        problems.append("atoms 1 and 2 are not bonded")
+    if max(distances_from_bond(query).values()) > 2:
+        problems.append("an atom lies more than two bonds from the bond")
+    for position, text in parts:
+        if "$(" in text:
+            problems.append("nested recursive SMARTS")
+            continue
+        part = parse_query(text)
+        first_atom = next(iter(part.GetAtoms()))
+        radius_one = all(
+            atom.GetIdx() == first_atom.GetIdx() or first_atom.GetBond(atom) is not None
+            for atom in part.GetAtoms()
+        )
+        if not (radius_one or is_single_ring(part)):
+            problems.append(f"recursive part $({text}) is neither within one bond nor one ring")
+        if anchor_distance(rewritten, position) > 1:
+            problems.append(f"recursive part $({text}) sits more than one bond from the bond")
+    return problems
+
+
+def mapped_bond_problem(smiles: str) -> str | None:
+    """Return why a SMILES lacks a bond between atoms mapped 1 and 2, or None."""
+    from openeye import oechem
+
+    mol = oechem.OEGraphMol()
+    if not oechem.OESmilesToMol(mol, smiles):
+        return "does not parse"
+    mapped = [atom for atom in mol.GetAtoms() if atom.GetMapIdx()]
+    if sorted(atom.GetMapIdx() for atom in mapped) != [1, 2]:
+        return "map numbers are not exactly 1 and 2"
+    if mapped[0].GetBond(mapped[1]) is None:
+        return "atoms 1 and 2 are not bonded"
+    return None
+
+
+@pytest.mark.parametrize(
+    "smarts",
+    [
+        "[c:1]:[c:2]",
+        "[CX4;!$(C(~[!#6;!#1])~[!#6;!#1]):1]-[OX2H1:2]",
+        "[c;$(c1aaaaa1):1]-[NX3:2]",
+        "[CH2X4:1](-[#6])-[Cl:2]",
+        "[#6X4:1]-[#6X3:2](=O)-[OX2]-[#6]",
+        "[CX4:1]-[CX4:2]-[CX4]-[!#1]",
+    ],
+)
+def test_pattern_rules_accept(smarts: str) -> None:
+    assert pattern_problems(smarts) == []
+
+
+@pytest.mark.parametrize(
+    ("smarts", "problem"),
+    [
+        ("[C:1]-[H:2]", "a hydrogen atom"),
+        ("[CD3:1]-[C:2]", "the D primitive"),
+        ("[C:1]-[C:3]", "map numbers"),
+        ("[C:1].[C:2]", "not bonded"),
+        ("[C:1]-[C:2]-C-C-C", "more than two bonds"),
+        ("[C:1]-[C:2]-[C;$(CCC)]", "neither within one bond nor one ring"),
+        ("[C:1]-[C:2]-C-[C;$(C=O)]", "more than one bond from the bond"),
+        ("[C;$(C[C;$(C=O)]):1]-[C:2]", "nested"),
+    ],
+)
+def test_pattern_rules_reject(smarts: str, problem: str) -> None:
+    assert any(problem in found for found in pattern_problems(smarts))
+
+
+@pytest.mark.parametrize(
+    ("smiles", "problem"),
+    [
+        ("C[CH2:1][Cl:2]", None),
+        ("C[CH2:1]C[Cl:2]", "not bonded"),
+        ("C[CH2:1][Cl:3]", "map numbers"),
+    ],
+)
+def test_mapped_bond_problem(smiles: str, problem: str | None) -> None:
+    found = mapped_bond_problem(smiles)
+    if problem is None:
+        assert found is None
+    else:
+        assert found is not None and problem in found
+
+
+def test_usable_rows_follow_the_pattern_rules() -> None:
+    problems = {
+        row["row"]: found
+        for row in load_rows()
+        if row["use"] == "yes" and (found := pattern_problems(row["smarts"]))
+    }
+    assert problems == {}
+
+
+def test_examples_map_one_bond() -> None:
+    problems = {}
+    for row in load_rows():
+        if row["use"] != "yes":
+            continue
+        for name in ("example_smiles", "negative_smiles"):
+            if row[name] and (problem := mapped_bond_problem(row[name])):
+                problems[f"{row['row']} {name}"] = problem
+    assert problems == {}
