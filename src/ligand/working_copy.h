@@ -1,0 +1,78 @@
+#ifndef OEHEALTH_SRC_LIGAND_WORKING_COPY_H
+#define OEHEALTH_SRC_LIGAND_WORKING_COPY_H
+
+#include "oehealth/context.h"
+
+#include <oechem.h>
+
+#include <cstddef>
+#include <unordered_map>
+#include <unordered_set>
+#include <vector>
+
+namespace OEHEALTH::ligand {
+
+/// \brief The small molecules and their surroundings, copied with OpenEye aromaticity.
+///
+/// Holds every atom of a small-molecule residue, every atom within four bonds
+/// of one, every atom of a ring system reached that way, every atom bonded to
+/// a ring atom of the copy, and the hydrogens bonded to any of these. An Allen
+/// pattern reaches at most two bonds past a bond that may have one atom
+/// outside the small molecules, so every atom a pattern can touch keeps all
+/// its neighbours. Whole ring systems with their substituents make the copy's
+/// aromaticity equal the full molecule's. Ring membership is read from the
+/// original molecule's ring flags, which OEChem's readers set, so the
+/// constructor never visits the rest of the molecule.
+///
+/// The copy holds element, formal charge, implicit hydrogen count, isotope
+/// and bond order, and no coordinates: measurements use the original atoms
+/// through the maps. The context's molecule must outlive the copy.
+class WorkingCopy {
+public:
+    explicit WorkingCopy(const StructureContext& context);
+    WorkingCopy(const WorkingCopy&) = delete;
+    WorkingCopy& operator=(const WorkingCopy&) = delete;
+    WorkingCopy(WorkingCopy&&) = delete;
+    WorkingCopy& operator=(WorkingCopy&&) = delete;
+    ~WorkingCopy() = default;
+
+    const OEChem::OEMolBase& GetMolecule() const;
+
+    /// \brief Indices into StructureContext::GetResidues() of the small-molecule residues.
+    const std::vector<std::size_t>& GetSmallMoleculeResidues() const;
+
+    /// \brief The original atom of an atom of the copy.
+    const OEChem::OEAtomBase* GetOriginalAtom(const OEChem::OEAtomBase* copy_atom) const;
+
+    /// \brief The original bond of a bond of the copy.
+    const OEChem::OEBondBase* GetOriginalBond(const OEChem::OEBondBase* copy_bond) const;
+
+    /// \brief The copy of an original atom, or nullptr when the copy does not hold it.
+    const OEChem::OEAtomBase* GetCopyAtom(const OEChem::OEAtomBase* original) const;
+
+    /// \brief Whether an original atom belongs to a small-molecule residue.
+    bool IsSmallMoleculeAtom(const OEChem::OEAtomBase* original) const;
+
+    /// \brief Whether an original atom repeats the name of an earlier atom of its
+    /// small-molecule residue (an alternate location the reader kept). Unnamed
+    /// atoms, as SDF and SMILES input gives, never repeat a name.
+    bool IsDuplicateName(const OEChem::OEAtomBase* original) const;
+
+private:
+    OEChem::OEGraphMol mol_;
+    std::vector<std::size_t> residues_;
+    /// Original atoms, indexed by copy atom index.
+    std::vector<const OEChem::OEAtomBase*> original_atoms_;
+    /// Original bonds, indexed by copy bond index.
+    std::vector<const OEChem::OEBondBase*> original_bonds_;
+    /// Copy atoms, keyed by original atom index. Non-const so the constructor can bond them.
+    std::unordered_map<unsigned int, OEChem::OEAtomBase*> copy_atoms_;
+    /// Original indices of small-molecule atoms.
+    std::unordered_set<unsigned int> small_molecule_atoms_;
+    /// Original indices of atoms that repeat an earlier name in their residue.
+    std::unordered_set<unsigned int> duplicate_names_;
+};
+
+} // namespace OEHEALTH::ligand
+
+#endif // OEHEALTH_SRC_LIGAND_WORKING_COPY_H

@@ -82,6 +82,7 @@ set(OEHEALTH_SOURCES
     src/geometry/measure.cpp
     src/geometry/targets.cpp
     src/ligand/small_molecules.cpp
+    src/ligand/working_copy.cpp
     src/json.cpp
     src/result.cpp
     src/suite.cpp
