@@ -93,12 +93,15 @@ Reasons for `use = no`, used word for word, with the bracketed part filled in:
 - `shadowed by row <N> (<why>)`: no molecule exists for which this row would win, because an earlier row in the bond type matches every bond this row matches and the two cannot be reordered without shadowing the other. Use this only after trying a reorder.
 - `not representable as a bond in a molecule graph (<what>)`: for example a distance in a disordered or bridging arrangement.
 - `no stated environment: the paper lists CSD reference codes only (<codes>)`: the row has a mean value, but its only description is CSD reference codes, so no pattern can say which bonds the value is for.
+- `printed substructure contradicts the bond label (<what>)`: the paper prints a substructure whose atoms or bond cannot be the bond its label names (for example a C≡C or N≡N under a C≡N heading), so no pattern can pin the label and say what the row describes.
 
 Correction (2026-11-22): the owner added the "no stated environment" reason during Task 7, for rows 55 and 64, whose only description is CSD reference codes.
 
 Correction (2026-11-22): the owner decided during Task 9 that a qualifier on atoms the reach rule cannot reach, such as "C,H-subst." on ring atoms more than two bonds from the bond or the `C*` restriction on a carbon two bonds out, does not make a row `no`. Write the qualifier as far as the reach rule allows, leave the farther atoms unconstrained, and list in the task report what was left unchecked. `needs more context than two bonds beyond the bond` stays for rows whose distinguishing environment, the part that separates the row from its neighbours, lies beyond reach.
 
 Correction (2026-11-23): the owner decided during Task 15 that a recursive part on atom 1 or atom 2 may reach two bonds from its own first atom, so that a row whose X may be hydrogen can still check a neighbouring carbon (for example `!$(C-[#6]-F)` for "omitting 1,2-difluorides"). The overall two-bond reach is unchanged.
+
+Correction (2026-11-23): the owner added the "printed substructure contradicts the bond label" reason during Task 19, for rows 381 and 385, whose printed substructures (X-S-C≡C under Csp1≡N(2), X-N+≡N under Csp1≡N(1)) have no bond of their labelled type.
 
 ### Reading the paper's notation
 
