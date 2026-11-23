@@ -37,7 +37,13 @@ CURATED_ROWS: list[range] = [
     range(184, 242),
     range(242, 294),
 ]
-REVIEWED_ROWS: list[range] = [range(1, 72), range(72, 129), range(129, 184), range(184, 242)]
+REVIEWED_ROWS: list[range] = [
+    range(1, 72),
+    range(72, 129),
+    range(129, 184),
+    range(184, 242),
+    range(242, 294),
+]
 
 
 def load_rows() -> list[dict[str, str]]:
