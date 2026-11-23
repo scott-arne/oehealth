@@ -474,13 +474,16 @@ def pattern_problems(smarts: str) -> list[str]:
             problems.append(f"a hydrogen atom in recursive part $({text})")
         part = parse_query(text)
         first_atom = next(iter(part.GetAtoms()))
-        radius_one = all(
-            atom.GetIdx() == first_atom.GetIdx() or first_atom.GetBond(atom) is not None
-            for atom in part.GetAtoms()
-        )
-        if not (radius_one or is_single_ring(part)):
-            problems.append(f"recursive part $({text}) is neither within one bond nor one ring")
-        if anchor_distance(rewritten, position) > 1:
+        reach = distances_from(part, [first_atom.GetIdx()])
+        anchor = anchor_distance(rewritten, position)
+        # A part on a bond atom may reach two bonds, so that a row whose X may be hydrogen
+        # can still check a neighbouring carbon; elsewhere one bond keeps the overall reach.
+        radius = 2 if anchor == 0 else 1
+        within = len(reach) == part.NumAtoms() and max(reach.values()) <= radius
+        if not (within or is_single_ring(part)):
+            limit = "two bonds" if radius == 2 else "one bond"
+            problems.append(f"recursive part $({text}) is neither within {limit} nor one ring")
+        if anchor > 1:
             problems.append(f"recursive part $({text}) sits more than one bond from the bond")
     return problems
 
@@ -509,6 +512,8 @@ def mapped_bond_problem(smiles: str) -> str | None:
         "[CH2X4:1](-[#6])-[Cl:2]",
         "[#6X4:1]-[#6X3:2](=O)-[OX2]-[#6]",
         "[CX4:1]-[CX4:2]-[CX4]-[!#1]",
+        "[CX4;!$(C-[#6]-F):1]-[F:2]",
+        "[F:1]-[CX4;!$(C-[#6]-F);!$(C(-F)-[#7,#8]):2]",
     ],
 )
 def test_pattern_rules_accept(smarts: str) -> None:
@@ -530,7 +535,6 @@ def test_pattern_rules_accept(smarts: str) -> None:
         ("[C;$(C[#1]):1]-[C:2]", "a hydrogen atom in recursive part"),
         ("[C:1]-[C:2].C", "more than two bonds"),
         ("[C:1]-[C:2].C-C-C-C", "more than two bonds"),
-        ("[C;$(C1CC1.C1CC1):1]-[C:2]", "neither within one bond nor one ring"),
         ("[CD3:1]-[C:2]", "the D primitive"),
         ("[C:1]-[C:3]", "map numbers"),
         ("[C:1].[C:2]", "not bonded"),
@@ -538,6 +542,10 @@ def test_pattern_rules_accept(smarts: str) -> None:
         ("[C:1]-[C:2]-[C;$(CCC)]", "neither within one bond nor one ring"),
         ("[C:1]-[C:2]-C-[C;$(C=O)]", "more than one bond from the bond"),
         ("[C;$(C[C;$(C=O)]):1]-[C:2]", "nested"),
+        ("[CX4:1](-[#6;!$([#6]-[#6]-F)])-[F:2]", "neither within one bond nor one ring"),
+        ("[CX4;!$(C-C-C-F):1]-[F:2]", "neither within two bonds nor one ring"),
+        ("[F:1]-[CX4;!$(C-C-C-F):2]", "neither within two bonds nor one ring"),
+        ("[C;$(C1CC1.C1CC1):1]-[C:2]", "neither within two bonds nor one ring"),
     ],
 )
 def test_pattern_rules_reject(smarts: str, problem: str) -> None:

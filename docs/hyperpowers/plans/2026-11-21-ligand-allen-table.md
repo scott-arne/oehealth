@@ -98,6 +98,8 @@ Correction (2026-11-22): the owner added the "no stated environment" reason duri
 
 Correction (2026-11-22): the owner decided during Task 9 that a qualifier on atoms the reach rule cannot reach, such as "C,H-subst." on ring atoms more than two bonds from the bond or the `C*` restriction on a carbon two bonds out, does not make a row `no`. Write the qualifier as far as the reach rule allows, leave the farther atoms unconstrained, and list in the task report what was left unchecked. `needs more context than two bonds beyond the bond` stays for rows whose distinguishing environment, the part that separates the row from its neighbours, lies beyond reach.
 
+Correction (2026-11-23): the owner decided during Task 15 that a recursive part on atom 1 or atom 2 may reach two bonds from its own first atom, so that a row whose X may be hydrogen can still check a neighbouring carbon (for example `!$(C-[#6]-F)` for "omitting 1,2-difluorides"). The overall two-bond reach is unchanged.
+
 ### Reading the paper's notation
 
 Pages S3 to S5 define the notation; the main points:
@@ -120,7 +122,7 @@ The Python tests check every rule that can be checked mechanically.
 
 - Atoms mapped `:1` and `:2` are the bond's two atoms; they are bonded in the pattern; no other atom carries a map number.
 - Every atom of the pattern, after each `$(...)` is replaced by `*`, is at most two bonds from atom 1 or atom 2.
-- A recursive part `$(...)` sits on an atom at most one bond from atom 1 or atom 2, contains no further recursion, and is either within one bond of its own first atom or a single ring (every atom in one cycle, such as `c1aaaaa1`).
+- A recursive part `$(...)` sits on an atom at most one bond from atom 1 or atom 2 and contains no further recursion. On atom 1 or atom 2 every atom of the part is within two bonds of its own first atom; on any other atom, within one bond. Either kind may instead be a single ring (every atom in one cycle, such as `c1aaaaa1`).
 - Use `X` and `H`, never `D`, and never a hydrogen atom (`[H]`, `[#1]`). `[!#1]` is allowed.
 - Pin both bond atoms' element, coordination (`X`) or aromaticity as the bond label gives them, and the bond order. Rows of different bond types then cannot match the same bond.
 
