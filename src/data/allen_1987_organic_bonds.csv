@@ -127,61 +127,61 @@ Csp3-Csp2,C*-C(=O)(-OC*): in acyclic esters,1.497,1.496,0.018,1.484,1.509,553,12
 Csp3-Csp2,C*-C(=O)(-NH2) in acyclic amides,1.514,1.512,0.016,1.506,1.526,32,14,126,[CX4;!$(C~[!#6;!#1]):1]-[#6X3:2](=[OX1])-[#7X3H2],[CH3:1][C:2](N)=O,,yes,,text,,2026-11-22
 Csp3-Csp2,C*-C(=O)(-NHC*) in acyclic amides,1.506,1.505,0.012,1.498,1.515,78,14,127,[CX4;!$(C~[!#6;!#1]):1]-[#6X3;!R:2](=[OX1])-[#7X3H1]-[CX4],[CH3:1][C:2](=O)NC,O=[C:2]1NCCC[CH2:1]1,yes,,text,,2026-11-22
 Csp3-Csp2,C*-C(=O)[-N(C*)2] in acyclic amides,1.505,1.505,0.011,1.496,1.517,15,14,128,[CX4;!$(C~[!#6;!#1]):1]-[#6X3;!R:2](=[OX1])-[#7X3](-[CX4])-[CX4],[CH3:1][C:2](=O)N(C)C,CN1CC[CH2:1][C:2]1=O,yes,,text,,2026-11-22
-Csp3-Car,cyclopropyl (C)-Car,1.490,1.490,0.015,1.479,1.503,90,7,134,[c;$(c1aaaaa1):2]-[CX4:1]1-[CX4]-[CX4]-1,C1C[CH:1]1[c:2]2ccccc2,,yes,,text,,
-Csp3-Car,CH3-Car,1.506,1.507,0.011,1.501,1.513,454,,129,[CH3X4:1]-[c;$(c1aaaaa1):2],[CH3:1][c:2]1ccccc1,,yes,,image,S7: 1.506 1.507 0.011 1.501 1.513 454,
-Csp3-Car,C#-CH2-Car,1.510,1.510,0.009,1.505,1.516,674,,130,[CH2X4:1](-[CX4])-[c;$(c1aaaaa1):2],C[CH2:1][c:2]1ccccc1,,yes,,image,S7: 1.510 1.510 0.009 1.505 1.516 674,
-Csp3-Car,(C#)2-CH-Car,1.515,1.515,0.011,1.508,1.522,363,,131,[CH1X4:1](-[CX4])(-[CX4])-[c;$(c1aaaaa1):2],C[CH:1](C)[c:2]1ccccc1,,yes,,text,,
-Csp3-Car,(C#)3-C-Car,1.527,1.530,0.016,1.517,1.539,308,,132,[CH0X4:1](-[CX4])(-[CX4])(-[CX4])-[c;$(c1aaaaa1):2],C[C:1](C)(C)[c:2]1ccccc1,,yes,,text,,
-Csp3-Car,C*-Car (overall),1.513,1.513,0.014,1.505,1.521,1813,,133,[CX4;!$(C~[!#6;!#1]):1]-[c;$(c1aaaaa1):2],c1ccc(cc1)[CH2:1][c:2]1ccccc1,,yes,,image,S7: 1.513 1.513 0.014 1.505 1.521 1813,
-Csp3-Csp1,C*-C≡C,1.466,1.465,0.010,1.460,1.469,21,15,135,[CX4;!$(C~[!#6;!#1]):1]-[#6X2:2]#[#6X2],[CH3:1][C:2]#C,,yes,,text,,
-Csp3-Csp1,C#-C≡C,1.472,1.472,0.012,1.464,1.481,88,15,136,[CX4:1]-[#6X2:2]#[#6X2],O[CH2:1][C:2]#C,,yes,,text,,
-Csp3-Csp1,cyclopropyl (C)-C≡N,1.444,1.447,0.010,1.436,1.451,38,7,138,[NX1]#[#6X2:2]-[CX4:1]1-[CX4]-[CX4]-1,N#[C:2][CH:1]1CC1,,yes,,text,,
-Csp3-Csp1,C*-C≡N,1.470,1.469,0.013,1.463,1.479,106,7b,137,[CX4;!$(C~[!#6;!#1]):1]-[#6X2:2]#[NX1],[CH3:1][C:2]#N,,yes,,text,,
+Csp3-Car,cyclopropyl (C)-Car,1.490,1.490,0.015,1.479,1.503,90,7,134,[c;$(c1aaaaa1):2]-[CX4:1]1-[CX4]-[CX4]-1,C1C[CH:1]1[c:2]2ccccc2,,yes,,text,,2026-11-22
+Csp3-Car,CH3-Car,1.506,1.507,0.011,1.501,1.513,454,,129,[CH3X4:1]-[c;$(c1aaaaa1):2],[CH3:1][c:2]1ccccc1,,yes,,image,S7: 1.506 1.507 0.011 1.501 1.513 454,2026-11-22
+Csp3-Car,C#-CH2-Car,1.510,1.510,0.009,1.505,1.516,674,,130,[CH2X4:1](-[CX4])-[c;$(c1aaaaa1):2],C[CH2:1][c:2]1ccccc1,,yes,,image,S7: 1.510 1.510 0.009 1.505 1.516 674,2026-11-22
+Csp3-Car,(C#)2-CH-Car,1.515,1.515,0.011,1.508,1.522,363,,131,[CH1X4:1](-[CX4])(-[CX4])-[c;$(c1aaaaa1):2],C[CH:1](C)[c:2]1ccccc1,,yes,,text,,2026-11-22
+Csp3-Car,(C#)3-C-Car,1.527,1.530,0.016,1.517,1.539,308,,132,[CH0X4:1](-[CX4])(-[CX4])(-[CX4])-[c;$(c1aaaaa1):2],C[C:1](C)(C)[c:2]1ccccc1,,yes,,text,,2026-11-22
+Csp3-Car,C*-Car (overall),1.513,1.513,0.014,1.505,1.521,1813,,133,[CX4;!$(C~[!#6;!#1]):1]-[c;$(c1aaaaa1):2],c1ccc(cc1)[CH2:1][c:2]1ccccc1,,yes,,image,S7: 1.513 1.513 0.014 1.505 1.521 1813,2026-11-22
+Csp3-Csp1,C*-C≡C,1.466,1.465,0.010,1.460,1.469,21,15,135,[CX4;!$(C~[!#6;!#1]):1]-[#6X2:2]#[#6X2],[CH3:1][C:2]#C,,yes,,text,,2026-11-22
+Csp3-Csp1,C#-C≡C,1.472,1.472,0.012,1.464,1.481,88,15,136,[CX4:1]-[#6X2:2]#[#6X2],O[CH2:1][C:2]#C,,yes,,text,,2026-11-22
+Csp3-Csp1,cyclopropyl (C)-C≡N,1.444,1.447,0.010,1.436,1.451,38,7,138,[NX1]#[#6X2:2]-[CX4:1]1-[CX4]-[CX4]-1,N#[C:2][CH:1]1CC1,,yes,,text,,2026-11-22
+Csp3-Csp1,C*-C≡N,1.470,1.469,0.013,1.463,1.479,106,7b,137,[CX4;!$(C~[!#6;!#1]):1]-[#6X2:2]#[NX1],[CH3:1][C:2]#N,,yes,,text,,2026-11-22
 Csp2-Csp2,C=C-C=C (conjugated),1.455,1.455,0.011,1.447,1.463,30,"16,18",139,,,,no,"distinguished by geometry (conjugated: torsion angle about the central C-C single bond 0 +/- 20 degrees (cis) or 180 +/- 20 degrees (trans), Note 16; row 141 is the overall row)",text,,
 Csp2-Csp2,C=C-C=C (unconjugated),1.478,1.476,0.012,1.470,1.479,8,"17,18",140,,,,no,"distinguished by geometry (unconjugated: torsion angle about the central C-C single bond 20-160 degrees, Note 17; row 141 is the overall row)",text,,
-Csp2-Csp2,C=C-C=C (overall),1.460,1.460,0.015,1.450,1.470,38,,141,"[#6X3;!$([#6]-[#6X3,#6X2,#7X2,#7X3+,a])]=[#6X3;!$([#6](-[#6X3,#6X2,#7X2,#7X3+,a])-[#6X3,#6X2,#7X2,#7X3+,a]):1]-[#6X3;!$([#6](-[#6X3,#6X2,#7X2,#7X3+,a])-[#6X3,#6X2,#7X2,#7X3+,a]):2]=[#6X3;!$([#6]-[#6X3,#6X2,#7X2,#7X3+,a])]",C=[CH:1][CH:2]=C,C=[CH:2][CH:1]=Cc1ccccc1,yes,,text,,
-Csp2-Csp2,C=C-C=C-C=C,1.443,1.445,0.013,1.431,1.454,29,18,142,"[#6X3;!$([#6]-[#6X3,#6X2,#7X2,#7X3+,a])]=[#6X3;!$([#6](-[#6X3,#6X2,#7X2,#7X3+,a])-[#6X3,#6X2,#7X2,#7X3+,a]):1]-[#6X3;!$([#6](-[#6X3,#6X2,#7X2,#7X3+,a])-[#6X3,#6X2,#7X2,#7X3+,a]):2]=[#6X3;!$([#6](-[#6X3,#6X2,#7X2,#7X3+,a])-[#6X3,#6X2,#7X2,#7X3+,a])]-[#6X3;!a]",C=[CH:1][CH:2]=CC=C,c1ccccc1C=[CH:1][CH:2]=CC=C,yes,,text,,
-Csp2-Csp2,C=C-C=C (endocyclic in TCNQ),1.432,1.433,0.012,1.424,1.441,280,19,143,"[#6X3:1]1(=[#6X3](-[#6X2])-[#6X2])-,:[#6X3:2]=,:[#6X3]-,:[#6X3]-,:[#6X3]=,:[#6X3]-,:1",N#CC(C#N)=[C:1]1[CH:2]=CC(=C(C#N)C#N)C=C1,,yes,,text,,
+Csp2-Csp2,C=C-C=C (overall),1.460,1.460,0.015,1.450,1.470,38,,141,"[#6X3;!$([#6]-[#6X3,#6X2,#7X2,#7X3+,a])]=[#6X3;!$([#6](-[#6X3,#6X2,#7X2,#7X3+,a])-[#6X3,#6X2,#7X2,#7X3+,a]):1]-[#6X3;!$([#6](-[#6X3,#6X2,#7X2,#7X3+,a])-[#6X3,#6X2,#7X2,#7X3+,a]):2]=[#6X3;!$([#6]-[#6X3,#6X2,#7X2,#7X3+,a])]",C=[CH:1][CH:2]=C,C=[CH:2][CH:1]=Cc1ccccc1,yes,,text,,2026-11-22
+Csp2-Csp2,C=C-C=C-C=C,1.443,1.445,0.013,1.431,1.454,29,18,142,"[#6X3;!$([#6]-[#6X3,#6X2,#7X2,#7X3+,a])]=[#6X3;!$([#6](-[#6X3,#6X2,#7X2,#7X3+,a])-[#6X3,#6X2,#7X2,#7X3+,a]):1]-[#6X3;!$([#6](-[#6X3,#6X2,#7X2,#7X3+,a])-[#6X3,#6X2,#7X2,#7X3+,a]):2]=[#6X3;!$([#6](-[#6X3,#6X2,#7X2,#7X3+,a])-[#6X3,#6X2,#7X2,#7X3+,a])]-[#6X3;!a]",C=[CH:1][CH:2]=CC=C,c1ccccc1C=[CH:1][CH:2]=CC=C,yes,,text,,2026-11-22
+Csp2-Csp2,C=C-C=C (endocyclic in TCNQ),1.432,1.433,0.012,1.424,1.441,280,19,143,"[#6X3:1]1(=[#6X3](-[#6X2])-[#6X2]):[#6X3:2]:[#6X3]:[#6X3]:[#6X3]:[#6X3]:1",N#CC(C#N)=[C:1]1[CH:2]=CC(=C(C#N)C#N)C=C1,,yes,,text,,2026-11-22
 Csp2-Csp2,C=C-C(=O)(-C*) (conjugated),1.464,1.462,0.018,1.453,1.476,211,"16,18",144,,,,no,"distinguished by geometry (conjugated: torsion angle about the central C-C single bond 0 +/- 20 degrees (cis) or 180 +/- 20 degrees (trans), Note 16; row 146 is the overall row)",text,,
 Csp2-Csp2,C=C-C(=O)(-C*) (unconjugated),1.484,1.486,0.017,1.475,1.497,14,"17,18",145,,,,no,"distinguished by geometry (unconjugated: torsion angle about the central C-C single bond 20-160 degrees, Note 17; row 146 is the overall row)",text,,
-Csp2-Csp2,C=C-C(=O)(-C*) (overall),1.465,1.462,0.018,1.453,1.478,226,,146,"[#6X3;!$([#6]-[#6X3,#6X2,#7X2,#7X3+,a])]=[#6X3;!$([#6](-[#6X3,#6X2,#7X2,#7X3+,a])-[#6X3,#6X2,#7X2,#7X3+,a]):1]-[#6X3:2](=[OX1])-[CX4;!$(C~[!#6;!#1])]",C=[CH:1][C:2](C)=O,C[C:2](=O)[CH:1]=Cc1ccccc1,yes,,text,,
-Csp2-Csp2,C=C-C(=O)-C=C: non-quinonoid,1.456,1.455,0.012,1.447,1.464,28,,149,"[#6X3]=[#6X3:1]-[#6X3;!$([#6]1-[#6X3]=[#6X3]-[#6X3]-[#6X3]=,:[#6X3]-1):2](=[OX1])-[#6X3]=[#6X3]",C=[CH:1][C:2](=O)C=C,O=[C:2]1[CH:1]=CC(=O)C=C1,yes,,text,,
-Csp2-Csp2,"C=C-C(=O)-C=C: in benzoquinone (C,H-subst. only)",1.478,1.476,0.011,1.469,1.488,28,,147,"[#6X3:2]1(=[OX1])-[#6X3;!$([#6]~[!#6;!#1]):1]=[#6X3;!$([#6]~[!#6;!#1])]-[#6X3]-[#6X3]=,:[#6X3;!$([#6]~[!#6;!#1])]-1",O=[C:2]1[CH:1]=CC(=O)C=C1,,yes,,text,,
-Csp2-Csp2,C=C-C(=O)-C=C: in benzoquinone (any subst.),1.478,1.478,0.031,1.464,1.498,172,,148,"[#6X3:2]1(=[OX1])-[#6X3:1]=[#6X3]-[#6X3]-[#6X3]=,:[#6X3]-1",O=[C:2]1[C:1](Cl)=CC(=O)C=C1,,yes,,text,,
-Csp2-Csp2,C=C-COOH,1.475,1.476,0.015,1.461,1.488,22,,150,[#6X3]=[#6X3:1]-[#6X3:2](=[OX1])-[OX2H1],C=[CH:1][C:2](=O)O,,yes,,text,,
-Csp2-Csp2,C=C-COOC*,1.488,1.489,0.014,1.478,1.497,113,,151,[#6X3]=[#6X3:1]-[#6X3:2](=[OX1])-[OX2]-[CX4],C=[CH:1][C:2](=O)OC,,yes,,text,,
-Csp2-Csp2,C=C-COO-,1.502,1.499,0.017,1.488,1.510,11,,152,[#6X3]=[#6X3:1]-[#6X3:2](=[OX1])-[OX1-],C=[CH:1][C:2](=O)[O-],,yes,,text,,
-Csp2-Csp2,HOOC-COOH,1.538,1.537,0.007,1.535,1.541,9,,153,[OX2H1]-[#6X3:1](=[OX1])-[#6X3:2](=[OX1])-[OX2H1],O[C:1](=O)[C:2](=O)O,,yes,,text,,
-Csp2-Csp2,HOOC-COO-,1.549,1.552,0.009,1.546,1.553,13,,154,[OX2H1]-[#6X3:1](=[OX1])-[#6X3:2](=[OX1])-[OX1-],O[C:1](=O)[C:2](=O)[O-],,yes,,text,,
-Csp2-Csp2,-OOC-COO-,1.564,1.559,0.022,1.554,1.568,9,,155,[OX1-]-[#6X3:1](=[OX1])-[#6X3:2](=[OX1])-[OX1-],[O-][C:1](=O)[C:2](=O)[O-],,yes,,text,,
-Csp2-Csp2,formal Csp2-Csp2 single bond in selected non-fused heterocycles: in 1H-pyrrole (C3-C4),1.412,1.410,0.016,1.401,1.427,29,,156,[c;x2:1]1:[c;x2:2]:[c;x2]:[nX3;x2]:[c;x2]:1,[cH:1]1[cH:2]c[nH]c1,[cH:1]1c[nH]c2[c:2]1CCCC2,yes,,text,,
-Csp2-Csp2,in furan (C3-C4),1.423,1.423,0.016,1.412,1.433,62,,157,[c;x2:1]1:[c;x2:2]:[c;x2]:[o;x2]:[c;x2]:1,[cH:1]1[cH:2]coc1,[cH:1]1coc2[c:2]1CCCC2,yes,,text,,
-Csp2-Csp2,in thiophene (C3-C4),1.424,1.425,0.015,1.415,1.433,40,,158,[c;x2:1]1:[c;x2:2]:[c;x2]:[sX2;x2]:[c;x2]:1,[cH:1]1[cH:2]csc1,[cH:1]1csc2[c:2]1CCCC2,yes,,text,,
-Csp2-Csp2,in pyrazole (C3-C4),1.410,1.412,0.016,1.400,1.418,20,,159,[c;x2:1]1:[c;x2:2]:[c;x2]:[nX3;x2]:[nX2;x2]:1,[cH:1]1[cH:2]c[nH]n1,[cH:1]1n[nH]c2[c:2]1CCCC2,yes,,text,,
-Csp2-Csp2,in isoxazole (C3-C4),1.425,1.425,0.016,1.413,1.438,9,,160,[c;x2:1]1:[c;x2:2]:[c;x2]:[o;x2]:[nX2;x2]:1,[cH:1]1[cH:2]con1,[cH:1]1noc2[c:2]1CCCC2,yes,,text,,
-Csp2-Csp2,in furazan (C3-C4),1.428,1.427,0.007,1.422,1.435,6,,161,[c;x2:1]1:[c;x2:2]:[nX2;x2]:[o;x2]:[nX2;x2]:1,[cH:1]1[cH:2]non1,C1CC[c:1]2non[c:2]2C1,yes,,text,,
-Csp2-Csp2,in furoxan (C3-C4),1.417,1.417,0.006,1.412,1.422,14,,162,[c;x2:1]1:[c;x2:2]:[nX2;x2]:[o;x2]:[nX3+;x2](-[OX1-]):1,[cH:1]1[cH:2]no[n+]1[O-],C1CC[c:1]2no[n+]([O-])[c:2]2C1,yes,,text,,
+Csp2-Csp2,C=C-C(=O)(-C*) (overall),1.465,1.462,0.018,1.453,1.478,226,,146,"[#6X3;!$([#6]-[#6X3,#6X2,#7X2,#7X3+,a])]=[#6X3;!$([#6](-[#6X3,#6X2,#7X2,#7X3+,a])-[#6X3,#6X2,#7X2,#7X3+,a]):1]-[#6X3:2](=[OX1])-[CX4;!$(C~[!#6;!#1])]",C=[CH:1][C:2](C)=O,C[C:2](=O)[CH:1]=Cc1ccccc1,yes,,text,,2026-11-22
+Csp2-Csp2,C=C-C(=O)-C=C: non-quinonoid,1.456,1.455,0.012,1.447,1.464,28,,149,"[#6X3]=[#6X3:1]-[#6X3;!$([#6]1-[#6X3]=[#6X3]-[#6X3]-[#6X3]=,:[#6X3]-1):2](=[OX1])-[#6X3]=[#6X3]",C=[CH:1][C:2](=O)C=C,O=[C:2]1[CH:1]=CC(=O)C=C1,yes,,text,,2026-11-22
+Csp2-Csp2,"C=C-C(=O)-C=C: in benzoquinone (C,H-subst. only)",1.478,1.476,0.011,1.469,1.488,28,,147,"[#6X3:2]1(=[OX1])-[#6X3;!$([#6]~[!#6;!#1]):1]=[#6X3;!$([#6]~[!#6;!#1])]-[#6X3]-[#6X3]=,:[#6X3;!$([#6]~[!#6;!#1])]-1",O=[C:2]1[CH:1]=CC(=O)C=C1,,yes,,text,,2026-11-22
+Csp2-Csp2,C=C-C(=O)-C=C: in benzoquinone (any subst.),1.478,1.478,0.031,1.464,1.498,172,,148,"[#6X3:2]1(=[OX1])-[#6X3:1]=[#6X3]-[#6X3]-[#6X3]=,:[#6X3]-1",O=[C:2]1[C:1](Cl)=CC(=O)C=C1,,yes,,text,,2026-11-22
+Csp2-Csp2,C=C-COOH,1.475,1.476,0.015,1.461,1.488,22,,150,[#6X3]=[#6X3:1]-[#6X3:2](=[OX1])-[OX2H1],C=[CH:1][C:2](=O)O,,yes,,text,,2026-11-22
+Csp2-Csp2,C=C-COOC*,1.488,1.489,0.014,1.478,1.497,113,,151,[#6X3]=[#6X3:1]-[#6X3:2](=[OX1])-[OX2]-[CX4],C=[CH:1][C:2](=O)OC,,yes,,text,,2026-11-22
+Csp2-Csp2,C=C-COO-,1.502,1.499,0.017,1.488,1.510,11,,152,[#6X3]=[#6X3:1]-[#6X3:2](=[OX1])-[OX1-],C=[CH:1][C:2](=O)[O-],,yes,,text,,2026-11-22
+Csp2-Csp2,HOOC-COOH,1.538,1.537,0.007,1.535,1.541,9,,153,[OX2H1]-[#6X3:1](=[OX1])-[#6X3:2](=[OX1])-[OX2H1],O[C:1](=O)[C:2](=O)O,,yes,,text,,2026-11-22
+Csp2-Csp2,HOOC-COO-,1.549,1.552,0.009,1.546,1.553,13,,154,[OX2H1]-[#6X3:1](=[OX1])-[#6X3:2](=[OX1])-[OX1-],O[C:1](=O)[C:2](=O)[O-],,yes,,text,,2026-11-22
+Csp2-Csp2,-OOC-COO-,1.564,1.559,0.022,1.554,1.568,9,,155,[OX1-]-[#6X3:1](=[OX1])-[#6X3:2](=[OX1])-[OX1-],[O-][C:1](=O)[C:2](=O)[O-],,yes,,text,,2026-11-22
+Csp2-Csp2,formal Csp2-Csp2 single bond in selected non-fused heterocycles: in 1H-pyrrole (C3-C4),1.412,1.410,0.016,1.401,1.427,29,,156,[c;x2:1]1:[c;x2:2]:[c;x2]:[nX3;x2]:[c;x2]:1,[cH:1]1[cH:2]c[nH]c1,[cH:1]1c[nH]c2[c:2]1CCCC2,yes,,text,,2026-11-22
+Csp2-Csp2,in furan (C3-C4),1.423,1.423,0.016,1.412,1.433,62,,157,[c;x2:1]1:[c;x2:2]:[c;x2]:[o;x2]:[c;x2]:1,[cH:1]1[cH:2]coc1,[cH:1]1coc2[c:2]1CCCC2,yes,,text,,2026-11-22
+Csp2-Csp2,in thiophene (C3-C4),1.424,1.425,0.015,1.415,1.433,40,,158,[c;x2:1]1:[c;x2:2]:[c;x2]:[sX2;x2]:[c;x2]:1,[cH:1]1[cH:2]csc1,[cH:1]1csc2[c:2]1CCCC2,yes,,text,,2026-11-22
+Csp2-Csp2,in pyrazole (C3-C4),1.410,1.412,0.016,1.400,1.418,20,,159,[c;x2:1]1:[c;x2:2]:[c;x2]:[nX3;x2]:[nX2;x2]:1,[cH:1]1[cH:2]c[nH]n1,[cH:1]1n[nH]c2[c:2]1CCCC2,yes,,text,,2026-11-22
+Csp2-Csp2,in isoxazole (C3-C4),1.425,1.425,0.016,1.413,1.438,9,,160,[c;x2:1]1:[c;x2:2]:[c;x2]:[o;x2]:[nX2;x2]:1,[cH:1]1[cH:2]con1,[cH:1]1noc2[c:2]1CCCC2,yes,,text,,2026-11-22
+Csp2-Csp2,in furazan (C3-C4),1.428,1.427,0.007,1.422,1.435,6,,161,[c;x2:1]1:[c;x2:2]:[nX2;x2]:[o;x2]:[nX2;x2]:1,[cH:1]1[cH:2]non1,C1CC[c:1]2non[c:2]2C1,yes,,text,,2026-11-22
+Csp2-Csp2,in furoxan (C3-C4),1.417,1.417,0.006,1.412,1.422,14,,162,[c;x2:1]1:[c;x2:2]:[nX2;x2]:[o;x2]:[nX3+;x2](-[OX1-]):1,[cH:1]1[cH:2]no[n+]1[O-],C1CC[c:1]2no[n+]([O-])[c:2]2C1,yes,,text,,2026-11-22
 Csp2-Car,C=C-Car (conjugated),1.470,1.470,0.015,1.463,1.480,37,"16,18",163,,,,no,"distinguished by geometry (conjugated: torsion angle about the central C-C single bond 0 +/- 20 degrees (cis) or 180 +/- 20 degrees (trans), Note 16; row 165 is the overall row)",text,,
 Csp2-Car,C=C-Car (unconjugated) [label omitted on p. S8],1.488,1.490,0.012,1.480,1.496,87,"17,18",164,,,,no,"distinguished by geometry (unconjugated: torsion angle about the central C-C single bond 20-160 degrees, Note 17; row 165 is the overall row)",text,,
-Csp2-Car,cyclopropenyl (C=C)-Car,1.447,1.448,0.006,1.441,1.452,8,10,166,[c;$(c1aaaaa1):2]-[#6X3:1]1=[#6X3]-[CX4]-1,C1C=[C:1]1[c:2]2ccccc2,,yes,,text,,
-Csp2-Car,C=C-Car (overall),1.483,1.483,0.015,1.472,1.494,124,,165,"[#6X3;!$([#6]-[#6X3,#6X2,#7X2,#7X3+,a])]=[#6X3;!$([#6](-[#6X3,#6X2,#7X2,#7X3+,a])-[#6X3,#6X2,#7X2,#7X3+,a]):1]-[c;$(c1aaaaa1):2]",C=[CH:1][c:2]1ccccc1,c1ccc(cc1)C=[CH:1][c:2]1ccccc1,yes,,text,,
-Csp2-Car,Car-C(=O)-C*,1.488,1.489,0.016,1.478,1.500,84,,167,[CX4;!$(C~[!#6;!#1])]-[#6X3:1](=[OX1])-[c;$(c1aaaaa1):2],C[C:1](=O)[c:2]1ccccc1,,yes,,text,,
-Csp2-Car,Car-C(=O)-Car,1.480,1.481,0.017,1.468,1.494,58,,168,[c;$(c1aaaaa1)]-[#6X3:1](=[OX1])-[c;$(c1aaaaa1):2],O=[C:1](c1ccccc1)[c:2]1ccccc1,,yes,,text,,
-Csp2-Car,Car-COOH,1.484,1.485,0.014,1.474,1.491,75,,169,[OX2H1]-[#6X3:1](=[OX1])-[c;$(c1aaaaa1):2],O[C:1](=O)[c:2]1ccccc1,,yes,,text,,
-Csp2-Car,Car-C(=O)(-OC*),1.487,1.487,0.012,1.480,1.494,218,,170,[CX4]-[OX2]-[#6X3:1](=[OX1])-[c;$(c1aaaaa1):2],CO[C:1](=O)[c:2]1ccccc1,,yes,,text,,
-Csp2-Car,Car-COO-,1.504,1.509,0.014,1.495,1.512,26,,171,[OX1-]-[#6X3:1](=[OX1])-[c;$(c1aaaaa1):2],[O-][C:1](=O)[c:2]1ccccc1,,yes,,text,,
-Csp2-Car,Car-C(=O)-NH2,1.500,1.503,0.020,1.498,1.510,19,,172,[#7X3H2]-[#6X3:1](=[OX1])-[c;$(c1aaaaa1):2],N[C:1](=O)[c:2]1ccccc1,,yes,,text,,
+Csp2-Car,cyclopropenyl (C=C)-Car,1.447,1.448,0.006,1.441,1.452,8,10,166,[c;$(c1aaaaa1):2]-[#6X3:1]1=[#6X3]-[CX4]-1,C1C=[C:1]1[c:2]2ccccc2,,yes,,text,,2026-11-22
+Csp2-Car,C=C-Car (overall),1.483,1.483,0.015,1.472,1.494,124,,165,"[#6X3;!$([#6]-[#6X3,#6X2,#7X2,#7X3+,a])]=[#6X3;!$([#6](-[#6X3,#6X2,#7X2,#7X3+,a])-[#6X3,#6X2,#7X2,#7X3+,a]):1]-[c;$(c1aaaaa1):2]",C=[CH:1][c:2]1ccccc1,c1ccc(cc1)C=[CH:1][c:2]1ccccc1,yes,,text,,2026-11-22
+Csp2-Car,Car-C(=O)-C*,1.488,1.489,0.016,1.478,1.500,84,,167,[CX4;!$(C~[!#6;!#1])]-[#6X3:1](=[OX1])-[c;$(c1aaaaa1):2],C[C:1](=O)[c:2]1ccccc1,,yes,,text,,2026-11-22
+Csp2-Car,Car-C(=O)-Car,1.480,1.481,0.017,1.468,1.494,58,,168,[c;$(c1aaaaa1)]-[#6X3:1](=[OX1])-[c;$(c1aaaaa1):2],O=[C:1](c1ccccc1)[c:2]1ccccc1,,yes,,text,,2026-11-22
+Csp2-Car,Car-COOH,1.484,1.485,0.014,1.474,1.491,75,,169,[OX2H1]-[#6X3:1](=[OX1])-[c;$(c1aaaaa1):2],O[C:1](=O)[c:2]1ccccc1,,yes,,text,,2026-11-22
+Csp2-Car,Car-C(=O)(-OC*),1.487,1.487,0.012,1.480,1.494,218,,170,[CX4]-[OX2]-[#6X3:1](=[OX1])-[c;$(c1aaaaa1):2],CO[C:1](=O)[c:2]1ccccc1,,yes,,text,,2026-11-22
+Csp2-Car,Car-COO-,1.504,1.509,0.014,1.495,1.512,26,,171,[OX1-]-[#6X3:1](=[OX1])-[c;$(c1aaaaa1):2],[O-][C:1](=O)[c:2]1ccccc1,,yes,,text,,2026-11-22
+Csp2-Car,Car-C(=O)-NH2,1.500,1.503,0.020,1.498,1.510,19,,172,[#7X3H2]-[#6X3:1](=[OX1])-[c;$(c1aaaaa1):2],N[C:1](=O)[c:2]1ccccc1,,yes,,text,,2026-11-22
 Csp2-Car,Car-C=N-C# (conjugated),1.476,1.478,0.014,1.466,1.486,27,16,173,,,,no,"distinguished by geometry (conjugated: torsion angle about the Car-C single bond 0 +/- 20 degrees (cis) or 180 +/- 20 degrees (trans), Note 16; row 175 is the overall row)",text,,
 Csp2-Car,Car-C=N-C# (unconjugated),1.491,1.490,0.008,1.485,1.496,48,17,174,,,,no,"distinguished by geometry (unconjugated: torsion angle about the Car-C single bond 20-160 degrees, Note 17; row 175 is the overall row)",text,,
-Csp2-Car,Car-C=N-C# (overall),1.485,1.487,0.013,1.481,1.493,75,,175,[CX4]-[#7X2]=[#6X3:1]-[c;$(c1aaaaa1):2],CN=[CH:1][c:2]1ccccc1,,yes,,text,,
-Csp2-Car,in indole (C3-C3a),1.434,1.434,0.011,1.428,1.439,40,,176,[#6X3;!$(c1aaaaa1):1]1:[c;$(c1ccccc1):2]:c:[nX3]:[#6X3]:1,[cH:1]1c[nH]c2cccc[c:2]12,,yes,,text,,
-Csp2-Csp1,C=C-C≡C,1.431,1.427,0.014,1.425,1.441,11,7b,177,[#6X3]=[#6X3:1]-[#6X2:2]#[#6X2],C=[CH:1][C:2]#C,,yes,,text,,
-Csp2-Csp1,C=C-C≡N in TCNQ,1.427,1.427,0.010,1.420,1.433,280,19,178,"[NX1]#[#6X2:2]-[#6X3:1](-[#6X2]#[NX1])=[#6X3;$([#6]1-,:[#6X3]=,:[#6X3]-,:[#6X3]-,:[#6X3]=,:[#6X3]-,:1)]",N#[C:2][C:1](C#N)=C1C=CC(=C(C#N)C#N)C=C1,,yes,,text,,
-Car-Car,in biphenyls (ortho subst. all H),1.487,1.488,0.007,1.484,1.493,30,,179,[cH1]:[c;$(c1ccccc1):1](:[cH1])-[c;$(c1ccccc1):2](:[cH1]):[cH1],c1cc[c:1](cc1)[c:2]1ccccc1,Cc1cccc[c:1]1[c:2]2ccccc2,yes,,text,,
-Car-Car,in biphenyls (≥1 non-H ortho-subst.),1.490,1.491,0.010,1.486,1.495,212,,180,[c;$(c1ccccc1):1]-[c;$(c1ccccc1):2],Cc1cccc[c:1]1[c:2]2ccccc2,c1cc[c:1](cc1)[c:2]1ccccc1,yes,,text,,
-Car-Csp1,Car-C≡C,1.434,1.436,0.006,1.430,1.437,37,,181,[c;$(c1aaaaa1):1]-[#6X2:2]#[#6X2],C#[C:2][c:1]1ccccc1,,yes,,text,,
-Car-Csp1,Car-C≡N,1.443,1.444,0.008,1.436,1.448,31,,182,[c;$(c1aaaaa1):1]-[#6X2:2]#[NX1],N#[C:2][c:1]1ccccc1,,yes,,text,,
-Csp1-Csp1,C≡C-C≡C,1.377,1.378,0.012,1.374,1.384,21,,183,[#6X2]#[#6X2:1]-[#6X2:2]#[#6X2],C#[C:1][C:2]#C,,yes,,text,,
+Csp2-Car,Car-C=N-C# (overall),1.485,1.487,0.013,1.481,1.493,75,,175,[CX4]-[#7X2]=[#6X3:1]-[c;$(c1aaaaa1):2],CN=[CH:1][c:2]1ccccc1,,yes,,text,,2026-11-22
+Csp2-Car,in indole (C3-C3a),1.434,1.434,0.011,1.428,1.439,40,,176,[#6X3;!$(c1aaaaa1):1]1:[c;$(c1ccccc1):2]:c:[nX3]:[#6X3]:1,[cH:1]1c[nH]c2cccc[c:2]12,,yes,,text,,2026-11-22
+Csp2-Csp1,C=C-C≡C,1.431,1.427,0.014,1.425,1.441,11,7b,177,[#6X3]=[#6X3:1]-[#6X2:2]#[#6X2],C=[CH:1][C:2]#C,,yes,,text,,2026-11-22
+Csp2-Csp1,C=C-C≡N in TCNQ,1.427,1.427,0.010,1.420,1.433,280,19,178,"[NX1]#[#6X2:2]-[#6X3:1](-[#6X2]#[NX1])=[#6X3;$([#6]1:[#6X3]:[#6X3]:[#6X3]:[#6X3]:[#6X3]:1)]",N#[C:2][C:1](C#N)=C1C=CC(=C(C#N)C#N)C=C1,,yes,,text,,2026-11-22
+Car-Car,in biphenyls (ortho subst. all H),1.487,1.488,0.007,1.484,1.493,30,,179,[cH1]:[c;$(c1ccccc1):1](:[cH1])-[c;$(c1ccccc1):2](:[cH1]):[cH1],c1cc[c:1](cc1)[c:2]1ccccc1,Cc1cccc[c:1]1[c:2]2ccccc2,yes,,text,,2026-11-22
+Car-Car,in biphenyls (≥1 non-H ortho-subst.),1.490,1.491,0.010,1.486,1.495,212,,180,[c;$(c1ccccc1):1]-[c;$(c1ccccc1):2],Cc1cccc[c:1]1[c:2]2ccccc2,c1cc[c:1](cc1)[c:2]1ccccc1,yes,,text,,2026-11-22
+Car-Csp1,Car-C≡C,1.434,1.436,0.006,1.430,1.437,37,,181,[c;$(c1aaaaa1):1]-[#6X2:2]#[#6X2],C#[C:2][c:1]1ccccc1,,yes,,text,,2026-11-22
+Car-Csp1,Car-C≡N,1.443,1.444,0.008,1.436,1.448,31,,182,[c;$(c1aaaaa1):1]-[#6X2:2]#[NX1],N#[C:2][c:1]1ccccc1,,yes,,text,,2026-11-22
+Csp1-Csp1,C≡C-C≡C,1.377,1.378,0.012,1.374,1.384,21,,183,[#6X2]#[#6X2:1]-[#6X2:2]#[#6X2],C#[C:1][C:2]#C,,yes,,text,,2026-11-22
 Csp2=Csp2,C*-CH=CH2,1.299,1.300,0.027,1.280,1.311,42,,184,,,,no,awaiting curation,text,,
 Csp2=Csp2,(C*)2-C=CH2,1.321,1.321,0.013,1.313,1.328,77,,185,,,,no,awaiting curation,text,,
 Csp2=Csp2,C*-CH=CH-C* (cis),1.317,1.318,0.013,1.310,1.323,106,,186,,,,no,awaiting curation,text,,
