@@ -96,6 +96,8 @@ Reasons for `use = no`, used word for word, with the bracketed part filled in:
 
 Correction (2026-11-22): the owner added the "no stated environment" reason during Task 7, for rows 55 and 64, whose only description is CSD reference codes.
 
+Correction (2026-11-22): the owner decided during Task 9 that a qualifier on atoms the reach rule cannot reach, such as "C,H-subst." on ring atoms more than two bonds from the bond or the `C*` restriction on a carbon two bonds out, does not make a row `no`. Write the qualifier as far as the reach rule allows, leave the farther atoms unconstrained, and list in the task report what was left unchecked. `needs more context than two bonds beyond the bond` stays for rows whose distinguishing environment, the part that separates the row from its neighbours, lies beyond reach.
+
 ### Reading the paper's notation
 
 Pages S3 to S5 define the notation; the main points:
