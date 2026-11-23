@@ -30,7 +30,13 @@ DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 # Original row numbers whose rows have been written (CURATED_ROWS) and reviewed
 # (REVIEWED_ROWS). Each curation task appends its range.
-CURATED_ROWS: list[range] = [range(1, 72), range(72, 129), range(129, 184), range(184, 242)]
+CURATED_ROWS: list[range] = [
+    range(1, 72),
+    range(72, 129),
+    range(129, 184),
+    range(184, 242),
+    range(242, 294),
+]
 REVIEWED_ROWS: list[range] = [range(1, 72), range(72, 129), range(129, 184), range(184, 242)]
 
 
