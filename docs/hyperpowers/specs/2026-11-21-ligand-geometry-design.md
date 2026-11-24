@@ -1,5 +1,7 @@
 # Ligand Geometry Checks: Design
 
+**Outcome:** implemented 2026-11-24 (2026-11-21-ligand-allen-table.md); 13 decisions under docs/hyperpowers/decisions/.
+
 Date: 2026-11-21
 Status: approved design
 
@@ -180,6 +182,33 @@ Out of scope for this round:
   the PDF is available. Rejected: synthetic ligands built with a conformer
   generator (they add a dependency and do not exercise OEChem's PDB bond
   perception).
+- **Atoms with a repeated name are left out of the working copy.** An atom
+  whose name repeats an earlier atom's name in the same residue (an
+  alternate location the reader kept) is left out of the working copy
+  together with its bonds, in every residue the copy reaches, protein
+  residues included, so no pattern matches across two alternate positions.
+  The owner decided this during Plan 1 (2026-11-22). Rejected: checking
+  repeated names in small-molecule residues only (a protein neighbour with
+  two positions would still give a pattern two copies of one atom).
+- **A row pattern looks at most two bonds past the bond, and a qualifier
+  beyond that is checked as far as allowed.** A recursive SMARTS part on
+  atom 1 or atom 2 may reach two bonds; on any other atom, one bond or a
+  single ring. A row whose printed qualifier lies beyond this reach, such
+  as "C,H-subst." on far ring atoms or `C*` on a carbon two bonds out,
+  stays usable: the qualifier is written as far as the reach allows and
+  the farther atoms are left unconstrained. The owner decided both during
+  Plan 1 (2026-11-22 and 2026-11-23). Rejected: marking such rows unusable
+  (it would drop most ring and substituted rows); unlimited recursion (the
+  working copy's neighbourhood and the review of each pattern both rest on
+  a fixed reach).
+- **Rows labelled P(3) whose printed phosphorus is P(V) use
+  four-coordinate phosphorus.** Phosphazene-ring phosphorus, and rows
+  labelled P(3) whose printed substructure clearly shows P(V) (P=S, P=O or
+  four printed neighbours), are written `[PX4]`, departing from the
+  paper's label. The owner decided this during Plan 1 (2026-11-23 and
+  2026-11-24). Rejected: following the label with `[PX3]` (the rows would
+  never match the compounds the paper measured); marking the rows
+  unusable.
 
 ## Design
 
