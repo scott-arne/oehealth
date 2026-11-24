@@ -445,65 +445,65 @@ Csp3-O(2),C4-O4-C1-O1-C* in furanoses (overall values): C1-O1,1.410,1.409,0.014,
 Csp3-O(2),C4-O4-C1-O1-C* in furanoses (overall values): O1-C*,1.439,1.437,0.014,1.429,1.449,23,"30,31",444,[CX4;!$(C(~[!#6;!#1])~[!#6;!#1]):1]-[OX2:2]!@[CX4;$(C1O[CX4][CX4][CX4]1)],[CH3:1][O:2]C1OC(CO)C(O)C1O,,yes,,text,,2026-11-23
 Csp3-O(2),Miscellaneous: C#-O-SiX3,1.416,1.416,0.017,1.405,1.428,29,,445,[CX4:1]-[OX2:2]-[SiX4],C[Si](C)(C)[O:2][CH3:1],,yes,,text,,2026-11-23
 Csp3-O(2),Miscellaneous: C*-O-SO2-C,1.465,1.461,0.014,1.454,1.475,33,,446,[CX4;!$(C(~[!#6;!#1])~[!#6;!#1]):1]-[OX2:2]-[SX4](=[OX1])(=[OX1])-[#6],CS(=O)(=O)[O:2][CH3:1],,yes,,text,,2026-11-23
-Csp2-O(2),in enols: C=C-OH,1.333,1.331,0.017,1.324,1.342,53,,447,[CX3:1](=[#6])-[OX2H1:2],CC(=O)C=[C:1](C)[OH:2],,yes,,text,,
-Csp2-O(2),in enol esters: C=C-O-C*,1.354,1.353,0.016,1.341,1.363,40,,448,[CX3:1](=[#6])-[OX2:2]-[CX4;!$(C(~[!#6;!#1])~[!#6;!#1])],C=[CH:1][O:2]C,,yes,,text,,
-Csp2-O(2),in acids: C*-C(=O)-OH,1.308,1.311,0.019,1.298,1.320,174,,449,[CX3:1](-[CX4;!$(C~[!#6;!#1])])(=[OX1])-[OX2H1:2],C[C:1](=O)[OH:2],,yes,,text,,
-Csp2-O(2),in acids: C=C-C(=O)-OH,1.293,1.295,0.019,1.279,1.307,22,,450,[CX3:1](-[CX3]=[#6])(=[OX1])-[OX2H1:2],C=C[C:1](=O)[OH:2],,yes,,text,,
-Csp2-O(2),in acids: Car-C(=O)-OH,1.305,1.311,0.020,1.291,1.317,75,,451,[CX3:1](-[c;$(c1aaaaa1)])(=[OX1])-[OX2H1:2],O=[C:1]([OH:2])c1ccccc1,,yes,,text,,
-Csp2-O(2),in ring systems: β-lactones: C*-C(=O)-O-C*,1.359,1.359,0.013,1.348,1.371,4,13,461,[CX3:1]1(=[OX1])-[OX2:2]-[CX4;!$(C(~[!#6;!#1])~[!#6;!#1])]-[CX4;!$(C~[!#6;!#1])]-1,O=[C:1]1CC[O:2]1,CC(C)(C)OC(=O)N[C@@H]1[C:1](=O)[O:2]C1,yes,,text,,
-Csp2-O(2),in ring systems: γ-lactones: C*-C(=O)-O-C*,1.350,1.349,0.012,1.342,1.359,110,12,462,[CX3:1]1(=[OX1])-[OX2:2]-[CX4;!$(C(~[!#6;!#1])~[!#6;!#1])]-[#6]-[CX4;!$(C~[!#6;!#1])]-1,O=[C:1]1CCC[O:2]1,CC1(C)C[O:2][C:1](=O)C1O,yes,,text,,
-Csp2-O(2),in ring systems: δ-lactones: C*-C(=O)-O-C*,1.339,1.339,0.016,1.332,1.347,27,12,463,[CX3:1]1(=[OX1])-[OX2:2]-[CX4;!$(C(~[!#6;!#1])~[!#6;!#1])]-[#6]~[#6]-[CX4;!$(C~[!#6;!#1])]-1,O=[C:1]1CCCC[O:2]1,OCC1[O:2][C:1](=O)C(O)C(O)C1O,yes,,text,,
-Csp2-O(2),in esters: C*-C(=O)-O-C*,1.336,1.337,0.014,1.328,1.346,551,"12,29",452,[CX3:1](-[CX4;!$(C~[!#6;!#1])])(=[OX1])-[OX2:2]-[CX4;!$(C(~[!#6;!#1])~[!#6;!#1])],C[C:1](=O)[O:2]C,,yes,,text,,
-Csp2-O(2),in esters: C=C-C(=O)-O-C*,1.332,1.331,0.011,1.324,1.339,112,,453,[CX3:1](-[CX3]=[#6])(=[OX1])-[OX2:2]-[CX4;!$(C(~[!#6;!#1])~[!#6;!#1])],C=C[C:1](=O)[O:2]C,,yes,,text,,
-Csp2-O(2),in esters: Car-C(=O)-O-C*,1.337,1.335,0.013,1.329,1.344,219,12,454,[CX3:1](-[c;$(c1aaaaa1)])(=[OX1])-[OX2:2]-[CX4;!$(C(~[!#6;!#1])~[!#6;!#1])],C[O:2][C:1](=O)c1ccccc1,,yes,,text,,
-Csp2-O(2),in esters: C*-C(=O)-O-C=C [C(=O)-O bond],1.362,1.359,0.018,1.351,1.374,26,,455,[CX3:1](-[CX4;!$(C~[!#6;!#1])])(=[OX1])-[OX2:2]-[CX3]=[#6],C[C:1](=O)[O:2]C=C,,yes,,text,,
-Csp2-O(2),in esters: C*-C(=O)-O-C=C [O-C=C bond],1.407,1.405,0.017,1.394,1.420,26,,456,[CX3:1](=[#6])-[OX2:2]-[CX3](=[OX1])-[CX4],CC(=O)[O:2][CH:1]=C,,yes,,text,,
-Csp2-O(2),in esters: C*-C(=O)-O-Car,1.360,1.359,0.011,1.355,1.367,40,12,457,[CX3:1](-[CX4;!$(C~[!#6;!#1])])(=[OX1])-[OX2:2]-[c;$(c1aaaaa1)],C[C:1](=O)[O:2]c1ccccc1,,yes,,image,S12: 1.360 1.359 0.011 1.355 1.367 40,
-Csp2-O(2),in anhydrides: O=C-O-C=O,1.386,1.386,0.011,1.379,1.393,70,,458,[CX3:1](=[OX1])-[OX2:2]-[CX3]=[OX1],CC(=O)[O:2][C:1](C)=O,,yes,,text,,
-Csp2-O(2),"in ring systems: furan (O1-C2, O1-C5)",1.368,1.369,0.015,1.359,1.377,125,,459,[c;!$(c1aaaaa1):1]1:[o:2]:c:c:c:1,[o:2]1[cH:1]ccc1,[o:2]1[cH:1]ncc1,yes,,text,,
-Csp2-O(2),in ring systems: isoxazole (O1-C5),1.354,1.354,0.010,1.345,1.360,9,,460,[c;!$(c1aaaaa1):1]1:[o:2]:[nX2]:c:c:1,c1cn[o:2][cH:1]1,,yes,,text,,
-Car-O(2),in phenols: Car-OH,1.362,1.364,0.015,1.353,1.373,551,,464,[c;$(c1aaaaa1):1]-[OX2H1:2],[OH:2][c:1]1ccccc1,,yes,,text,,
-Car-O(2),in aryl alkyl ethers: Car-O-C*,1.370,1.370,0.011,1.363,1.377,920,"29,32",465,[c;$(c1aaaaa1):1]-[OX2:2]-[CX4;!$(C(~[!#6;!#1])~[!#6;!#1])],C[O:2][c:1]1ccccc1,,yes,,text,,
-Car-O(2),in diaryl ethers: Car-O-Car,1.384,1.381,0.014,1.375,1.391,132,,466,[c;$(c1aaaaa1):1]-[OX2:2]-[c;$(c1aaaaa1)],c1ccc(cc1)[O:2][c:1]1ccccc1,,yes,,text,,
-Car-O(2),in esters: Car-O-C(=O)-C*,1.401,1.401,0.010,1.394,1.408,40,12,467,[c;$(c1aaaaa1):1]-[OX2:2]-[CX3](=[OX1])-[CX4],CC(=O)[O:2][c:1]1ccccc1,,yes,,text,,
-Csp2=O(1),in aldehydes and ketones: C*-CH=O,1.192,1.192,0.005,1.188,1.197,7,,468,[CH1X3:1](-[CX4;!$(C~[!#6;!#1])])=[OX1:2],C[CH:1]=[O:2],,yes,,text,,
-Csp2=O(1),in aldehydes and ketones: (C#)2-C=O in cyclobutanones,1.198,1.198,0.007,1.194,1.204,12,,470,[CX3:1]1(=[OX1:2])-[CX4]-[#6]-[CX4]-1,[O:2]=[C:1]1CCC1,[O:2]=[C:1]1COC1,yes,,text,,
-Csp2=O(1),in aldehydes and ketones: (C#)2-C=O in cyclopentanones,1.208,1.208,0.007,1.203,1.212,155,,471,[CX3:1]1(=[OX1:2])-[CX4]-[#6]-[#6]-[CX4]-1,[O:2]=[C:1]1CCCC1,[O:2]=[C:1]1CCOC1,yes,,text,,
-Csp2=O(1),in aldehydes and ketones: (C#)2-C=O in cyclohexanones,1.211,1.211,0.009,1.207,1.216,312,,472,[CX3;$([#6]1-[#6]-[#6]-[#6]-[#6]-[#6]-1):1](-[CX4])(-[CX4])=[OX1:2],[O:2]=[C:1]1CCCCC1,[O:2]=[C:1]1CCOCC1,yes,,text,,
-Csp2=O(1),in aldehydes and ketones: (C*)2-C=O,1.210,1.210,0.008,1.206,1.215,474,5,469,[CX3;!$([#6]1~[!#1]~[!#1]~1);!$([#6]1~[!#1]~[!#1]~[!#1]~1):1](-[CX4;!$(C~[!#6;!#1])])(-[CX4;!$(C~[!#6;!#1])])=[OX1:2],C[C:1](C)=[O:2],[O:2]=[C:1]1CC1,yes,,text,,
-Csp2=O(1),in aldehydes and ketones: C=O in benzoquinones,1.222,1.220,0.013,1.211,1.231,86,,477,"[CX3;$([#6]1-[#6X3]=[#6X3]-[#6X3]-[#6X3]=,:[#6X3]-1),$([#6]1-[#6X3]-[#6X3]=,:[#6X3]-[#6X3]=[#6X3]-1):1]=[OX1:2]",[O:2]=[C:1]1C=CC(=O)C=C1,CC1(C)C=C[C:1](=[O:2])C=C1,yes,,text,,
-Csp2=O(1),in aldehydes and ketones: (C=C)2-C=O,1.233,1.229,0.010,1.226,1.242,28,,474,[CX3:1](-[CX3]=[#6])(-[CX3]=[#6])=[OX1:2],CC(C)=C[C:1](=[O:2])C=C(C)C,,yes,,text,,
-Csp2=O(1),in aldehydes and ketones: (Car)2-C=O,1.230,1.226,0.015,1.220,1.238,66,,476,[CX3:1](-[c;$(c1aaaaa1)])(-[c;$(c1aaaaa1)])=[OX1:2],[O:2]=[C:1](c1ccccc1)c1ccccc1,,yes,,text,,
-Csp2=O(1),in aldehydes and ketones: C=C-C=O,1.222,1.222,0.010,1.216,1.229,225,,473,[CX3;!$(C-[!#6;!#1]):1](-[CX3]=[#6])=[OX1:2],C=C[C:1](C)=[O:2],C=C[C:1](=[O:2])OC,yes,,text,,
-Csp2=O(1),in aldehydes and ketones: Car-C=O,1.221,1.218,0.014,1.212,1.229,85,,475,[CX3;!$(C-[!#6;!#1]):1](-[c;$(c1aaaaa1)])=[OX1:2],C[C:1](=[O:2])c1ccccc1,CO[C:1](=[O:2])c1ccccc1,yes,,text,,
-Csp2=O(1),delocalized double bonds in carboxylate anions: H-C≃O2- (formate),1.242,1.243,0.012,1.234,1.252,24,,478,[CH1X3;$(C(=[OX1])-[OX1-]):1]~[OX1:2],[O-][CH:1]=[O:2],,yes,,text,,
-Csp2=O(1),delocalized double bonds in carboxylate anions: C*-C≃O2-,1.254,1.253,0.010,1.247,1.261,114,,479,[CX3;$(C(=[OX1])-[OX1-]):1](-[CX4;!$(C~[!#6;!#1])])~[OX1:2],C[C:1](=[O:2])[O-],,yes,,text,,
-Csp2=O(1),delocalized double bonds in carboxylate anions: C=C-C≃O2-,1.250,1.248,0.017,1.238,1.261,52,,480,[CX3;$(C(=[OX1])-[OX1-]):1](-[CX3]=[#6])~[OX1:2],C=C[C:1](=[O:2])[O-],,yes,,text,,
-Csp2=O(1),delocalized double bonds in carboxylate anions: Car-C≃O2-,1.255,1.253,0.010,1.249,1.262,22,,481,[CX3;$(C(=[OX1])-[OX1-]):1](-[c;$(c1aaaaa1)])~[OX1:2],[O-][C:1](=[O:2])c1ccccc1,,yes,,text,,
-Csp2=O(1),delocalized double bonds in carboxylate anions: HOOC-C≃O2- (hydrogen oxalate),1.243,1.247,0.015,1.232,1.256,26,,482,[CX3;$(C(=[OX1])-[OX1-]):1](-[CX3](=[OX1])-[OX2H1])~[OX1:2],OC(=O)[C:1](=[O:2])[O-],,yes,,text,,
-Csp2=O(1),delocalized double bonds in carboxylate anions: -O2≃C-C≃O2- (oxalate),1.251,1.251,0.007,1.248,1.254,18,,483,[CX3;$(C(=[OX1])-[OX1-]):1](-[CX3;$(C(=[OX1])-[OX1-])])~[OX1:2],[O-]C(=O)[C:1](=[O:2])[O-],,yes,,text,,
-Csp2=O(1),in carboxylic acids (X-COOH): C*-C(=O)-OH,1.214,1.214,0.019,1.203,1.224,175,,484,[CX3:1](-[CX4;!$(C~[!#6;!#1])])(-[OX2H1])=[OX1:2],C[C:1](=[O:2])O,,yes,,text,,
-Csp2=O(1),in carboxylic acids (X-COOH): C=C-C(=O)-OH,1.229,1.226,0.017,1.218,1.237,22,,485,[CX3:1](-[CX3]=[#6])(-[OX2H1])=[OX1:2],C=C[C:1](=[O:2])O,,yes,,text,,
-Csp2=O(1),in carboxylic acids (X-COOH): Car-C(=O)-OH,1.226,1.223,0.020,1.211,1.241,75,,486,[CX3:1](-[c;$(c1aaaaa1)])(-[OX2H1])=[OX1:2],O[C:1](=[O:2])c1ccccc1,,yes,,text,,
-Csp2=O(1),in β-lactones: C*-C(=O)-O-C*,1.193,1.193,0.006,1.187,1.198,4,13,493,[CX3:1]1(=[OX1:2])-[OX2]-[CX4]-[CX4;!$(C~[!#6;!#1])]-1,[O:2]=[C:1]1CCO1,CC(C)(C)OC(=O)N[C@@H]1[C:1](=[O:2])OC1,yes,,text,,
-Csp2=O(1),in γ-lactones: C*-C(=O)-O-C*,1.201,1.202,0.009,1.196,1.206,109,12,494,[CX3:1]1(=[OX1:2])-[OX2]-[CX4]-[#6]-[CX4;!$(C~[!#6;!#1])]-1,[O:2]=[C:1]1CCCO1,CC1(C)CO[C:1](=[O:2])C1O,yes,,text,,
-Csp2=O(1),in δ-lactones: C*-C(=O)-O-C*,1.205,1.207,0.008,1.201,1.209,27,12,495,[CX3;$([#6]1-[OX2]-[CX4]-[#6]~[#6]-[CX4]-1):1](=[OX1:2])-[CX4;!$(C~[!#6;!#1])],[O:2]=[C:1]1CCCCO1,OCC1O[C:1](=[O:2])C(O)C(O)C1O,yes,,text,,
-Csp2=O(1),in esters: C*-C(=O)-O-C*,1.196,1.196,0.010,1.190,1.202,551,12,487,[CX3:1](-[CX4;!$(C~[!#6;!#1])])(-[OX2]-[CX4])=[OX1:2],C[C:1](=[O:2])OC,,yes,,text,,
-Csp2=O(1),in esters: C=C-C(=O)-O-C*,1.199,1.198,0.009,1.193,1.203,113,,488,[CX3:1](-[CX3]=[#6])(-[OX2]-[CX4])=[OX1:2],C=C[C:1](=[O:2])OC,,yes,,text,,
-Csp2=O(1),in esters: Car-C(=O)-O-C*,1.202,1.201,0.009,1.196,1.207,218,12,489,[CX3:1](-[c;$(c1aaaaa1)])(-[OX2]-[CX4])=[OX1:2],CO[C:1](=[O:2])c1ccccc1,,yes,,text,,
+Csp2-O(2),in enols: C=C-OH,1.333,1.331,0.017,1.324,1.342,53,,447,[CX3:1](=[#6])-[OX2H1:2],CC(=O)C=[C:1](C)[OH:2],,yes,,text,,2026-11-23
+Csp2-O(2),in enol esters: C=C-O-C*,1.354,1.353,0.016,1.341,1.363,40,,448,[CX3:1](=[#6])-[OX2:2]-[CX4;!$(C(~[!#6;!#1])~[!#6;!#1])],C=[CH:1][O:2]C,,yes,,text,,2026-11-23
+Csp2-O(2),in acids: C*-C(=O)-OH,1.308,1.311,0.019,1.298,1.320,174,,449,[CX3:1](-[CX4;!$(C~[!#6;!#1])])(=[OX1])-[OX2H1:2],C[C:1](=O)[OH:2],,yes,,text,,2026-11-23
+Csp2-O(2),in acids: C=C-C(=O)-OH,1.293,1.295,0.019,1.279,1.307,22,,450,[CX3:1](-[CX3]=[#6])(=[OX1])-[OX2H1:2],C=C[C:1](=O)[OH:2],,yes,,text,,2026-11-23
+Csp2-O(2),in acids: Car-C(=O)-OH,1.305,1.311,0.020,1.291,1.317,75,,451,[CX3:1](-[c;$(c1aaaaa1)])(=[OX1])-[OX2H1:2],O=[C:1]([OH:2])c1ccccc1,,yes,,text,,2026-11-23
+Csp2-O(2),in ring systems: β-lactones: C*-C(=O)-O-C*,1.359,1.359,0.013,1.348,1.371,4,13,461,[CX3:1]1(=[OX1])-[OX2:2]-[CX4;!$(C(~[!#6;!#1])~[!#6;!#1])]-[CX4;!$(C~[!#6;!#1])]-1,O=[C:1]1CC[O:2]1,CC(C)(C)OC(=O)N[C@@H]1[C:1](=O)[O:2]C1,yes,,text,,2026-11-23
+Csp2-O(2),in ring systems: γ-lactones: C*-C(=O)-O-C*,1.350,1.349,0.012,1.342,1.359,110,12,462,[CX3:1]1(=[OX1])-[OX2:2]-[CX4;!$(C(~[!#6;!#1])~[!#6;!#1])]-[#6]-[CX4;!$(C~[!#6;!#1])]-1,O=[C:1]1CCC[O:2]1,CC1(C)C[O:2][C:1](=O)C1O,yes,,text,,2026-11-23
+Csp2-O(2),in ring systems: δ-lactones: C*-C(=O)-O-C*,1.339,1.339,0.016,1.332,1.347,27,12,463,[CX3:1]1(=[OX1])-[OX2:2]-[CX4;!$(C(~[!#6;!#1])~[!#6;!#1])]-[#6]~[#6]-[CX4;!$(C~[!#6;!#1])]-1,O=[C:1]1CCCC[O:2]1,OCC1[O:2][C:1](=O)C(O)C(O)C1O,yes,,text,,2026-11-23
+Csp2-O(2),in esters: C*-C(=O)-O-C*,1.336,1.337,0.014,1.328,1.346,551,"12,29",452,[CX3:1](-[CX4;!$(C~[!#6;!#1])])(=[OX1])-[OX2:2]-[CX4;!$(C(~[!#6;!#1])~[!#6;!#1])],C[C:1](=O)[O:2]C,,yes,,text,,2026-11-23
+Csp2-O(2),in esters: C=C-C(=O)-O-C*,1.332,1.331,0.011,1.324,1.339,112,,453,[CX3:1](-[CX3]=[#6])(=[OX1])-[OX2:2]-[CX4;!$(C(~[!#6;!#1])~[!#6;!#1])],C=C[C:1](=O)[O:2]C,,yes,,text,,2026-11-23
+Csp2-O(2),in esters: Car-C(=O)-O-C*,1.337,1.335,0.013,1.329,1.344,219,12,454,[CX3:1](-[c;$(c1aaaaa1)])(=[OX1])-[OX2:2]-[CX4;!$(C(~[!#6;!#1])~[!#6;!#1])],C[O:2][C:1](=O)c1ccccc1,,yes,,text,,2026-11-23
+Csp2-O(2),in esters: C*-C(=O)-O-C=C [C(=O)-O bond],1.362,1.359,0.018,1.351,1.374,26,,455,[CX3:1](-[CX4;!$(C~[!#6;!#1])])(=[OX1])-[OX2:2]-[CX3]=[#6],C[C:1](=O)[O:2]C=C,,yes,,text,,2026-11-23
+Csp2-O(2),in esters: C*-C(=O)-O-C=C [O-C=C bond],1.407,1.405,0.017,1.394,1.420,26,,456,[CX3:1](=[#6])-[OX2:2]-[CX3](=[OX1])-[CX4],CC(=O)[O:2][CH:1]=C,,yes,,text,,2026-11-23
+Csp2-O(2),in esters: C*-C(=O)-O-Car,1.360,1.359,0.011,1.355,1.367,40,12,457,[CX3:1](-[CX4;!$(C~[!#6;!#1])])(=[OX1])-[OX2:2]-[c;$(c1aaaaa1)],C[C:1](=O)[O:2]c1ccccc1,,yes,,image,S12: 1.360 1.359 0.011 1.355 1.367 40,2026-11-23
+Csp2-O(2),in anhydrides: O=C-O-C=O,1.386,1.386,0.011,1.379,1.393,70,,458,[CX3:1](=[OX1])-[OX2:2]-[CX3]=[OX1],CC(=O)[O:2][C:1](C)=O,,yes,,text,,2026-11-23
+Csp2-O(2),"in ring systems: furan (O1-C2, O1-C5)",1.368,1.369,0.015,1.359,1.377,125,,459,[c;!$(c1aaaaa1):1]1:[o:2]:c:c:c:1,[o:2]1[cH:1]ccc1,[o:2]1[cH:1]ncc1,yes,,text,,2026-11-23
+Csp2-O(2),in ring systems: isoxazole (O1-C5),1.354,1.354,0.010,1.345,1.360,9,,460,[c;!$(c1aaaaa1):1]1:[o:2]:[nX2]:c:c:1,c1cn[o:2][cH:1]1,,yes,,text,,2026-11-23
+Car-O(2),in phenols: Car-OH,1.362,1.364,0.015,1.353,1.373,551,,464,[c;$(c1aaaaa1):1]-[OX2H1:2],[OH:2][c:1]1ccccc1,,yes,,text,,2026-11-23
+Car-O(2),in aryl alkyl ethers: Car-O-C*,1.370,1.370,0.011,1.363,1.377,920,"29,32",465,[c;$(c1aaaaa1):1]-[OX2:2]-[CX4;!$(C(~[!#6;!#1])~[!#6;!#1])],C[O:2][c:1]1ccccc1,,yes,,text,,2026-11-23
+Car-O(2),in diaryl ethers: Car-O-Car,1.384,1.381,0.014,1.375,1.391,132,,466,[c;$(c1aaaaa1):1]-[OX2:2]-[c;$(c1aaaaa1)],c1ccc(cc1)[O:2][c:1]1ccccc1,,yes,,text,,2026-11-23
+Car-O(2),in esters: Car-O-C(=O)-C*,1.401,1.401,0.010,1.394,1.408,40,12,467,[c;$(c1aaaaa1):1]-[OX2:2]-[CX3](=[OX1])-[CX4],CC(=O)[O:2][c:1]1ccccc1,,yes,,text,,2026-11-23
+Csp2=O(1),in aldehydes and ketones: C*-CH=O,1.192,1.192,0.005,1.188,1.197,7,,468,[CH1X3:1](-[CX4;!$(C~[!#6;!#1])])=[OX1:2],C[CH:1]=[O:2],,yes,,text,,2026-11-23
+Csp2=O(1),in aldehydes and ketones: (C#)2-C=O in cyclobutanones,1.198,1.198,0.007,1.194,1.204,12,,470,[CX3:1]1(=[OX1:2])-[CX4]-[#6]-[CX4]-1,[O:2]=[C:1]1CCC1,[O:2]=[C:1]1COC1,yes,,text,,2026-11-23
+Csp2=O(1),in aldehydes and ketones: (C#)2-C=O in cyclopentanones,1.208,1.208,0.007,1.203,1.212,155,,471,[CX3:1]1(=[OX1:2])-[CX4]-[#6]-[#6]-[CX4]-1,[O:2]=[C:1]1CCCC1,[O:2]=[C:1]1CCOC1,yes,,text,,2026-11-23
+Csp2=O(1),in aldehydes and ketones: (C#)2-C=O in cyclohexanones,1.211,1.211,0.009,1.207,1.216,312,,472,[CX3;$([#6]1-[#6]-[#6]-[#6]-[#6]-[#6]-1):1](-[CX4])(-[CX4])=[OX1:2],[O:2]=[C:1]1CCCCC1,[O:2]=[C:1]1CCOCC1,yes,,text,,2026-11-23
+Csp2=O(1),in aldehydes and ketones: (C*)2-C=O,1.210,1.210,0.008,1.206,1.215,474,5,469,[CX3;!$([#6]1~[!#1]~[!#1]~1);!$([#6]1~[!#1]~[!#1]~[!#1]~1):1](-[CX4;!$(C~[!#6;!#1])])(-[CX4;!$(C~[!#6;!#1])])=[OX1:2],C[C:1](C)=[O:2],[O:2]=[C:1]1CC1,yes,,text,,2026-11-23
+Csp2=O(1),in aldehydes and ketones: C=O in benzoquinones,1.222,1.220,0.013,1.211,1.231,86,,477,"[CX3;$([#6]1-[#6X3]=[#6X3]-[#6X3]-[#6X3]=,:[#6X3]-1),$([#6]1-[#6X3]-[#6X3]=,:[#6X3]-[#6X3]=[#6X3]-1):1]=[OX1:2]",[O:2]=[C:1]1C=CC(=O)C=C1,CC1(C)C=C[C:1](=[O:2])C=C1,yes,,text,,2026-11-23
+Csp2=O(1),in aldehydes and ketones: (C=C)2-C=O,1.233,1.229,0.010,1.226,1.242,28,,474,[CX3:1](-[CX3]=[#6])(-[CX3]=[#6])=[OX1:2],CC(C)=C[C:1](=[O:2])C=C(C)C,,yes,,text,,2026-11-23
+Csp2=O(1),in aldehydes and ketones: (Car)2-C=O,1.230,1.226,0.015,1.220,1.238,66,,476,[CX3:1](-[c;$(c1aaaaa1)])(-[c;$(c1aaaaa1)])=[OX1:2],[O:2]=[C:1](c1ccccc1)c1ccccc1,,yes,,text,,2026-11-23
+Csp2=O(1),in aldehydes and ketones: C=C-C=O,1.222,1.222,0.010,1.216,1.229,225,,473,[CX3;!$(C-[!#6;!#1]):1](-[CX3]=[#6])=[OX1:2],C=C[CH:1]=[O:2],C=C[C:1](=[O:2])OC,yes,,text,,2026-11-23
+Csp2=O(1),in aldehydes and ketones: Car-C=O,1.221,1.218,0.014,1.212,1.229,85,,475,[CX3;!$(C-[!#6;!#1]):1](-[c;$(c1aaaaa1)])=[OX1:2],[O:2]=[CH:1]c1ccccc1,CO[C:1](=[O:2])c1ccccc1,yes,,text,,2026-11-23
+Csp2=O(1),delocalized double bonds in carboxylate anions: H-C≃O2- (formate),1.242,1.243,0.012,1.234,1.252,24,,478,[CH1X3;$(C(=[OX1])-[OX1-]):1]~[OX1:2],[O-][CH:1]=[O:2],,yes,,text,,2026-11-23
+Csp2=O(1),delocalized double bonds in carboxylate anions: C*-C≃O2-,1.254,1.253,0.010,1.247,1.261,114,,479,[CX3;$(C(=[OX1])-[OX1-]):1](-[CX4;!$(C~[!#6;!#1])])~[OX1:2],C[C:1](=[O:2])[O-],,yes,,text,,2026-11-23
+Csp2=O(1),delocalized double bonds in carboxylate anions: C=C-C≃O2-,1.250,1.248,0.017,1.238,1.261,52,,480,[CX3;$(C(=[OX1])-[OX1-]):1](-[CX3]=[#6])~[OX1:2],C=C[C:1](=[O:2])[O-],,yes,,text,,2026-11-23
+Csp2=O(1),delocalized double bonds in carboxylate anions: Car-C≃O2-,1.255,1.253,0.010,1.249,1.262,22,,481,[CX3;$(C(=[OX1])-[OX1-]):1](-[c;$(c1aaaaa1)])~[OX1:2],[O-][C:1](=[O:2])c1ccccc1,,yes,,text,,2026-11-23
+Csp2=O(1),delocalized double bonds in carboxylate anions: HOOC-C≃O2- (hydrogen oxalate),1.243,1.247,0.015,1.232,1.256,26,,482,[CX3;$(C(=[OX1])-[OX1-]):1](-[CX3](=[OX1])-[OX2H1])~[OX1:2],OC(=O)[C:1](=[O:2])[O-],,yes,,text,,2026-11-23
+Csp2=O(1),delocalized double bonds in carboxylate anions: -O2≃C-C≃O2- (oxalate),1.251,1.251,0.007,1.248,1.254,18,,483,[CX3;$(C(=[OX1])-[OX1-]):1](-[CX3;$(C(=[OX1])-[OX1-])])~[OX1:2],[O-]C(=O)[C:1](=[O:2])[O-],,yes,,text,,2026-11-23
+Csp2=O(1),in carboxylic acids (X-COOH): C*-C(=O)-OH,1.214,1.214,0.019,1.203,1.224,175,,484,[CX3:1](-[CX4;!$(C~[!#6;!#1])])(-[OX2H1])=[OX1:2],C[C:1](=[O:2])O,,yes,,text,,2026-11-23
+Csp2=O(1),in carboxylic acids (X-COOH): C=C-C(=O)-OH,1.229,1.226,0.017,1.218,1.237,22,,485,[CX3:1](-[CX3]=[#6])(-[OX2H1])=[OX1:2],C=C[C:1](=[O:2])O,,yes,,text,,2026-11-23
+Csp2=O(1),in carboxylic acids (X-COOH): Car-C(=O)-OH,1.226,1.223,0.020,1.211,1.241,75,,486,[CX3:1](-[c;$(c1aaaaa1)])(-[OX2H1])=[OX1:2],O[C:1](=[O:2])c1ccccc1,,yes,,text,,2026-11-23
+Csp2=O(1),in β-lactones: C*-C(=O)-O-C*,1.193,1.193,0.006,1.187,1.198,4,13,493,[CX3:1]1(=[OX1:2])-[OX2]-[CX4]-[CX4;!$(C~[!#6;!#1])]-1,[O:2]=[C:1]1CCO1,CC(C)(C)OC(=O)N[C@@H]1[C:1](=[O:2])OC1,yes,,text,,2026-11-23
+Csp2=O(1),in γ-lactones: C*-C(=O)-O-C*,1.201,1.202,0.009,1.196,1.206,109,12,494,[CX3:1]1(=[OX1:2])-[OX2]-[CX4]-[#6]-[CX4;!$(C~[!#6;!#1])]-1,[O:2]=[C:1]1CCCO1,CC1(C)CO[C:1](=[O:2])C1O,yes,,text,,2026-11-23
+Csp2=O(1),in δ-lactones: C*-C(=O)-O-C*,1.205,1.207,0.008,1.201,1.209,27,12,495,[CX3;$([#6]1-[OX2]-[CX4]-[#6]~[#6]-[CX4]-1):1](=[OX1:2])-[CX4;!$(C~[!#6;!#1])],[O:2]=[C:1]1CCCCO1,OCC1O[C:1](=[O:2])C(O)C(O)C1O,yes,,text,,2026-11-23
+Csp2=O(1),in esters: C*-C(=O)-O-C*,1.196,1.196,0.010,1.190,1.202,551,12,487,[CX3:1](-[CX4;!$(C~[!#6;!#1])])(-[OX2]-[CX4])=[OX1:2],C[C:1](=[O:2])OC,,yes,,text,,2026-11-23
+Csp2=O(1),in esters: C=C-C(=O)-O-C*,1.199,1.198,0.009,1.193,1.203,113,,488,[CX3:1](-[CX3]=[#6])(-[OX2]-[CX4])=[OX1:2],C=C[C:1](=[O:2])OC,,yes,,text,,2026-11-23
+Csp2=O(1),in esters: Car-C(=O)-O-C*,1.202,1.201,0.009,1.196,1.207,218,12,489,[CX3:1](-[c;$(c1aaaaa1)])(-[OX2]-[CX4])=[OX1:2],CO[C:1](=[O:2])c1ccccc1,,yes,,text,,2026-11-23
 Csp2=O(1),in esters: C*-C(=O)-O-C=C,1.190,1.190,0.014,1.184,1.198,26,,490,,,,no,"needs more context than two bonds beyond the bond (the vinyl ester C*-C(=O)-O-C=C differs from the anhydride O=C-O-C=O of row 492 only in the atom double-bonded to the ester oxygen's other carbon, C=C against C=O, which is three bonds from the carbonyl carbon and four from its oxygen; within reach both are C(=O)-O-Csp2)",text,,
-Csp2=O(1),in esters: C*-C(=O)-O-Car,1.187,1.188,0.011,1.181,1.195,40,12,491,[CX3:1](-[CX4;!$(C~[!#6;!#1])])(-[OX2]-[c;r6])=[OX1:2],C[C:1](=[O:2])Oc1ccccc1,,yes,,text,,
+Csp2=O(1),in esters: C*-C(=O)-O-Car,1.187,1.188,0.011,1.181,1.195,40,12,491,[CX3:1](-[CX4;!$(C~[!#6;!#1])])(-[OX2]-[c;r6])=[OX1:2],C[C:1](=[O:2])Oc1ccccc1,,yes,,text,,2026-11-23
 Csp2=O(1),in anhydrides: O=C-O-C=O,1.187,1.187,0.010,1.184,1.193,70,,492,,,,no,"needs more context than two bonds beyond the bond (the second carbonyl oxygen of O=C-O-C=O, which separates the anhydride from the vinyl ester C*-C(=O)-O-C=C of row 490, is three bonds from the carbonyl carbon and four from its oxygen; within reach both are C(=O)-O-Csp2)",text,,
-Csp2=O(1),in amides: NH2-C(-C*)=O,1.234,1.233,0.012,1.225,1.243,32,14,496,[CX3:1](-[NX3H2])(-[CX4;!$(C~[!#6;!#1])])=[OX1:2],C[C:1](N)=[O:2],,yes,,text,,
-Csp2=O(1),β-lactams: C*-NH-C=O,1.198,1.200,0.012,1.193,1.204,23,13,498,[CX3:1]1(=[OX1:2])-[NX3H1]-[CX4]-[#6]-1,[O:2]=[C:1]1CCN1,,yes,,text,,
-Csp2=O(1),γ-lactams: C*-NH-C=O,1.235,1.235,0.008,1.232,1.240,20,13,499,[CX3:1]1(=[OX1:2])-[NX3H1]-[CX4]-[#6]-[#6]-1,[O:2]=[C:1]1CCCN1,,yes,,text,,
-Csp2=O(1),γ-lactams: C*-N(-C*)-C=O,1.225,1.226,0.011,1.217,1.233,15,13,500,[CX3:1]1(=[OX1:2])-[NX3H0](-[CX4])-[CX4]-[#6]-[#6]-1,CN1CCC[C:1]1=[O:2],,yes,,text,,
-Csp2=O(1),δ-lactams: C*-NH-C=O,1.240,1.241,0.003,1.237,1.243,6,14,501,[CX3;$([#6]1-[NX3H1]-[CX4]-[#6]-[#6]-[#6]-1):1]=[OX1:2],[O:2]=[C:1]1CCCCN1,,yes,,text,,
-Csp2=O(1),δ-lactams: C*-N(-C*)-C=O,1.233,1.233,0.007,1.229,1.239,15,14,502,[CX3;$([#6]1-[NX3H0]-[CX4]-[#6]-[#6]-[#6]-1):1](=[OX1:2])-[NX3](-[CX4])-[CX4],CN1CCCC[C:1]1=[O:2],,yes,,text,,
-Csp2=O(1),"in amides: (C*-)(C*,H-)N-C(-C*)=O",1.231,1.231,0.012,1.224,1.238,378,14,497,"[CX3:1](-[NX3;+0;!$(N(~[!#1;!C,!X4])~[!#1;!C,!X4])]-[CX4])(-[CX4;!$(C~[!#6;!#1])])=[OX1:2]",C[C:1](=[O:2])NC,,yes,,text,,
-Csp2=O(1),in ureas: (NH2)2-C=O,1.256,1.256,0.007,1.249,1.261,24,"25,26",503,[CX3:1](-[NX3H2])(-[NX3H2])=[OX1:2],N[C:1](N)=[O:2],,yes,,text,,
-Csp2=O(1),in ureas: (C#-NH)2-C=O,1.241,1.237,0.011,1.235,1.245,13,25,504,[CX3:1](-[NX3H1]-[CX4])(-[NX3H1]-[CX4])=[OX1:2],CN[C:1](=[O:2])NC,,yes,,text,,
-Csp2=O(1),in ureas: [(C#)n-N]2-C=O,1.230,1.230,0.007,1.224,1.234,20,"25,27",505,"[CX3:1](-[NX3H0](-[CX4])-[CX4])(-[NX3;+0;!$(N(~[!#1;!C,!X4])~[!#1;!C,!X4])]-[CX4])=[OX1:2]",CN(C)[C:1](=[O:2])N(C)C,CN(C)[C:1](N)=[O:2],yes,,text,,
+Csp2=O(1),in amides: NH2-C(-C*)=O,1.234,1.233,0.012,1.225,1.243,32,14,496,[CX3:1](-[NX3H2])(-[CX4;!$(C~[!#6;!#1])])=[OX1:2],C[C:1](N)=[O:2],,yes,,text,,2026-11-23
+Csp2=O(1),β-lactams: C*-NH-C=O,1.198,1.200,0.012,1.193,1.204,23,13,498,[CX3:1]1(=[OX1:2])-[NX3H1]-[CX4]-[#6]-1,[O:2]=[C:1]1CCN1,,yes,,text,,2026-11-23
+Csp2=O(1),γ-lactams: C*-NH-C=O,1.235,1.235,0.008,1.232,1.240,20,13,499,[CX3:1]1(=[OX1:2])-[NX3H1]-[CX4]-[#6]-[#6]-1,[O:2]=[C:1]1CCCN1,,yes,,text,,2026-11-23
+Csp2=O(1),γ-lactams: C*-N(-C*)-C=O,1.225,1.226,0.011,1.217,1.233,15,13,500,[CX3:1]1(=[OX1:2])-[NX3H0](-[CX4])-[CX4]-[#6]-[#6]-1,CN1CCC[C:1]1=[O:2],,yes,,text,,2026-11-23
+Csp2=O(1),δ-lactams: C*-NH-C=O,1.240,1.241,0.003,1.237,1.243,6,14,501,[CX3;$([#6]1-[NX3H1]-[CX4]-[#6]-[#6]-[#6]-1):1]=[OX1:2],[O:2]=[C:1]1CCCCN1,,yes,,text,,2026-11-23
+Csp2=O(1),δ-lactams: C*-N(-C*)-C=O,1.233,1.233,0.007,1.229,1.239,15,14,502,[CX3;$([#6]1-[NX3H0]-[CX4]-[#6]-[#6]-[#6]-1):1](=[OX1:2])-[NX3](-[CX4])-[CX4],CN1CCCC[C:1]1=[O:2],,yes,,text,,2026-11-23
+Csp2=O(1),"in amides: (C*-)(C*,H-)N-C(-C*)=O",1.231,1.231,0.012,1.224,1.238,378,14,497,"[CX3:1](-[NX3;+0;!$(N(~[!#1;!C,!X4])~[!#1;!C,!X4])]-[CX4])(-[CX4;!$(C~[!#6;!#1])])=[OX1:2]",C[C:1](=[O:2])NC,,yes,,text,,2026-11-23
+Csp2=O(1),in ureas: (NH2)2-C=O,1.256,1.256,0.007,1.249,1.261,24,"25,26",503,[CX3:1](-[NX3H2])(-[NX3H2])=[OX1:2],N[C:1](N)=[O:2],,yes,,text,,2026-11-23
+Csp2=O(1),in ureas: (C#-NH)2-C=O,1.241,1.237,0.011,1.235,1.245,13,25,504,[CX3:1](-[NX3H1]-[CX4])(-[NX3H1]-[CX4])=[OX1:2],CN[C:1](=[O:2])NC,,yes,,text,,2026-11-23
+Csp2=O(1),in ureas: [(C#)n-N]2-C=O,1.230,1.230,0.007,1.224,1.234,20,"25,27",505,"[CX3:1](-[NX3H0](-[CX4])-[CX4])(-[NX3;+0;!$(N(~[!#1;!C,!X4])~[!#1;!C,!X4])]-[CX4])=[OX1:2]",CN[C:1](=[O:2])N(C)C,CN(C)[C:1](N)=[O:2],yes,,text,,2026-11-23
 Csp3-P(4),C3-P+-C*,1.800,1.802,0.015,1.790,1.812,35,33,506,,,,no,awaiting curation,text,,
 Csp3-P(4),C2-P(=O)-CH3,1.791,1.790,0.006,1.786,1.795,10,,507,,,,no,awaiting curation,text,,
 Csp3-P(4),C2-P(=O)-CH2-C,1.806,1.806,0.009,1.801,1.813,45,,508,,,,no,awaiting curation,text,,
