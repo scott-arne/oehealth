@@ -103,6 +103,8 @@ Correction (2026-11-23): the owner decided during Task 15 that a recursive part 
 
 Correction (2026-11-23): the owner added the "printed substructure contradicts the bond label" reason during Task 19, for rows 381 and 385, whose printed substructures (X-S-C≡C under Csp1≡N(2), X-N+≡N under Csp1≡N(1)) have no bond of their labelled type.
 
+Correction (2026-11-23): the owner decided during Task 25 that rows whose printed substructure is a phosphazene ring P (aromatic P≃N, rows 517, 577, 588, 654, 655 and 691) are written with four-coordinate P (`[PX4]`, with `~` or aromatic bonds to the ring N) although the paper labels that P as P(3): real phosphazene P has four neighbours, and the rows' values match the P(4) rows. This is the only exception to pinning the label's coordination.
+
 ### Reading the paper's notation
 
 Pages S3 to S5 define the notation; the main points:
