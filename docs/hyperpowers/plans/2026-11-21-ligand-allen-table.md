@@ -71,6 +71,8 @@ Run every command from the repository root. `build/debug` is already configured.
 - Patterns may use recursive SMARTS (`$(...)`) only in two bounded forms, so the reach rule still holds (see "Curating Allen rows"). The paper's `C*` (an sp3 carbon whose other neighbours are C or H) cannot be written without recursion when hydrogens are implicit.
 - Expected counts below for the five fixtures (four PDB entries and one SDF ligand: small-molecule residues, working-copy atoms, eligible bonds) come from a Python probe of the same algorithm on 2026-11-21. A different count from the C++ code is a bug to explain, not a number to re-pin.
 
+Correction (2026-11-24): the note above that repeated atom names are checked within small-molecule residues only is out of date. Since commit 18c0ab9 the working copy leaves out atoms "whose name repeats an earlier atom's name in the same residue (alternate locations the reader kept) ... with their bonds, in every residue the copy reaches, so SMARTS sees only the first-listed alternate's chemistry" (`src/ligand/working_copy.h`). Protein residues the copy reaches are included, so an attachment bond's protein atom is no longer taken as given: a protein atom that repeats a name in its residue is left out. This follows the spec's rule "Within a residue, an atom whose name repeats an earlier atom's name is left out". `WorkingCopy::IsDuplicateName` reports such atoms for the residues the copy reached, not the whole structure, and empty names are still never repeats.
+
 ---
 
 ## Curating Allen rows
@@ -2865,6 +2867,8 @@ def test_examples_map_one_bond() -> None:
                 problems[f"{row['row']} {name}"] = problem
     assert problems == {}
 ```
+
+Correction (2026-11-24): the recursion rule in `pattern_problems` above (every atom of a recursive part within one bond of its first atom, or a single ring) was superseded by the first Correction (2026-11-23) under "Curating Allen rows", "What a row needs" (the owner's Task 15 decision): a recursive part on atom 1 or atom 2 may reach two bonds from its own first atom. The "Pattern rules" section and `tests/python/test_allen_table.py` give the current rule.
 
 Add `from typing import Any` to the file's imports.
 

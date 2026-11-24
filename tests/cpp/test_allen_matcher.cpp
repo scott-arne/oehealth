@@ -303,7 +303,7 @@ TEST(AllenRows, NegativeExamplesDoNotWin) {
 TEST(AllenMatcher, FixtureMatchCountsWithTheCuratedTable) {
     // Counts measured when the table was finished; the commit that set them
     // lists every unmatched environment and why no row covers it.
-    const std::array<std::size_t, FIXTURE_BONDS.size()> matched_counts{32, 42, 24, 142, 21};
+    const std::array<std::size_t, FIXTURE_BONDS.size()> matched_counts{32, 38, 22, 142, 19};
     for (std::size_t i = 0; i < FIXTURE_BONDS.size(); ++i) {
         SCOPED_TRACE(FIXTURE_BONDS.at(i).file);
         OEChem::OEGraphMol mol;
