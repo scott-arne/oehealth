@@ -58,6 +58,7 @@ REVIEWED_ROWS: list[range] = [
     range(506, 569),
     range(569, 641),
     range(641, 704),
+    range(704, 743),
 ]
 
 
@@ -607,3 +608,10 @@ def test_examples_map_one_bond() -> None:
             if row[name] and (problem := mapped_bond_problem(row[name])):
                 problems[f"{row['row']} {name}"] = problem
     assert problems == {}
+
+
+def test_every_row_is_curated_and_reviewed() -> None:
+    numbers = set(range(1, 743))
+    assert {n for span in CURATED_ROWS for n in span} == numbers
+    assert {n for span in REVIEWED_ROWS for n in span} == numbers
+    assert all(row["reason"] != PENDING_REASON for row in load_rows())
