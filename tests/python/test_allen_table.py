@@ -43,6 +43,7 @@ CURATED_ROWS: list[range] = [
     range(506, 569),
     range(569, 641),
     range(641, 704),
+    range(704, 743),
 ]
 REVIEWED_ROWS: list[range] = [
     range(1, 72),
