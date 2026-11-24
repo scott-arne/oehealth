@@ -52,6 +52,7 @@ REVIEWED_ROWS: list[range] = [
     range(348, 387),
     range(387, 447),
     range(447, 506),
+    range(506, 569),
 ]
 
 
