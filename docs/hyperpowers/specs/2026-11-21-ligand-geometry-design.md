@@ -209,6 +209,40 @@ Out of scope for this round:
   2026-11-24). Rejected: following the label with `[PX3]` (the rows would
   never match the compounds the paper measured); marking the rows
   unusable.
+- **The working copy is drawn with QuacPac's hypervalent normalization.**
+  Before aromaticity is reassigned, the working copy is passed to
+  `OEHypervalentNormalization` (OpenEye QuacPac), so a group drawn either
+  charge-separated or hypervalent reaches the row patterns in one drawing,
+  and every row gives the same result for either input drawing. A probe on
+  2026-11-24 showed what it does: `C[S+](C)[O-]` becomes `CS(=O)C`,
+  `C[S+2]([O-])([O-])C` becomes `CS(=O)(=O)C`, `CN=[S+][S-]` becomes
+  `CN=S=S`, perchlorate keeps one `[O-]`, nitro groups become `N(=O)=O`,
+  N-oxides `n(=O)`, azides `N=N#N`, diazo groups `C=N#N`, borane adducts
+  `B=N`, `B=P` and `B=S`, and sulfur and phosphorus ylides `S=C` and
+  `P=C`; carboxylates, ammonium ions and sulfate are unchanged. Rows are
+  written against these normalized drawings: the probe found the examples
+  of rows 41, 42, 49, 51, 162, 360, 368, 371, 620, 621, 625, 626, 627, 634
+  and 738 winning no row after normalization, and row 548's negative (a
+  charge-separated sulfoxide) now winning row 547, so these are rewritten;
+  the nitro and nitrate rows already match. The input molecule is never
+  changed. This amends decision 1, which named aromaticity as the only
+  property recomputed on the copy; the drawing is now the second, and
+  oehealth links OEQuacPac beside OEChem and OEBio and needs its licence.
+  The owner decided this after Plan 1 (2026-11-24), when the final review
+  found rows disagreeing on the two drawings (rows 519, 522 and 523
+  against 704 and 709; 664 against 733), and asked that the toolkit's
+  normalization be used rather than a rule written in oehealth.
+  `OERemoveFormalCharge`, which QuacPac's documentation pairs with this
+  function before tautomer enumeration, is not used: it changes
+  protonation (acetate to acetic acid, methylammonium to methylamine,
+  phosphate and sulfonate anions to acids), which is chemistry the
+  molecule carries under decision 1 and selects different Allen rows.
+  Rejected: a redrawing rule written in oehealth for P, S, Cl and Se only
+  (it would leave the nitrogen rows untouched, but duplicates a toolkit
+  function); rewriting every affected row to accept both drawings (close
+  to a hundred rows re-curated and re-reviewed, with longer patterns);
+  requiring one drawing in the input (a structure from a tool that writes
+  the other would silently lose those bonds).
 
 ## Design
 
@@ -240,8 +274,10 @@ small-molecule residues it touches; a bond between two small molecules
   uses.
 - Matching and planarity work on one working copy: every small-molecule
   residue, every atom within four bonds of one, and every atom of a ring
-  system that has an atom among those, so no ring is cut. Its aromaticity
-  is reassigned with OEChem's OpenEye aromaticity model (decision 1), and
+  system that has an atom among those, so no ring is cut. It is passed to
+  QuacPac's `OEHypervalentNormalization` (decision 14), then its
+  aromaticity is reassigned with OEChem's OpenEye aromaticity model
+  (decision 1), and
   each copied atom and bond keeps a map to its original index. Hydrogen
   counts in patterns are total counts (implicit plus explicit), so a
   ligand gives the same result with and without explicit hydrogens.
@@ -465,7 +501,15 @@ C++ tests (GoogleTest):
   mapped bond of its example molecule, both with implicit and with
   explicit hydrogens; this fails when an earlier, more general row shadows
   it. For every row with a `negative_smiles`, the row does not win for that
-  molecule's mapped bond.
+  molecule's mapped bond. Examples and negatives pass through the same
+  normalization as the working copy. Every usable row whose example has a
+  group the normalization redraws also wins on the example drawn the
+  other way, charge-separated or hypervalent (decision 14).
+- Normalization (decision 14): the drawings the 2026-11-24 probe recorded
+  are pinned, among them a sulfoxide, a sulfone, a nitro group, pyridine
+  N-oxide and an azide in both drawings, and acetate, methylammonium and
+  sulfate unchanged, so a QuacPac release that changes the drawing fails
+  a test; the input molecule is never modified.
 - Fixtures: ligands from public PDB entries, committed under `tests/data/`
   and chosen during planning, covering a drug-like ligand, a heme, an
   N-glycan linked to asparagine, and a covalent inhibitor, plus one ligand
