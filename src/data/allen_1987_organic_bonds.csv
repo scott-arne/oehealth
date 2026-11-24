@@ -381,7 +381,7 @@ Car≃N(2),in any 6-membered N-containing aromatic ring: C*-C≃N≃C-C*,1.345,1
 Car≃N(2),in any 6-membered N-containing aromatic ring: C≃N≃C (overall),1.336,1.337,0.014,1.329,1.344,204,,380,,,,no,"shadowed by row 379 (the overall n of 204 is within the 146 + 38 + 24 = 208 of rows 377, 378 and 379 and its mean is their weighted mean, so this row pools them; together they take every C≃N≃C bond whose two flanking carbons each carry H or C*, which is every bond this overall row covers; moving it ahead of them would shadow all three)",text,,
 Csp1≡N(2),X-S-C≡C (isocyanide),1.144,1.147,0.006,1.140,1.148,6,,381,,,,no,"printed substructure contradicts the bond label (the paper prints X-S-C≡C, which has no C≡N bond, under Csp1≡N(2) ""isocyanide"")",text,,
 Csp1≡N(1),C*-C≡N,1.136,1.137,0.010,1.131,1.142,140,,382,[CX4;!$(C~[!#6;!#1])]-[CX2:1]#[NX1:2],C[C:1]#[N:2],,yes,,text,,2026-11-23
-Csp1≡N(1),C=C-C≡N in TCNQ,1.144,1.144,0.008,1.139,1.149,284,19,383,[NX1:2]#[CX2:1]-[#6X3](-[#6X2])=[c;X3;r6],N#CC(C#N)=C1C=CC(=C([C:1]#[N:2])C#N)C=C1,N#CC(=C1CCCCC1)[C:1]#[N:2],yes,,text,,2026-11-23
+Csp1≡N(1),C=C-C≡N in TCNQ,1.144,1.144,0.008,1.139,1.149,284,19,383,[NX1:2]#[CX2:1]-[#6X3](-[#6X2])=[c;X3;r6],N#CC(C#N)=C1C=CC(=C([C:1]#[N:2])C#N)C=C1,CC1=CC(=C(C#N)[C:1]#[N:2])C=C(C)O1,yes,,text,,2026-11-23
 Csp1≡N(1),Car-C≡N,1.138,1.138,0.007,1.133,1.143,31,,384,[c;$(c1aaaaa1)]-[CX2:1]#[NX1:2],c1ccc(cc1)[C:1]#[N:2],,yes,,text,,2026-11-23
 Csp1≡N(1),X-N+≡N,1.144,1.141,0.012,1.138,1.151,10,,385,,,,no,"printed substructure contradicts the bond label (the paper prints X-N+≡N, a diazonium with no carbon, under Csp1≡N(1))",text,,
 Csp1≡N(1),(S-C≡N)-,1.155,1.156,0.012,1.147,1.165,14,,386,[#16X1-]-[CX2:1]#[NX1:2],[S-][C:1]#[N:2],,yes,,text,,2026-11-23
