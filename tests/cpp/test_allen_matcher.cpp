@@ -300,4 +300,22 @@ TEST(AllenRows, NegativeExamplesDoNotWin) {
     EXPECT_TRUE(failures.empty()) << ::testing::PrintToString(failures);
 }
 
+TEST(AllenMatcher, FixtureMatchCountsWithTheCuratedTable) {
+    // Counts measured when the table was finished; the commit that set them
+    // lists every unmatched environment and why no row covers it.
+    const std::array<std::size_t, FIXTURE_BONDS.size()> matched_counts{32, 42, 24, 142, 21};
+    for (std::size_t i = 0; i < FIXTURE_BONDS.size(); ++i) {
+        SCOPED_TRACE(FIXTURE_BONDS.at(i).file);
+        OEChem::OEGraphMol mol;
+        read_test_molecule(mol, FIXTURE_BONDS.at(i).file);
+        const StructureContext ctx(mol);
+        const ligand::WorkingCopy copy(ctx);
+        std::size_t matched = 0;
+        for (const ligand::BondMatch& match : ligand::match_allen_rows(copy)) {
+            matched += match.row != nullptr ? 1U : 0U;
+        }
+        EXPECT_EQ(matched, matched_counts.at(i));
+    }
+}
+
 } // namespace OEHEALTH::test
