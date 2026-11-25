@@ -14,6 +14,7 @@
 #include "oehealth/assessments/cbeta_deviation.h"
 #include "oehealth/assessments/chain_breaks.h"
 #include "oehealth/assessments/clashes.h"
+#include "oehealth/assessments/ligand_bond_lengths.h"
 #include "oehealth/assessments/missing_atoms.h"
 #include "oehealth/assessments/peptide_omega.h"
 #include "oehealth/assessments/ramachandran.h"

@@ -69,6 +69,7 @@ set(OEHEALTH_SOURCES
     src/assessments/chain_breaks.cpp
     src/assessments/clashes.cpp
     src/assessments/geometry_outliers.cpp
+    src/assessments/ligand_bond_lengths.cpp
     src/assessments/missing_atoms.cpp
     src/assessments/peptide_omega.cpp
     src/assessments/ramachandran.cpp
@@ -83,6 +84,7 @@ set(OEHEALTH_SOURCES
     src/geometry/plane_fit.cpp
     src/geometry/targets.cpp
     src/ligand/allen_matcher.cpp
+    src/ligand/atom_labels.cpp
     src/ligand/planar_groups.cpp
     src/ligand/small_molecules.cpp
     src/ligand/working_copy.cpp
