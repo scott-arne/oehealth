@@ -83,6 +83,7 @@ set(OEHEALTH_SOURCES
     src/geometry/plane_fit.cpp
     src/geometry/targets.cpp
     src/ligand/allen_matcher.cpp
+    src/ligand/planar_groups.cpp
     src/ligand/small_molecules.cpp
     src/ligand/working_copy.cpp
     src/json.cpp

@@ -1,0 +1,112 @@
+#include <gtest/gtest.h>
+
+#include "ligand/planar_groups.h"
+#include "ligand/working_copy.h"
+#include "oehealth/context.h"
+#include "test_helpers.h"
+
+#include <oechem.h>
+
+#include <string>
+#include <vector>
+
+namespace OEHEALTH::test {
+
+namespace {
+
+struct GroupSummary {
+    std::string kind;
+    std::size_t core;
+    std::size_t members;
+
+    bool operator==(const GroupSummary& other) const {
+        return kind == other.kind && core == other.core && members == other.members;
+    }
+};
+
+std::ostream& operator<<(std::ostream& out, const GroupSummary& group) {
+    return out << group.kind << "/" << group.core << "/" << group.members;
+}
+
+/// The groups of a SMILES molecule, which is one small molecule (no residue data).
+std::vector<GroupSummary> groups_of(const std::string& smiles) {
+    OEChem::OEGraphMol mol;
+    if (!OEChem::OESmilesToMol(mol, smiles)) {
+        throw std::runtime_error("cannot parse " + smiles);
+    }
+    const StructureContext ctx(mol);
+    const ligand::WorkingCopy copy(ctx);
+    std::vector<GroupSummary> out;
+    for (const ligand::PlanarGroup& group : ligand::find_planar_groups(copy)) {
+        out.push_back(
+            {ligand::planar_group_kind_name(group.kind), group.core.size(), group.members.size()});
+    }
+    return out;
+}
+
+} // namespace
+
+TEST(PlanarGroups, BenzeneRingWithItsSubstituent) {
+    EXPECT_EQ(groups_of("Cc1ccccc1"), (std::vector<GroupSummary>{{"aromatic_ring", 6, 7}}));
+}
+
+TEST(PlanarGroups, FusedRingsGiveOneGroupPerFiveOrSixRing) {
+    // Naphthalene: each ring's members are its six atoms and the two atoms of
+    // the other ring bonded to the fusion atoms.
+    EXPECT_EQ(groups_of("c1ccc2ccccc2c1"),
+              (std::vector<GroupSummary>{{"aromatic_ring", 6, 8}, {"aromatic_ring", 6, 8}}));
+    // Indole: the five- and the six-membered ring.
+    EXPECT_EQ(groups_of("c1ccc2[nH]ccc2c1"),
+              (std::vector<GroupSummary>{{"aromatic_ring", 6, 8}, {"aromatic_ring", 5, 7}}));
+    // Azulene: the OpenEye model leaves the fusion bond non-aromatic, so no
+    // cycle of five or six atoms has only aromatic bonds.
+    EXPECT_TRUE(groups_of("c1ccc2cccc2cc1").empty());
+}
+
+TEST(PlanarGroups, AmideReplacesItsDoubleBondGroup) {
+    // N-methylacetamide: C=O core, members C, O, CH3, N and the N-methyl.
+    EXPECT_EQ(groups_of("CC(=O)NC"), (std::vector<GroupSummary>{{"amide_like", 2, 5}}));
+    // Guanidinium takes in the neighbours of both single-bonded nitrogens.
+    EXPECT_EQ(groups_of("CN=C(NC)NC"), (std::vector<GroupSummary>{{"amide_like", 2, 7}}));
+}
+
+TEST(PlanarGroups, KetonesAndAlkenesAreDoubleBondGroups) {
+    EXPECT_EQ(groups_of("CC(=O)CC"), (std::vector<GroupSummary>{{"double_bond", 2, 4}}));
+    EXPECT_EQ(groups_of("CC=CC"), (std::vector<GroupSummary>{{"double_bond", 2, 4}}));
+}
+
+TEST(PlanarGroups, SmallAndExcludedDoubleBondsGiveNoGroup) {
+    EXPECT_TRUE(groups_of("CC=O").empty());        // three members
+    EXPECT_TRUE(groups_of("CS(=O)C").empty());     // S with three heavy neighbours
+    EXPECT_TRUE(groups_of("CC=C=CC").empty());     // allene: a second double bond
+    EXPECT_TRUE(groups_of("CCP(=O)(C)C").empty()); // double bond to P
+    EXPECT_TRUE(groups_of("CN=N#N").empty());      // azide after normalization
+}
+
+TEST(PlanarGroups, MetalsAreNeverMembers) {
+    // A metal bonded to a ring atom is left out of the ring's members.
+    for (const GroupSummary& group : groups_of("[Zn]c1ccccc1")) {
+        EXPECT_EQ(group.members, 6U) << group;
+    }
+}
+
+TEST(PlanarGroups, MembersMayLieOutsideTheSmallMolecules) {
+    // 6LU7's inhibitor is bonded to Cys145 SG; the SG is a member of the
+    // former double bond's group although it is a protein atom.
+    OEChem::OEGraphMol mol;
+    read_test_molecule(mol, "6LU7.pdb");
+    const StructureContext ctx(mol);
+    const ligand::WorkingCopy copy(ctx);
+    bool protein_member = false;
+    for (const ligand::PlanarGroup& group : ligand::find_planar_groups(copy)) {
+        for (const OEChem::OEAtomBase* atom : group.core) {
+            EXPECT_TRUE(copy.IsSmallMoleculeAtom(atom));
+        }
+        for (const OEChem::OEAtomBase* atom : group.members) {
+            protein_member = protein_member || !copy.IsSmallMoleculeAtom(atom);
+        }
+    }
+    EXPECT_TRUE(protein_member);
+}
+
+} // namespace OEHEALTH::test
