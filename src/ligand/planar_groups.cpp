@@ -38,13 +38,17 @@ std::size_t multiple_bond_count(const OEChem::OEAtomBase* copy_atom) {
     return count;
 }
 
-/// C, N and O, and S with at most two heavy neighbours (not a sulfoxide or sulfone).
+/// C and O, N with at most three connections (heavy neighbours and hydrogens,
+/// explicit and implicit; OEChem's degree counts both), and S with at most two heavy neighbours
+/// (not a sulfoxide or sulfone). The normalization draws an amine N-oxide, an aminimide and an
+/// ammonium ylide as N=X on a four-connected, tetrahedral N, which is not planar.
 bool is_double_bond_atom(const OEChem::OEAtomBase* copy_atom) {
     switch (copy_atom->GetAtomicNum()) {
         case OEChem::OEElemNo::C:
-        case OEChem::OEElemNo::N:
         case OEChem::OEElemNo::O:
             return true;
+        case OEChem::OEElemNo::N:
+            return copy_atom->GetDegree() <= 3;
         case OEChem::OEElemNo::S:
             return heavy_degree(copy_atom) <= 2;
         default:

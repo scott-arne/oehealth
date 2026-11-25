@@ -161,7 +161,8 @@ atoms or any value from a non-finite coordinate, is skipped and not counted;
 
 `make_ligand_geometry_suite()` runs two checks on the small molecules of a
 structure: every residue that is not a standard amino acid, not an amino acid
-or nucleic acid in OEBio's residue categories (MSE, DA, PSU), and has at least
+or nucleic acid in OEBio's residue categories (such residues as MSE, DA and PSU are
+excluded), and has at least
 two heavy atoms that are not metals. Ligands, cofactors, glycans, buffer
 molecules and covalent ligands are all included; a ligand read from SDF is one
 small molecule. `ligand_bond_lengths` compares each bond with the first
@@ -174,7 +175,8 @@ amide-like group (amides, ureas, carbamates, amidines, guanidinium), each with
 the heavy atoms bonded to it, and warns at 0.10 and errs at 0.25 angstroms from
 the plane. A double bond gives no group when either atom has another multiple
 bond (allenes, ketenes, azides) or is a sulfur with more than two heavy
-neighbours (sulfoxides, sulfones), and a group of fewer than four atoms is not
+neighbours (sulfoxides, sulfones) or a nitrogen with more than three connections
+(amine N-oxides, aminimides, ammonium ylides), and a group of fewer than four atoms is not
 fitted. Bonds to
 metals and hydrogens are never assessed. Both checks match on a copy of the
 small molecules and their surroundings, drawn with QuacPac's

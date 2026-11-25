@@ -81,6 +81,29 @@ TEST(PlanarGroups, SmallAndExcludedDoubleBondsGiveNoGroup) {
     EXPECT_TRUE(groups_of("CC=C=CC").empty());     // allene: a second double bond
     EXPECT_TRUE(groups_of("CCP(=O)(C)C").empty()); // double bond to P
     EXPECT_TRUE(groups_of("CN=N#N").empty());      // azide after normalization
+    // Normalization draws these with a double bond to a four-connected N.
+    EXPECT_TRUE(groups_of("C[N+](C)(C)[O-]").empty());   // amine N-oxide
+    EXPECT_TRUE(groups_of("C[N+](C)(C)[CH2-]").empty()); // ammonium ylide
+}
+
+TEST(PlanarGroups, AminimideKeepsOnlyItsAcylGroup) {
+    // The normalized aminimide is CC(=O)N=N(C)(C)C: the N=N bond gives no
+    // group, and the acyl C=O gives the one amide-like group.
+    OEChem::OEGraphMol mol;
+    ASSERT_TRUE(OEChem::OESmilesToMol(mol, "C[N+](C)(C)[N-]C(=O)C"));
+    const StructureContext ctx(mol);
+    const ligand::WorkingCopy copy(ctx);
+    const std::vector<ligand::PlanarGroup> groups = ligand::find_planar_groups(copy);
+    ASSERT_EQ(groups.size(), 1U);
+    EXPECT_STREQ(ligand::planar_group_kind_name(groups[0].kind), "amide_like");
+    for (const OEChem::OEAtomBase* atom : groups[0].core) {
+        EXPECT_FALSE(atom->IsNitrogen() && atom->GetExplicitDegree() == 4U);
+    }
+}
+
+TEST(PlanarGroups, IminiumAndImineKeepTheirDoubleBondGroups) {
+    EXPECT_EQ(groups_of("CC=[NH+]C"), (std::vector<GroupSummary>{{"double_bond", 2, 4}}));
+    EXPECT_EQ(groups_of("CC=NC"), (std::vector<GroupSummary>{{"double_bond", 2, 4}}));
 }
 
 TEST(PlanarGroups, MetalsAreNeverMembers) {

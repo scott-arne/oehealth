@@ -19,7 +19,8 @@ namespace OEHEALTH::ligand {
 /// replaces the aromaticity (decision 1).
 void prepare_for_matching(OEChem::OEMolBase& mol);
 
-/// \brief The small molecules and their surroundings, copied with OpenEye aromaticity.
+/// \brief The small molecules and their surroundings, copied with QuacPac hypervalent normalization
+/// and OpenEye aromaticity.
 ///
 /// Atoms whose name repeats an earlier atom's name in the same residue (alternate
 /// locations the reader kept) are left out, with their bonds, in every residue
@@ -35,8 +36,10 @@ void prepare_for_matching(OEChem::OEMolBase& mol);
 /// original molecule's ring flags, which OEChem's readers set, so the
 /// constructor never visits the rest of the molecule.
 ///
-/// The copy holds element, formal charge, implicit hydrogen count, isotope
-/// and bond order, and no coordinates: measurements use the original atoms
+/// The copy is drawn with QuacPac's OEHypervalentNormalization before aromaticity
+/// is reassigned (decision 14), so its formal charges and bond orders are the
+/// normalized ones. It holds element, formal charge, implicit hydrogen count,
+/// isotope and bond order, and no coordinates: measurements use the original atoms
 /// through the maps. The context's molecule must outlive the copy.
 class WorkingCopy {
 public:

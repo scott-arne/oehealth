@@ -34,8 +34,10 @@ struct PlanarGroup {
 /// - aromatic_ring: each simple cycle of five or six atoms all of whose
 ///   bonds are aromatic; members are the cycle and every heavy atom bonded
 ///   to it.
-/// - double_bond: each non-aromatic double bond between C, N, O, or S with at
-///   most two heavy neighbours, where neither atom has another double or
+/// - double_bond: each non-aromatic double bond between C, N, O, or S, where
+///   an N has at most three connections (heavy neighbours and hydrogens, so
+///   not an amine N-oxide, aminimide or ammonium ylide) and an S at most two
+///   heavy neighbours, and where neither atom has another double or
 ///   triple bond; members are the two atoms and their heavy neighbours.
 /// - amide_like: a double_bond group whose carbon is double-bonded to O, N or
 ///   S and single-bonded to at least one N, which also takes in the heavy
