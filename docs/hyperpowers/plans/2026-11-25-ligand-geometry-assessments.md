@@ -1320,6 +1320,8 @@ git add src/ligand/planar_groups.h src/ligand/planar_groups.cpp tests/cpp/test_p
 git commit -m "Find the planar groups of small molecules on the working copy"
 ```
 
+Correction (2026-11-25), decision 8 (Planar groups come from three graph rules, judged by distance to the best plane): the final whole-branch review found that the normalization of decision 14 draws amine N-oxides, aminimides and ammonium ylides with a four-coordinate nitrogen carrying a double bond (`C[N+](C)(C)[O-]` becomes `CN(=O)(C)C`, `C[N+](C)(C)[N-]C(=O)C` becomes `CC(=O)N=N(C)(C)C`, `C[N+](C)(C)[CH2-]` becomes `CN(=C)(C)C`). The `double_bond` rule accepted any N, so the tetrahedral nitrogen was fitted to a plane: an ideal trimethylamine N-oxide gave `ligand_planarity` FAIL at 1.386 A. The human partner chose to limit the rule: a `double_bond` atom that is N has at most three connections, counting heavy neighbours and hydrogens, as an S atom has at most two heavy neighbours. An iminium N (`C=[NH+]C`, three connections) still forms a group. Nitro groups (`N(=O)=O`) and nitrones (`C=N(=O)C`) have two double bonds at N after normalization and give no group under the existing second-double-bond rule; that is recorded, not changed. The spec's decision 8 item and its `double_bond` rule under `ligand_planarity` say this, and the final fix wave adds the three molecules to `PlanarGroups.SmallAndExcludedDoubleBondsGiveNoGroup` and the wording to the README.
+
 ---
 
 ### Task 6: `ligand_bond_lengths`

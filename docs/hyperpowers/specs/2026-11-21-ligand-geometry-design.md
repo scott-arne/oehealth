@@ -156,8 +156,9 @@ Out of scope for this round:
   the protein Z-scores).
 - **Planar groups come from three graph rules, judged by distance to the
   best plane.** The groups are aromatic rings of five or six atoms with the
-  heavy atoms bonded to them, non-aromatic double bonds between C, N, O and
-  divalent S with their heavy neighbours, and amide-like groups (stated
+  heavy atoms bonded to them, non-aromatic double bonds between C, N with at
+  most three connections, O and divalent S with their heavy neighbours, and
+  amide-like groups (stated
   exactly under `ligand_planarity`). A group's largest atom distance from
   its least-squares plane of 0.10 Å or more is a WARNING and 0.25 Å or more
   an ERROR. 0.25 Å is the PoseBusters limit, which every crystal ligand in
@@ -414,12 +415,18 @@ in the ring's plane). Members are heavy atoms that are not metals.
    such cycle is its own group (naphthalene gives two; azulene gives one,
    for its five-membered ring).
 2. `double_bond`: each non-aromatic double bond whose two atoms (the core)
-   meet all of these conditions: each is C, N, O, or an S atom with at most
+   meet all of these conditions: each is C, O, an N atom with at most three
+   connections (heavy neighbours and hydrogens), or an S atom with at most
    two heavy neighbours; and neither has a second double bond. The
    members are the core plus both atoms' heavy neighbours. Double bonds to
-   P, to S with more than two heavy neighbours (sulfoxides, sulfones), and
-   at an atom with two double bonds (allenes, ketenes, azides) therefore
-   give no group.
+   P, to S with more than two heavy neighbours (sulfoxides, sulfones), to
+   N with four connections (amine N-oxides, aminimides and ammonium
+   ylides, which decision 14's normalization draws as `CN(=O)(C)C`,
+   `N=N(C)(C)C` and `CN(=C)(C)C`), and at an atom with two double bonds
+   (allenes, ketenes, azides, and after normalization nitro groups and
+   nitrones) therefore give no group. The four-connected N limit was
+   added on 2026-11-25, when the final review found a tetrahedral
+   trimethylamine N-oxide failing the planarity check at 1.386 Å.
 3. `amide_like`: a `double_bond` group whose carbon is double-bonded to O,
    N or S also takes in, as members, the heavy neighbours of each N
    single-bonded to that carbon. It replaces the plain `double_bond`
