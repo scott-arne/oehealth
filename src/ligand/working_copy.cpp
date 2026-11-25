@@ -3,6 +3,8 @@
 #include "common.h"
 #include "ligand/small_molecules.h"
 
+#include <oequacpac.h>
+
 #include <algorithm>
 #include <deque>
 #include <map>
@@ -182,8 +184,13 @@ WorkingCopy::WorkingCopy(const StructureContext& context)
     }
 
     OEChem::OEFindRingAtomsAndBonds(mol_);
-    OEChem::OEClearAromaticFlags(mol_);
-    OEChem::OEAssignAromaticFlags(mol_, OEChem::OEAroModel::OpenEye);
+    prepare_for_matching(mol_);
+}
+
+void prepare_for_matching(OEChem::OEMolBase& mol) {
+    OEProton::OEHypervalentNormalization(mol);
+    OEChem::OEClearAromaticFlags(mol);
+    OEChem::OEAssignAromaticFlags(mol, OEChem::OEAroModel::OpenEye);
 }
 
 const OEChem::OEMolBase& WorkingCopy::GetMolecule() const { return mol_; }

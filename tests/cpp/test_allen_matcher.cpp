@@ -235,7 +235,7 @@ TEST(AllenMatcher, WorkingCopyMatchesTheFullMolecule) {
         // (1IGT does), so pair each original bond with its copy by order.
         OEChem::OEGraphMol full(mol);
         ASSERT_EQ(full.NumBonds(), mol.NumBonds());
-        ligand::assign_openeye_aromaticity(full);
+        ligand::prepare_for_matching(full);
         std::vector<const OEChem::OEBondBase*> full_bonds(mol.GetMaxBondIdx(), nullptr);
         OESystem::OEIter<OEChem::OEBondBase> full_bond = full.GetBonds();
         for (OESystem::OEIter<OEChem::OEBondBase> bond = mol.GetBonds(); bond;

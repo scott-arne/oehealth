@@ -22,6 +22,7 @@ add_executable(oehealth_tests
     test_json.cpp
     test_measure.cpp
     test_missing_atoms.cpp
+    test_normalization.cpp
     test_peptide_omega.cpp
     test_protein_suite.cpp
     test_ramachandran.cpp

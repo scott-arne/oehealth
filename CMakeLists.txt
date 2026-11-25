@@ -109,6 +109,7 @@ target_link_libraries(oehealth
         OpenEye::OEBio
         OpenEye::OEChem
     PRIVATE
+        OpenEye::OEQuacpac
         $<BUILD_INTERFACE:nlohmann_json::nlohmann_json>
 )
 

@@ -12,6 +12,13 @@
 
 namespace OEHEALTH::ligand {
 
+/// \brief Draw a molecule as the Allen patterns expect it.
+///
+/// QuacPac's OEHypervalentNormalization redraws charge-separated groups in
+/// their hypervalent form (decision 14), then OEChem's OpenEye model
+/// replaces the aromaticity (decision 1).
+void prepare_for_matching(OEChem::OEMolBase& mol);
+
 /// \brief The small molecules and their surroundings, copied with OpenEye aromaticity.
 ///
 /// Atoms whose name repeats an earlier atom's name in the same residue (alternate
