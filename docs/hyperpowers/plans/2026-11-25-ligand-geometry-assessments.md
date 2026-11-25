@@ -27,7 +27,7 @@
 
 These settle details the spec's Design section leaves open or states by example. None changes a numbered decision.
 
-- Decision 14 names the rows its Python probe found (41, 42, 49, 51, 162, 360, 368, 371, 620, 621, 625, 626, 627, 634, 738, and row 548's negative). The C++ prototype found three more under the same rule: row 711 (the silatrane Si-N becomes Si=N), and rows 515 and 652 (Ph3P=N+=PPh3, which QuacPac redraws from the charge-separated input as Ph3P=N-P+Ph3, so the row must accept both). Row 41 also needed a pyrazabole exclusion, because the normalized pyrazabole ring is no longer aromatic and has an N=C bond. Task 2 rewrites all 19.
+- Decision 14 names the rows its Python probe found (41, 42, 49, 51, 162, 360, 368, 371, 620, 621, 625, 626, 627, 634, 738, and row 548's negative). The C++ prototype found three more under the same rule: row 711 (the silatrane Si-N becomes Si=N), and rows 515 and 652 (Ph3P=N+=PPh3, which QuacPac redraws from the charge-separated input as Ph3P=N-P+Ph3, so the row must accept both). Row 41 also needed a pyrazabole exclusion, because the normalized pyrazabole ring is no longer aromatic and has an N=C bond. Task 2 rewrites all 19; Task 3 adds ring exclusions to row 41 (see the correction there).
 - Messages use the project's existing residue label (`atom_path` in `src/common.cpp`), so the spec's example `A:LIG401 C12-N3 1.412 A, ...` reads `A LIG 401 C12-N3 1.412 A, expected 1.334 (Allen row 412: Car-N(3) in anilines), sigma_eff 0.025, Z 3.1`. The row description is the row's bond label, a space, and its substructure text. An atom without a name (SDF, SMILES input) is shown in messages as its element symbol and index plus one (`C12`); the finding's `AtomRef` keeps the empty name.
 - `amide_like` applies when the double bond's carbon is double-bonded to O, N or S and single-bonded to at least one N. Read literally, the rule would also relabel every ketone and carboxylate as amide-like with nothing taken in; the spec's list (amides, ureas, carbamates, amidines, guanidinium) all have that N.
 - "Neither has a second double bond" counts triple bonds too. After normalization an azide is `N=N#N`, and the spec names azides among the groups that give no `double_bond` group.
@@ -517,22 +517,66 @@ git commit -m "Rewrite 19 Allen rows for the normalized drawing and test both dr
 
 ### Task 3: Review the rewritten rows
 
-**Risk tier:** high — writes the `reviewed` dates, the durable record that each pattern had an independent review.
+**Risk tier:** high — writes the `reviewed` dates, the durable record that each pattern had an independent review, and corrects row 41.
 
 **Depends on:** Task 2
 
 **Files:**
-- Modify: `tests/python/test_allen_table.py`
-- Modify: `src/data/allen_1987_organic_bonds.csv` (`reviewed` of 19 rows)
-- Regenerate: nothing (the generator does not read `reviewed`; confirm with the generator test)
+- Modify: `src/data/allen_1987_organic_bonds.csv` (row 41's `smarts` and `negative_smiles`, Part A; `reviewed` of 19 rows, Part B)
+- Regenerate: `src/data/allen_1987.cpp`, `tests/cpp/allen_1987_examples.h` (Part A only)
+- Modify: `tests/python/test_allen_table.py` (Part B)
 
 **Interfaces:**
 - Consumes: the rows rewritten in Task 2.
-- Produces: `DECISION_14_ROWS` in `tests/python/test_allen_table.py`.
+- Produces: the corrected row 41; `DECISION_14_ROWS` in `tests/python/test_allen_table.py`.
 
 **Mirror:** `tests/python/test_allen_table.py:173-180`.
 
-The replacement patterns were written by the author of this plan, and Task 2 only transcribes them. The reviewer must be independent of both: this task's implementer is a fresh subagent that is neither the plan's author nor Task 2's implementer, and its report states that it wrote none of the 19 patterns. The controller records that statement in the ledger before the task is approved.
+Correction (2026-11-25): the first independent review of this task (BLOCKED, ledger) found that Task 2's row 41 pattern also matches B-N bonds of heteroaromatic borane and BF3 adducts (pyridine, DMAP, imidazole, benzimidazole, pyrazole, thiazole). QuacPac redraws such an adduct as B=N, which takes away the ring's aromaticity, so the ring's C=N matches `=[#6]`. The old pipeline matched none of these bonds, and the paper gives azole B-N bonds their own row (42) with a shorter mean. The human partner chose to correct the pattern. Part A adds three single-ring exclusions on row 41's N: a six-membered ring with three double bonds (pyridine-like), and two five-membered rings with two double bonds and an NH, O or S in the ring (imidazole, oxazole, thiazole and pyrazole types). The controller checked on a prototype that the corrected pattern passes `pattern_problems`, leaves pyridine, DMAP, quinoline, pyrimidine, imidazole, 1-methylimidazole, benzimidazole, oxazole, pyrazole and thiazole adducts unmatched, still matches the row's example, an aryl imine adduct, two oxazolines and BODIPY, and leaves every per-row test and fixture count unchanged. This does not alter decision 14.
+
+The task runs as two dispatches. Part A (Steps A1-A3) is a transcription by a fresh implementer. Part B (Steps 1-5) is the review, by a different fresh subagent. The replacement patterns, including the corrected row 41, were written by the author of this plan, and Tasks 2 and 3A only transcribe them. The reviewer must be independent of all of them: Part B's implementer is a fresh subagent that is neither the plan's author nor the implementer of Task 2 or Part A, and its report states that it wrote none of the 19 patterns. The controller records that statement in the ledger before the task is approved.
+
+- [ ] **Step A1: Correct row 41.** Run this one-off script once, saved outside the repository (for example `$TMPDIR/correct_row_41.py`), as `python3 "$TMPDIR/correct_row_41.py" src/data/allen_1987_organic_bonds.csv`. It replaces row 41's SMARTS (quoted, because it contains commas) and adds a pyridine-BF3 negative; it stops if the old text is not found exactly once.
+
+```python
+"""Add ring exclusions to Allen row 41 and give it a negative example."""
+import sys
+
+path = sys.argv[1]
+OLD = ",41,[#5X4:1]~[#7X3;!$([#7]~[#7]~[#5X4]):2]=[#6],CC=[N+:2](C)[B-:1](F)(F)F,,"
+NEW = (
+    ',41,"[#5X4:1]~[#7X3;!$([#7]~[#7]~[#5X4])'
+    ";!$([#7]1=[#6]-,:[#6,#7]=,:[#6,#7]-,:[#6,#7]=,:[#6,#7]-,:1)"
+    ";!$([#7]1=[#6,#7]-,:[#7X3,#8X2,#16X2]-,:[#6,#7]=,:[#6,#7]-,:1)"
+    ";!$([#7]1=[#6,#7]-,:[#6,#7]=,:[#6,#7]-,:[#7X3,#8X2,#16X2]-,:1)"
+    ':2]=[#6]",CC=[N+:2](C)[B-:1](F)(F)F,F[B-:1](F)(F)[n+:2]1ccccc1,'
+)
+with open(path, encoding="utf-8", newline="") as handle:
+    text = handle.read()
+if text.count(OLD) != 1:
+    sys.exit("expected exactly one row 41 with the Task 2 pattern")
+with open(path, "w", encoding="utf-8", newline="") as handle:
+    handle.write(text.replace(OLD, NEW))
+```
+
+Then regenerate:
+
+```bash
+python3 scripts/generate_allen_1987.py src/data/allen_1987_organic_bonds.csv src/data/allen_1987.cpp tests/cpp/allen_1987_examples.h
+```
+
+`git diff --stat` shows the CSV and the two generated files only; the CSV diff is the one row 41 line.
+
+- [ ] **Step A2: Run the tests.** Build, then `./build/debug/tests/cpp/oehealth_tests --gtest_filter='AllenRows.*:AllenMatcher.*:Normalization.*'`: 12 pass, including `NegativeExamplesDoNotWin` on the new negative, and `FixtureMatchCountsWithTheCuratedTable` still gives `{32, 38, 22, 142, 19}`. Then `PYTHONPATH=python "$PY" -m pytest tests/python/test_allen_table.py tests/python/test_generate_allen_1987.py -q`: all pass. Then the full `ctest`.
+
+- [ ] **Step A3: Commit.**
+
+```bash
+git add src/data/allen_1987_organic_bonds.csv src/data/allen_1987.cpp tests/cpp/allen_1987_examples.h
+git commit -m "Exclude heteroaromatic borane adducts from Allen row 41"
+```
+
+Part B starts here.
 
 - [ ] **Step 1: Write the failing test.** In `tests/python/test_allen_table.py`, after `REVIEWED_ROWS`, add:
 
