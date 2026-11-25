@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include "allen_1987_examples.h"
+#include "allen_1987_other_drawings.h"
 #include "data/allen_1987.h"
 #include "ligand/allen_matcher.h"
 #include "ligand/working_copy.h"
@@ -32,10 +33,10 @@ constexpr std::array<data::AllenRow, 4> TEST_ROWS{{
 
 data::RowSpan<data::AllenRow> test_rows() { return {TEST_ROWS.data(), TEST_ROWS.size()}; }
 
-/// Parse SMILES and give it OpenEye aromaticity, as the working copy has.
+/// Parse SMILES and draw it as the working copy is drawn.
 void smiles_molecule(OEChem::OEGraphMol& mol, const std::string& smiles) {
     ASSERT_TRUE(OEChem::OESmilesToMol(mol, smiles)) << smiles;
-    ligand::assign_openeye_aromaticity(mol);
+    ligand::prepare_for_matching(mol);
 }
 
 const OEChem::OEBondBase* bond_between(const OEChem::OEMolBase& mol, unsigned int first,
@@ -297,6 +298,53 @@ TEST(AllenRows, NegativeExamplesDoNotWin) {
             }
         }
     }
+    EXPECT_TRUE(failures.empty()) << ::testing::PrintToString(failures);
+}
+
+TEST(AllenRows, ChargeSeparatedDrawingsNameUsableRowsInTableOrder) {
+    std::size_t next = 0;
+    for (const AllenOtherDrawing& drawing : ALLEN_CHARGE_SEPARATED_EXAMPLES) {
+        while (next < ALLEN_EXAMPLES.size() && ALLEN_EXAMPLES.at(next).row != drawing.row) {
+            ++next;
+        }
+        ASSERT_LT(next, ALLEN_EXAMPLES.size())
+            << "row " << drawing.row << " out of order or unusable";
+        EXPECT_NE(std::string(drawing.smiles), ALLEN_EXAMPLES.at(next).example_smiles);
+        ++next;
+    }
+}
+
+TEST(AllenRows, EveryRedrawnRowWinsForTheOtherDrawing) {
+    // Decision 14: a group drawn charge-separated or hypervalent gives the same
+    // row. Examples the normalization redraws are tried in their normalized
+    // drawing; examples drawn hypervalent are tried charge-separated.
+    std::vector<std::pair<int, std::string>> drawings;
+    for (const AllenExample& example : ALLEN_EXAMPLES) {
+        OEChem::OEGraphMol as_written;
+        ASSERT_TRUE(OEChem::OESmilesToMol(as_written, example.example_smiles));
+        OEChem::OEGraphMol normalized(as_written);
+        ligand::prepare_for_matching(normalized);
+        OEChem::OEAssignAromaticFlags(as_written, OEChem::OEAroModel::OpenEye);
+        const std::string redrawn = OEChem::OEMolToSmiles(normalized);
+        if (redrawn != OEChem::OEMolToSmiles(as_written)) {
+            drawings.emplace_back(example.row, redrawn);
+        }
+    }
+    for (const AllenOtherDrawing& drawing : ALLEN_CHARGE_SEPARATED_EXAMPLES) {
+        drawings.emplace_back(drawing.row, drawing.smiles);
+    }
+    std::vector<std::string> failures;
+    for (const auto& [row, smiles] : drawings) {
+        for (const bool explicit_hydrogens : {false, true}) {
+            const int winner = winning_row_for(smiles, explicit_hydrogens);
+            if (winner != row) {
+                failures.push_back("row " + std::to_string(row) + " drawn " + smiles +
+                                   (explicit_hydrogens ? " (explicit H)" : "") + ": won by row " +
+                                   std::to_string(winner));
+            }
+        }
+    }
+    EXPECT_EQ(drawings.size(), 107U);
     EXPECT_TRUE(failures.empty()) << ::testing::PrintToString(failures);
 }
 

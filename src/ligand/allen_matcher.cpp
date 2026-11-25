@@ -26,11 +26,6 @@ bool is_eligible(const WorkingCopy& copy, const OEChem::OEBondBase* bond) {
 
 } // namespace
 
-void assign_openeye_aromaticity(OEChem::OEMolBase& mol) {
-    OEChem::OEClearAromaticFlags(mol);
-    OEChem::OEAssignAromaticFlags(mol, OEChem::OEAroModel::OpenEye);
-}
-
 std::vector<const data::AllenRow*> first_matching_rows(
     const OEChem::OEMolBase& mol, const std::vector<const OEChem::OEBondBase*>& bonds,
     data::RowSpan<data::AllenRow> rows) {
