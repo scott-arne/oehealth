@@ -61,6 +61,31 @@ REVIEWED_ROWS: list[range] = [
     range(704, 743),
 ]
 
+# Rows rewritten for decision 14 (the working copy is drawn with QuacPac's
+# hypervalent normalization), re-reviewed after the rewrite.
+DECISION_14_ROWS = {
+    "41",
+    "42",
+    "49",
+    "51",
+    "162",
+    "360",
+    "368",
+    "371",
+    "515",
+    "548",
+    "620",
+    "621",
+    "625",
+    "626",
+    "627",
+    "634",
+    "652",
+    "711",
+    "738",
+}
+DECISION_14_REVIEW = "2026-11-25"
+
 
 def load_rows() -> list[dict[str, str]]:
     """Read the curated table."""
@@ -178,6 +203,12 @@ def test_reviewed_rows_carry_a_review_date() -> None:
                 assert DATE.match(row["reviewed"]), row["row"]
         else:
             assert row["reviewed"] == "", row["row"]
+
+
+def test_decision_14_rows_were_reviewed_after_the_rewrite() -> None:
+    rows = {row["row"]: row for row in load_rows()}
+    for number in sorted(DECISION_14_ROWS, key=int):
+        assert rows[number]["reviewed"] >= DECISION_14_REVIEW, number
 
 
 SAMPLE_LINE = "   Csp3-Cl   C-CH2-CI       1.790   1.790   0.0 07   1.783   1.795      13     4"
