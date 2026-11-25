@@ -70,6 +70,7 @@ set(OEHEALTH_SOURCES
     src/assessments/clashes.cpp
     src/assessments/geometry_outliers.cpp
     src/assessments/ligand_bond_lengths.cpp
+    src/assessments/ligand_planarity.cpp
     src/assessments/missing_atoms.cpp
     src/assessments/peptide_omega.cpp
     src/assessments/ramachandran.cpp
