@@ -22,6 +22,7 @@ add_executable(oehealth_tests
     test_json.cpp
     test_ligand_bond_lengths.cpp
     test_ligand_planarity.cpp
+    test_ligand_suite.cpp
     test_measure.cpp
     test_missing_atoms.cpp
     test_normalization.cpp

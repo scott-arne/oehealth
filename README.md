@@ -10,7 +10,9 @@ The first assessments check protein structures: bond lengths and bond angles
 against Engh & Huber (2001) targets, atom clashes, valence, and Ramachandran
 outliers. Health checks report missing heavy atoms, coincident or duplicated
 atoms and non-finite coordinates, chain breaks, cis and twisted peptides, CA
-atoms modeled in the D form, and C-beta deviation.
+atoms modeled in the D form, and C-beta deviation. Ligand checks compare
+small-molecule bond lengths with Allen et al. (1987) and report aromatic rings
+and conjugated groups that are not planar.
 Assessments combine into suites, and every result serializes to JSON.
 
 ## Prerequisites
@@ -137,7 +139,7 @@ Each assessment can also run on its own, for example
 `oehealth.ClashAssessment().Run(mol)`, and takes an options struct where it has
 settings (`BondLengthOptions`, `BondAngleOptions`, `ClashOptions`,
 `MissingAtomOptions`, `AtomIntegrityOptions`, `ChainBreakOptions`,
-`CbetaDeviationOptions`).
+`CbetaDeviationOptions`, `LigandBondLengthOptions`, `LigandPlanarityOptions`).
 Molecules are assessed as given: nothing is added or changed. The valence check
 needs implicit hydrogen counts, which OpenEye's readers assign by default.
 
@@ -156,6 +158,30 @@ first, or the valence check reports the atom where a truncated side chain now
 ends. A measurement that cannot be computed, such as an angle at two coincident
 atoms or any value from a non-finite coordinate, is skipped and not counted;
 `atom_integrity` reports its cause.
+
+`make_ligand_geometry_suite()` runs two checks on the small molecules of a
+structure: every residue that is not a standard amino acid, not an amino acid
+or nucleic acid in OEBio's residue categories (MSE, DA, PSU), and has at least
+two heavy atoms that are not metals. Ligands, cofactors, glycans, buffer
+molecules and covalent ligands are all included; a ligand read from SDF is one
+small molecule. `ligand_bond_lengths` compares each bond with the first
+matching row of the Allen et al. (1987) table, with
+Z = (observed - d) / sqrt(sigma^2 + slop^2), slop 0.02 angstroms, a warning at
+|Z| 4 and an error at 10; bonds no row describes are counted in `n_unmatched`.
+`ligand_planarity` fits a least-squares plane to each aromatic ring of five or
+six atoms, each non-aromatic double bond between C, N, O and S, and each
+amide-like group (amides, ureas, carbamates, amidines, guanidinium), each with
+the heavy atoms bonded to it, and warns at 0.10 and errs at 0.25 angstroms from
+the plane. A double bond gives no group when either atom has another multiple
+bond (allenes, ketenes, azides) or is a sulfur with more than two heavy
+neighbours (sulfoxides, sulfones), and a group of fewer than four atoms is not
+fitted. Bonds to
+metals and hydrogens are never assessed. Both checks match on a copy of the
+small molecules and their surroundings, drawn with QuacPac's
+`OEHypervalentNormalization` so that a sulfoxide, nitro group or N-oxide gives
+the same result drawn charge-separated or hypervalent; the input molecule is
+not changed. oehealth therefore links OEQuacPac and needs a licence that
+covers it.
 
 The clash check treats a hydrogen bonded to N or O and an N or O atom as a
 hydrogen-bond pair: it uses `hbond_contact_distance` (1.9 angstroms) instead of
@@ -188,8 +214,10 @@ oehealth/
     src/
         *.cpp                       # Framework implementation
         assessments/                # Assessment implementations
-        geometry/                   # Measurements and Engh & Huber target selection
+        geometry/                   # Measurements, Engh & Huber target selection, plane fit
+        ligand/                     # Small molecules, working copy, Allen matching, planar groups
         data/engh_huber_2001.cpp    # Generated reference tables; do not edit
+        data/allen_1987.cpp         # Generated from data/allen_1987_organic_bonds.csv
     swig/
         oehealth.i               # SWIG interface with OEMolBase typemaps
         CMakeLists.txt              # SWIG module build rules
@@ -200,8 +228,12 @@ oehealth/
     scripts/
         build_python.py             # Build distributable wheels
         generate_engh_huber.py      # Regenerate src/data/engh_huber_2001.cpp
+        generate_allen_1987.py      # Regenerate src/data/allen_1987.cpp from the curated CSV
+        check_allen_1987.py         # Check the curated CSV against the paper's PDF
     tests/
-        data/                       # 1crn.pdb, a standard_geometry.cif excerpt, MolProbity output
+        data/                       # 1crn.pdb, ligand fixtures (1A6M, 1IEP, 1IGT, 6LU7,
+                                    # STI_ideal.sdf), a standard_geometry.cif excerpt,
+                                    # MolProbity output
         cpp/
             CMakeLists.txt          # C++ test build rules
             test_*.cpp              # C++ unit tests
@@ -256,6 +288,25 @@ byte-for-byte match. It finds the source through the
 `OEHEALTH_STANDARD_GEOMETRY_CIF` environment variable (or `$CCP4/lib/data/standard_geometry.cif`)
 and is skipped when the file is missing or its checksum differs from the
 recorded one.
+
+`src/data/allen_1987.cpp` is generated from
+`src/data/allen_1987_organic_bonds.csv`, a curated copy of the tables of
+Allen, F.H., Kennard, O., Watson, D.G., Brammer, L., Orpen, A.G. & Taylor, R.
+(1987). Tables of bond lengths determined by X-ray and neutron diffraction.
+Part 1. Bond lengths in organic compounds. J. Chem. Soc., Perkin Trans. 2,
+S1-S19. doi:10.1039/P298700000S1. Each usable row carries a SMARTS pattern
+whose atoms mapped 1 and 2 are the bond, an example molecule, and the date of
+its independent review; the file order is the matching order. To regenerate
+the C++ table and the test examples after editing the CSV:
+
+```bash
+python3 scripts/generate_allen_1987.py src/data/allen_1987_organic_bonds.csv src/data/allen_1987.cpp tests/cpp/allen_1987_examples.h
+```
+
+`tests/python/test_generate_allen_1987.py` requires a byte-for-byte match.
+`scripts/check_allen_1987.py` compares every row's numbers with the paper's
+text layer; its test runs when `OEHEALTH_ALLEN_PDF` names the PDF and fails
+when the variable names a missing file.
 
 ## Building Wheels
 

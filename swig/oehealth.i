@@ -401,6 +401,8 @@ OE_CROSS_RUNTIME_REF_TYPEMAPS(OEDocking::OEReceptor, _oehealth_is_oereceptor, "E
 %shared_ptr(OEHEALTH::PeptideOmegaAssessment)
 %shared_ptr(OEHEALTH::CaChiralityAssessment)
 %shared_ptr(OEHEALTH::CbetaDeviationAssessment)
+%shared_ptr(OEHEALTH::LigandBondLengthAssessment)
+%shared_ptr(OEHEALTH::LigandPlanarityAssessment)
 
 // The context borrows a molecule that Python could collect while the context
 // lives, so Python calls Run(mol) instead of Assess(ctx).
@@ -437,6 +439,8 @@ OEHEALTH_RETURN_COPY(OEHEALTH::MissingAtomOptions)
 OEHEALTH_RETURN_COPY(OEHEALTH::AtomIntegrityOptions)
 OEHEALTH_RETURN_COPY(OEHEALTH::ChainBreakOptions)
 OEHEALTH_RETURN_COPY(OEHEALTH::CbetaDeviationOptions)
+OEHEALTH_RETURN_COPY(OEHEALTH::LigandBondLengthOptions)
+OEHEALTH_RETURN_COPY(OEHEALTH::LigandPlanarityOptions)
 
 // SWIG cannot convert None to an assessment, so check here and raise the
 // ValueError that C++ raises for a null child.
@@ -465,6 +469,8 @@ OEHEALTH_RETURN_COPY(OEHEALTH::CbetaDeviationOptions)
 %include "oehealth/assessments/peptide_omega.h"
 %include "oehealth/assessments/ca_chirality.h"
 %include "oehealth/assessments/cbeta_deviation.h"
+%include "oehealth/assessments/ligand_bond_lengths.h"
+%include "oehealth/assessments/ligand_planarity.h"
 %include "oehealth/json.h"
 
 %extend OEHEALTH::AssessmentResult {

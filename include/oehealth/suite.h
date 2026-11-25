@@ -56,6 +56,10 @@ std::shared_ptr<AssessmentSuite> make_protein_geometry_suite();
 std::shared_ptr<AssessmentSuite> make_protein_health_suite(
     Severity completeness_severity = Severity::WARNING);
 
+/// \brief The ligand geometry suite: ligand bond lengths and ligand planarity,
+/// each with default options.
+std::shared_ptr<AssessmentSuite> make_ligand_geometry_suite();
+
 } // namespace OEHEALTH
 
 #endif // OEHEALTH_SUITE_H

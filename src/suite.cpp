@@ -7,6 +7,8 @@
 #include "oehealth/assessments/cbeta_deviation.h"
 #include "oehealth/assessments/chain_breaks.h"
 #include "oehealth/assessments/clashes.h"
+#include "oehealth/assessments/ligand_bond_lengths.h"
+#include "oehealth/assessments/ligand_planarity.h"
 #include "oehealth/assessments/missing_atoms.h"
 #include "oehealth/assessments/peptide_omega.h"
 #include "oehealth/assessments/ramachandran.h"
@@ -97,6 +99,16 @@ std::shared_ptr<AssessmentSuite> make_protein_health_suite(Severity completeness
         "Protein structure health: protein_geometry plus completeness, atom integrity, and "
         "backbone checks.",
         std::move(children));
+}
+
+std::shared_ptr<AssessmentSuite> make_ligand_geometry_suite() {
+    std::vector<std::shared_ptr<Assessment>> children = {
+        std::make_shared<LigandBondLengthAssessment>(),
+        std::make_shared<LigandPlanarityAssessment>(),
+    };
+    return std::make_shared<AssessmentSuite>("ligand_geometry",
+                                             "Small-molecule geometry: bond lengths and planarity.",
+                                             std::move(children));
 }
 
 } // namespace OEHEALTH
