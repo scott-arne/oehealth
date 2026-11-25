@@ -80,6 +80,7 @@ set(OEHEALTH_SOURCES
     src/geometry/expected_atoms.cpp
     src/geometry/ideal_cbeta.cpp
     src/geometry/measure.cpp
+    src/geometry/plane_fit.cpp
     src/geometry/targets.cpp
     src/ligand/allen_matcher.cpp
     src/ligand/small_molecules.cpp
