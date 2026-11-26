@@ -1,6 +1,6 @@
 # Ligand Geometry Checks: Design
 
-**Outcome:** implemented 2026-11-24 (2026-11-21-ligand-allen-table.md); 13 decisions under docs/hyperpowers/decisions/.
+**Outcome:** implemented 2026-11-24 (2026-11-21-ligand-allen-table.md), 2026-11-25 (2026-11-25-ligand-geometry-assessments.md); 14 decisions under docs/hyperpowers/decisions/.
 
 Date: 2026-11-21
 Status: approved design

@@ -2,7 +2,7 @@
 
 - Status: accepted
 - Spec: docs/hyperpowers/specs/2026-11-21-ligand-geometry-design.md (decision 3)
-- Recorded: 2026-11-24; notes from the branch diff at finish; plan docs/hyperpowers/plans/2026-11-21-ligand-allen-table.md removed at finish
+- Recorded: 2026-11-24; notes from the branch diff at finish; plan docs/hyperpowers/plans/2026-11-21-ligand-allen-table.md removed at finish; plan docs/hyperpowers/plans/2026-11-25-ligand-geometry-assessments.md removed at finish
 
 ## Decision
 
@@ -32,4 +32,6 @@ often built by hand and worth checking).
 
 ## What implementation changed
 
-Implemented in `src/ligand/small_molecules.cpp`. `is_small_molecule` returns false for a standard amino acid, for a name in the AminoAcid or NucleicAcid category of a once-built static `OEResidueCategoryData`, and for a residue with fewer than two heavy non-metal atoms. `small_molecule_residues` lists the qualifying residues of a `StructureContext`. Bond eligibility is in `is_eligible` in `src/ligand/allen_matcher.cpp`: at least one atom in a small molecule, and neither a hydrogen nor a metal. Beyond the spec's eligibility rule, `is_eligible` also drops a bond whose atom repeats an earlier atom name in its residue. `match_allen_rows` returns each bond once, in original bond-index order. The `SmallMolecules.*` tests cover MSE, DA and PSU left out, buffers and metal cofactors taken in, water and single ions left out, crambin with none, and an SDF ligand as one small molecule. `AllenMatcher.EligibleBondCountsOnFixtures` pins the eligible-bond counts on 1A6M, 1IEP, 1IGT, 6LU7 and `STI_ideal.sdf`.
+From 2026-11-21-ligand-allen-table.md: Implemented in `src/ligand/small_molecules.cpp`. `is_small_molecule` returns false for a standard amino acid, for a name in the AminoAcid or NucleicAcid category of a once-built static `OEResidueCategoryData`, and for a residue with fewer than two heavy non-metal atoms. `small_molecule_residues` lists the qualifying residues of a `StructureContext`. Bond eligibility is in `is_eligible` in `src/ligand/allen_matcher.cpp`: at least one atom in a small molecule, and neither a hydrogen nor a metal. Beyond the spec's eligibility rule, `is_eligible` also drops a bond whose atom repeats an earlier atom name in its residue. `match_allen_rows` returns each bond once, in original bond-index order. The `SmallMolecules.*` tests cover MSE, DA and PSU left out, buffers and metal cofactors taken in, water and single ions left out, crambin with none, and an SDF ligand as one small molecule. `AllenMatcher.EligibleBondCountsOnFixtures` pins the eligible-bond counts on 1A6M, 1IEP, 1IGT, 6LU7 and `STI_ideal.sdf`.
+
+From 2026-11-25-ligand-geometry-assessments.md: No change.

@@ -2,7 +2,7 @@
 
 - Status: accepted
 - Spec: docs/hyperpowers/specs/2026-11-21-ligand-geometry-design.md (decision 12)
-- Recorded: 2026-11-24; plan docs/hyperpowers/plans/2026-11-21-ligand-allen-table.md removed at finish
+- Recorded: 2026-11-24; notes from the branch diff at finish; plan docs/hyperpowers/plans/2026-11-21-ligand-allen-table.md removed at finish; plan docs/hyperpowers/plans/2026-11-25-ligand-geometry-assessments.md removed at finish
 
 ## Decision
 
@@ -20,4 +20,4 @@ a fixed reach).
 
 ## What implementation changed
 
-Nothing recorded.
+From 2026-11-25-ligand-geometry-assessments.md: No change.
