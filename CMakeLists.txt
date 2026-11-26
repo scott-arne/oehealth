@@ -32,8 +32,11 @@ include(FetchContent)
 FetchContent_Declare(
     cmake_openeye
     GIT_REPOSITORY https://github.com/scott-arne/cmake-openeye.git
-    GIT_TAG v1.2.2
-    GIT_SHALLOW TRUE
+    # The commit the v1.3.0 tag names, rather than the tag: a lightweight tag can be moved, and
+    # a later build would then configure against different code under the same line. A shallow
+    # clone can only fetch a named ref, not a bare commit, so this entry alone has no
+    # GIT_SHALLOW; do not restore it without turning the pin back into a movable ref.
+    GIT_TAG ab79006b14f675928ff080b8b61e12e03b6d7f65
 )
 FetchContent_MakeAvailable(cmake_openeye)
 list(APPEND CMAKE_MODULE_PATH "${cmake_openeye_SOURCE_DIR}")
@@ -48,6 +51,24 @@ if(OPENEYE_USE_SHARED)
 endif()
 
 find_package(OpenEye REQUIRED)
+
+# A Windows DLL is linked through a separate import library, which the openeye-toolkits wheel
+# does not ship and cmake-openeye generates from the DLL's export table. Without one the Python
+# extension would link nothing of OpenEye, so a shared Windows build stops here instead.
+if(OEHEALTH_BUILD_PYTHON AND OPENEYE_USE_SHARED AND WIN32)
+    get_target_property(_OEHEALTH_OECHEM_IMPLIB OpenEye::OEChem IMPORTED_IMPLIB)
+    if(NOT _OEHEALTH_OECHEM_IMPLIB AND CMAKE_BUILD_TYPE)
+        string(TOUPPER "${CMAKE_BUILD_TYPE}" _OEHEALTH_CONFIG)
+        get_target_property(_OEHEALTH_OECHEM_IMPLIB OpenEye::OEChem
+            IMPORTED_IMPLIB_${_OEHEALTH_CONFIG})
+    endif()
+    if(NOT _OEHEALTH_OECHEM_IMPLIB)
+        message(FATAL_ERROR "OPENEYE_USE_SHARED is ON, but OpenEye::OEChem carries no "
+            "IMPORTED_IMPLIB, so the linker has nothing to bind the extension's OpenEye imports "
+            "to. cmake-openeye builds one import library per wheel DLL and needs dumpbin and lib "
+            "on PATH to do it; configure from a Visual Studio developer environment.")
+    endif()
+endif()
 
 # nlohmann/json is header-only and used only by src/json.cpp.
 FetchContent_Declare(

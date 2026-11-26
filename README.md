@@ -201,6 +201,17 @@ in any order. C++ code that itself names `OEHEALTH::Status::ERROR` or
 `OEHEALTH::Severity::ERROR` after including `windows.h` must define `NOGDI` or
 `#undef ERROR` first. Python users are unaffected.
 
+The Windows wheel links the DLLs of the `openeye-toolkits` wheel, as the macOS
+and Linux wheels link its shared libraries. That wheel ships no import
+libraries, so cmake-openeye generates one per DLL from its export table, which
+needs `dumpbin` and `lib` on PATH (a Visual Studio developer environment); the
+configure fails if none was made. At import, `oehealth/__init__.py` registers
+the toolkit's DLL directory with `os.add_dll_directory`, because the wheel
+registers nothing and `_oehealth.pyd` does not sit beside the DLLs;
+`tests/python/test_dll_directory.py` covers that on every platform.
+`CMakeLists.txt` pins cmake-openeye to the commit of its `v1.3.0` tag rather
+than the tag itself, because a lightweight tag can be moved.
+
 The `OEGraphMol` object passes directly from Python to C++ via cross-runtime
 SWIG typemaps. No SMILES round-trip or manual pointer handling is needed.
 
