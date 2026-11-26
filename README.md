@@ -173,11 +173,13 @@ Z = (observed - d) / sqrt(sigma^2 + slop^2), slop 0.02 angstroms, a warning at
 six atoms, each non-aromatic double bond between C, N, O and S, and each
 amide-like group (amides, ureas, carbamates, amidines, guanidinium), each with
 the heavy atoms bonded to it, and warns at 0.10 and errs at 0.25 angstroms from
-the plane. A double bond gives no group when either atom has another multiple
-bond (allenes, ketenes, azides) or is a sulfur with more than two heavy
-neighbours (sulfoxides, sulfones) or a nitrogen with more than three connections
-(amine N-oxides, aminimides, ammonium ylides), and a group of fewer than four atoms is not
-fitted. Bonds to
+the plane. A double bond gives no group when either atom is a cumulated atom,
+one with two or more double or triple bonds and at most two connections
+(allenes, ketenes, isocyanates, azides, diazo compounds), or is a sulfur with
+more than two heavy neighbours (sulfoxides, sulfones) or a nitrogen with more
+than three connections (amine N-oxides, aminimides, ammonium ylides), and a
+group of fewer than four atoms is not fitted. Nitro groups, nitrones, azoxy
+groups and the N=O of pyridine N-oxides are planar and are checked. Bonds to
 metals and hydrogens are never assessed. Both checks match on a copy of the
 small molecules and their surroundings, drawn with QuacPac's
 `OEHypervalentNormalization` so that a sulfoxide, nitro group or N-oxide gives

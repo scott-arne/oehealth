@@ -78,12 +78,36 @@ TEST(PlanarGroups, KetonesAndAlkenesAreDoubleBondGroups) {
 TEST(PlanarGroups, SmallAndExcludedDoubleBondsGiveNoGroup) {
     EXPECT_TRUE(groups_of("CC=O").empty());        // three members
     EXPECT_TRUE(groups_of("CS(=O)C").empty());     // S with three heavy neighbours
-    EXPECT_TRUE(groups_of("CC=C=CC").empty());     // allene: a second double bond
+    EXPECT_TRUE(groups_of("CC=C=CC").empty());     // allene: cumulated atom
     EXPECT_TRUE(groups_of("CCP(=O)(C)C").empty()); // double bond to P
     EXPECT_TRUE(groups_of("CN=N#N").empty());      // azide after normalization
+    // Each of these has a two-connected atom with two multiple bonds, which is
+    // linear, so it cannot share a plane with its neighbours.
+    EXPECT_TRUE(groups_of("CC=C=O").empty());          // ketene
+    EXPECT_TRUE(groups_of("CN=C=O").empty());          // isocyanate
+    EXPECT_TRUE(groups_of("CC(=[N+]=[N-])C").empty()); // diazo
     // Normalization draws these with a double bond to a four-connected N.
     EXPECT_TRUE(groups_of("C[N+](C)(C)[O-]").empty());   // amine N-oxide
     EXPECT_TRUE(groups_of("C[N+](C)(C)[CH2-]").empty()); // ammonium ylide
+}
+
+TEST(PlanarGroups, NitroNitroneAndNOxideGiveDoubleBondGroups) {
+    // A nitro N has three connections, so it is not cumulated. Both N=O bonds
+    // give the members {N, O, O, C}, which count once.
+    EXPECT_EQ(groups_of("CC[N+](=O)[O-]"), (std::vector<GroupSummary>{{"double_bond", 2, 4}}));
+    EXPECT_EQ(groups_of("CCN(=O)=O"), (std::vector<GroupSummary>{{"double_bond", 2, 4}}));
+    // Nitrone: the N=C group has five members (both carbons of the C=N, the
+    // other methyl, N and O); the N=O group has the four atoms N, O and the
+    // two carbons on N, so the sets differ and both are kept.
+    EXPECT_EQ(groups_of("CC=[N+](C)[O-]"),
+              (std::vector<GroupSummary>{{"double_bond", 2, 5}, {"double_bond", 2, 4}}));
+    // Pyridine N-oxide: the ring, plus N=O with members N, O and the two
+    // ring carbons bonded to N.
+    EXPECT_EQ(groups_of("[O-][n+]1ccccc1"),
+              (std::vector<GroupSummary>{{"aromatic_ring", 6, 7}, {"double_bond", 2, 4}}));
+    // Azoxy: N=N has members N, N, two methyls and O (5); N=O has N, O, N, C (4).
+    EXPECT_EQ(groups_of("CN=[N+](C)[O-]"),
+              (std::vector<GroupSummary>{{"double_bond", 2, 5}, {"double_bond", 2, 4}}));
 }
 
 TEST(PlanarGroups, AminimideKeepsOnlyItsAcylGroup) {

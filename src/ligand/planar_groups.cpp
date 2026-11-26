@@ -28,14 +28,22 @@ std::size_t heavy_degree(const OEChem::OEAtomBase* copy_atom) {
     return count;
 }
 
-/// Double and triple bonds: after normalization an azide is N=N#N, and the
-/// spec keeps azides out with allenes and ketenes.
+/// Double and triple bonds, aromatic Kekule bonds included.
 std::size_t multiple_bond_count(const OEChem::OEAtomBase* copy_atom) {
     std::size_t count = 0;
     for (OESystem::OEIter<const OEChem::OEBondBase> bond = copy_atom->GetBonds(); bond; ++bond) {
         count += bond->GetOrder() >= 2 ? 1U : 0U;
     }
     return count;
+}
+
+/// An atom with two or more multiple bonds and at most two connections (allene,
+/// ketene, isocyanate, azide N=N#N, diazo). Two multiple bonds on a two-connected
+/// atom make it linear, so the bonds cannot share one plane. A three-connected N
+/// with two double bonds is a nitro, nitrone or azoxy N (or a pyridine N-oxide N)
+/// as the normalization draws them; it is planar, so it is not cumulated.
+bool is_cumulated_atom(const OEChem::OEAtomBase* copy_atom) {
+    return multiple_bond_count(copy_atom) >= 2 && copy_atom->GetDegree() <= 2;
 }
 
 /// C and O, N with at most three connections (heavy neighbours and hydrogens,
@@ -184,7 +192,7 @@ std::vector<PlanarGroup> find_planar_groups(const WorkingCopy& copy) {
         const OEChem::OEAtomBase* a = bond->GetBgn();
         const OEChem::OEAtomBase* b = bond->GetEnd();
         if (!is_core_atom(copy, a) || !is_core_atom(copy, b) || !is_double_bond_atom(a) ||
-            !is_double_bond_atom(b) || multiple_bond_count(a) != 1 || multiple_bond_count(b) != 1) {
+            !is_double_bond_atom(b) || is_cumulated_atom(a) || is_cumulated_atom(b)) {
             continue;
         }
         std::vector<const OEChem::OEAtomBase*> core{a, b};
