@@ -417,16 +417,23 @@ in the ring's plane). Members are heavy atoms that are not metals.
 2. `double_bond`: each non-aromatic double bond whose two atoms (the core)
    meet all of these conditions: each is C, O, an N atom with at most three
    connections (heavy neighbours and hydrogens), or an S atom with at most
-   two heavy neighbours; and neither has a second double bond. The
+   two heavy neighbours; and neither is a cumulated atom, one with two
+   double or triple bonds and at most two connections. The
    members are the core plus both atoms' heavy neighbours. Double bonds to
    P, to S with more than two heavy neighbours (sulfoxides, sulfones), to
    N with four connections (amine N-oxides, aminimides and ammonium
    ylides, which decision 14's normalization draws as `CN(=O)(C)C`,
-   `N=N(C)(C)C` and `CN(=C)(C)C`), and at an atom with two double bonds
-   (allenes, ketenes, azides, and after normalization nitro groups and
-   nitrones) therefore give no group. The four-connected N limit was
+   `N=N(C)(C)C` and `CN(=C)(C)C`), and at a cumulated atom (allenes,
+   ketenes, isocyanates, azides and diazo compounds) therefore give no
+   group. A nitro, nitrone or azoxy N, which the normalization draws
+   with two double bonds and three connections, is not cumulated: it
+   forms groups, and the two N=O groups of a nitro group have the same
+   members, so they count once. The four-connected N limit was
    added on 2026-11-25, when the final review found a tetrahedral
    trimethylamine N-oxide failing the planarity check at 1.386 Å.
+   The cumulated-atom condition replaced "a second double bond" the
+   same day, so that nitro groups, nitrones and the N=O of an N-oxide,
+   which are planar, are checked.
 3. `amide_like`: a `double_bond` group whose carbon is double-bonded to O,
    N or S also takes in, as members, the heavy neighbours of each N
    single-bonded to that carbon. It replaces the plain `double_bond`
