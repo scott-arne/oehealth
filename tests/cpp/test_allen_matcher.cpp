@@ -21,6 +21,17 @@ namespace OEHEALTH::test {
 
 namespace {
 
+// PrintToString stops after 32 container elements, which would hide most of a
+// long failure list.
+std::string join_lines(const std::vector<std::string>& lines) {
+    std::string joined;
+    for (const std::string& line : lines) {
+        joined += line;
+        joined += '\n';
+    }
+    return joined;
+}
+
 // Hand-written rows that exercise the matcher before any curated row exists.
 // clang-format off
 constexpr std::array<data::AllenRow, 4> TEST_ROWS{{
@@ -282,7 +293,7 @@ TEST(AllenRows, EveryUsableRowWinsForItsExample) {
             }
         }
     }
-    EXPECT_TRUE(failures.empty()) << ::testing::PrintToString(failures);
+    EXPECT_TRUE(failures.empty()) << join_lines(failures);
 }
 
 TEST(AllenRows, NegativeExamplesDoNotWin) {
@@ -298,7 +309,7 @@ TEST(AllenRows, NegativeExamplesDoNotWin) {
             }
         }
     }
-    EXPECT_TRUE(failures.empty()) << ::testing::PrintToString(failures);
+    EXPECT_TRUE(failures.empty()) << join_lines(failures);
 }
 
 TEST(AllenRows, ChargeSeparatedDrawingsNameUsableRowsInTableOrder) {
@@ -345,7 +356,7 @@ TEST(AllenRows, EveryRedrawnRowWinsForTheOtherDrawing) {
         }
     }
     EXPECT_EQ(drawings.size(), 107U);
-    EXPECT_TRUE(failures.empty()) << ::testing::PrintToString(failures);
+    EXPECT_TRUE(failures.empty()) << join_lines(failures);
 }
 
 TEST(AllenMatcher, FixtureMatchCountsWithTheCuratedTable) {

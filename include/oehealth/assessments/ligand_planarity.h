@@ -7,8 +7,8 @@ namespace OEHEALTH {
 
 /// \brief Settings for LigandPlanarityAssessment, in angstroms.
 struct LigandPlanarityOptions {
-    double warning_distance = 0.10; ///< Angstroms from the best plane.
-    double error_distance = 0.25;
+    double warning_distance = 0.10; ///< Angstroms from the best plane at which a WARNING is given.
+    double error_distance = 0.25;   ///< Angstroms from the best plane at which an ERROR is given.
 };
 
 /// \brief Reports aromatic rings and conjugated groups of small molecules that are not planar.

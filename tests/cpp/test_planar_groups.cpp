@@ -7,6 +7,9 @@
 
 #include <oechem.h>
 
+#include <cstddef>
+#include <ostream>
+#include <stdexcept>
 #include <string>
 #include <vector>
 

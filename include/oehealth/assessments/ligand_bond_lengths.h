@@ -7,9 +7,9 @@ namespace OEHEALTH {
 
 /// \brief Settings for LigandBondLengthAssessment.
 struct LigandBondLengthOptions {
-    double slop = 0.02; ///< Angstroms, added to sigma in quadrature.
-    double warning_z = 4.0;
-    double error_z = 10.0;
+    double slop = 0.02;     ///< Angstroms, added to sigma in quadrature.
+    double warning_z = 4.0; ///< |Z| at which a WARNING is given.
+    double error_z = 10.0;  ///< |Z| at which an ERROR is given.
 };
 
 /// \brief Compares small-molecule bond lengths with the mean values of

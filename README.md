@@ -212,16 +212,16 @@ oehealth/
     pyproject.toml                  # Package metadata + [tool.oe-build] config
     vrzn.toml                       # Version locations for vrzn
     include/oehealth/
-        oehealth.h                  # Version macros; includes every public header
+        oehealth.h                  # Version macros; includes all headers
         result.h, context.h, assessment.h, suite.h, json.h
         assessments/                # One header per assessment
     src/
         *.cpp                       # Framework implementation
         assessments/                # Assessment implementations
-        geometry/                   # Measurements, Engh & Huber target selection, plane fit
-        ligand/                     # Small molecules, working copy, Allen matching, planar groups
+        geometry/                   # Measurements, E&H targets, plane fit
+        ligand/                     # Ligand copy, Allen matching, planar groups
         data/engh_huber_2001.cpp    # Generated reference tables; do not edit
-        data/allen_1987.cpp         # Generated from data/allen_1987_organic_bonds.csv
+        data/allen_1987.cpp         # Generated from the Allen CSV
     swig/
         oehealth.i               # SWIG interface with OEMolBase typemaps
         CMakeLists.txt              # SWIG module build rules
@@ -232,12 +232,13 @@ oehealth/
     scripts/
         build_python.py             # Build distributable wheels
         generate_engh_huber.py      # Regenerate src/data/engh_huber_2001.cpp
-        generate_allen_1987.py      # Regenerate src/data/allen_1987.cpp from the curated CSV
-        check_allen_1987.py         # Check the curated CSV against the paper's PDF
+        generate_allen_1987.py      # Regenerate src/data/allen_1987.cpp
+        check_allen_1987.py         # Check the curated CSV against the PDF
     tests/
-        data/                       # 1crn.pdb, ligand fixtures (1A6M, 1IEP, 1IGT, 6LU7,
-                                    # STI_ideal.sdf), a standard_geometry.cif excerpt,
-                                    # MolProbity output
+        data/                       # 1crn.pdb, ligand fixtures (1A6M, 1IEP,
+                                    # 1IGT, 6LU7, STI_ideal.sdf), a
+                                    # standard_geometry.cif excerpt, MolProbity
+                                    # output
         cpp/
             CMakeLists.txt          # C++ test build rules
             test_*.cpp              # C++ unit tests
