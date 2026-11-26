@@ -412,8 +412,10 @@ in the ring's plane). Members are heavy atoms that are not metals.
 1. `aromatic_ring`: each simple cycle of five or six atoms all of whose
    bonds are aromatic. The cycle's atoms are the core; the members are the
    core plus every heavy atom bonded to a core atom. In a fused system each
-   such cycle is its own group (naphthalene gives two; azulene gives one,
-   for its five-membered ring).
+   such cycle is its own group (naphthalene gives two). Azulene gives
+   none: the OpenEye model marks all ten atoms aromatic but not the bond
+   the two rings share, so neither ring has only aromatic bonds, and that
+   single bond forms no `double_bond` group either.
 2. `double_bond`: each non-aromatic double bond whose two atoms (the core)
    meet all of these conditions: each is C, O, an N atom with at most three
    connections (heavy neighbours and hydrogens), or an S atom with at most
@@ -436,11 +438,13 @@ in the ring's plane). Members are heavy atoms that are not metals.
    same day, so that nitro groups, nitrones and the N=O of an N-oxide,
    which are planar, are checked.
 3. `amide_like`: a `double_bond` group whose carbon is double-bonded to O,
-   N or S also takes in, as members, the heavy neighbours of each N
-   single-bonded to that carbon. It replaces the plain `double_bond`
-   group, covering amides, ureas, carbamates, amidines and guanidinium.
+   N or S and has a non-aromatic single bond to at least one N also takes
+   in, as members, the heavy neighbours of each such N. It replaces the
+   plain `double_bond` group, covering amides, ureas, carbamates, amidines
+   and guanidinium; a ketone or a carboxylate stays a `double_bond` group.
 
-A group with fewer than four members is not assessed, and a group whose
+A group with fewer than four members is not a planar group: it is not
+counted in `n_groups` and not assessed. A group whose
 members are the same atoms as an earlier group's is assessed once. The
 group's least-squares plane is the plane through its centroid normal to
 the eigenvector of the smallest eigenvalue of the 3×3 covariance matrix of
