@@ -40,7 +40,7 @@ std::size_t multiple_bond_count(const OEChem::OEAtomBase* copy_atom) {
 /// An atom with two or more multiple bonds and at most two connections (allene,
 /// ketene, isocyanate, azide N=N#N, diazo). Two multiple bonds on a two-connected
 /// atom make it linear, so the bonds cannot share one plane. A three-connected N
-/// with two double bonds is a nitro, nitrone or azoxy N (or a pyridine N-oxide N)
+/// with two double bonds is a nitro, nitrate, nitrone or azoxy N (or a pyridine N-oxide N)
 /// as the normalization draws them; it is planar, so it is not cumulated.
 bool is_cumulated_atom(const OEChem::OEAtomBase* copy_atom) {
     return multiple_bond_count(copy_atom) >= 2 && copy_atom->GetDegree() <= 2;

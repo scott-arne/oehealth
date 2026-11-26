@@ -417,9 +417,10 @@ in the ring's plane). Members are heavy atoms that are not metals.
 2. `double_bond`: each non-aromatic double bond whose two atoms (the core)
    meet all of these conditions: each is C, O, an N atom with at most three
    connections (heavy neighbours and hydrogens), or an S atom with at most
-   two heavy neighbours; and neither is a cumulated atom, one with two
-   double or triple bonds and at most two connections. The
-   members are the core plus both atoms' heavy neighbours. Double bonds to
+   two heavy neighbours; and neither is a cumulated atom, one with two or
+   more double or triple bonds (an aromatic bond counts by its Kekulé
+   order) and at most two connections. The members are the core plus both
+   atoms' heavy neighbours. Double bonds to
    P, to S with more than two heavy neighbours (sulfoxides, sulfones), to
    N with four connections (amine N-oxides, aminimides and ammonium
    ylides, which decision 14's normalization draws as `CN(=O)(C)C`,

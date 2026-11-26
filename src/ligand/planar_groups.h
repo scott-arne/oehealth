@@ -38,10 +38,11 @@ struct PlanarGroup {
 ///   an N has at most three connections (heavy neighbours and hydrogens, so
 ///   not an amine N-oxide, aminimide or ammonium ylide) and an S at most two
 ///   heavy neighbours, and where neither atom is a cumulated atom (two or
-///   more double or triple bonds and at most two connections: allenes,
-///   ketenes, isocyanates, azides, diazo compounds). A nitro, nitrone or
-///   azoxy N, drawn with two double bonds but three connections, is not
-///   cumulated; members are the two atoms and their heavy neighbours.
+///   more double or triple bonds (an aromatic bond counts by its Kekulé
+///   order) and at most two connections: allenes, ketenes, isocyanates,
+///   azides, diazo compounds). A nitro, nitrone or azoxy N, drawn with two
+///   double bonds but three connections, is not cumulated; members are the
+///   two atoms and their heavy neighbours.
 /// - amide_like: a double_bond group whose carbon is double-bonded to O, N or
 ///   S and single-bonded to at least one N, which also takes in the heavy
 ///   neighbours of every such N. It replaces the double_bond group, so a
