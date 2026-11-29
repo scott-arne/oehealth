@@ -8,15 +8,20 @@ Status: approved design
 A polar atom buried inside a protein that makes no hydrogen bond costs
 stability, so a structure that has many is suspect: a misplaced side chain, a
 flipped amide, a missing water, or a wrong model. McDonald & Thornton (1994)
-found that very few buried main-chain carbonyls make no hydrogen bond, and
-that ionizable side chains are almost always either fully hydrogen bonded or
-exposed to solvent. oehealth has no check for this. Its only hydrogen-bond logic is the
-contact distance `clashes` uses so that ordinary hydrogen bonds are not
-reported as clashes.
+found that in well-refined structures (resolution 2.0 Å or better, R-factor
+20% or better) 9.5% of buried main-chain NH and 5.1% of buried main-chain CO
+make no hydrogen bond under the HBPLUS criteria, that about 1.3% and 1.8%
+make none even when the criteria are relaxed to H...A 3.0 Å and 60°, and
+that these percentages rise as resolution and R-factor worsen. Buried
+Lys NH3+, Arg NH2 and Asp COO- usually form every hydrogen bond they can.
+oehealth has no check for this. Its only hydrogen-bond logic is the contact
+distance `clashes` uses so that ordinary hydrogen bonds are not reported as
+clashes.
 
 This round adds one assessment, `buried_unsatisfied_hbonds`, which reports
 each polar atom of a standard residue that is buried and makes no hydrogen
-bond. It joins the `protein_health` suite.
+bond, with a higher severity for an atom that makes none even under the
+relaxed criteria. It joins the `protein_health` suite.
 
 ## Scope
 
@@ -65,8 +70,9 @@ Out of scope for this round:
   is satisfied. Rejected: counting capacity, so that one partner cannot
   satisfy several atoms or an atom needs as many bonds as it has hydrogens
   and lone pairs (it needs a global matching, and it changes which atoms make
-  zero bonds only in rare cases; McDonald & Thornton also note that a missing
-  first hydrogen bond costs more than a missing second); occupancy weighting
+  zero bonds only in rare cases; McDonald & Thornton also conclude that
+  failing to form a second hydrogen bond is not as costly as failing to form
+  a first); occupancy weighting
   (oehealth has not used occupancy anywhere).
 - **Any atom in the file can be a partner; non-protein N and O act as donor
   and acceptor.** Partners are other protein atoms, waters, ligand atoms, and
@@ -85,13 +91,22 @@ Out of scope for this round:
   whether the structure has hydrogens. The threshold is a choice, not a
   published value: with 960 points one point on an oxygen's probe sphere is
   about 0.1 Å², so 1.0 Å² is about ten exposed points and one stray point
-  does not change the answer. Rejected: OESpicoli's accessible surface (a
+  does not change the answer. This departs from McDonald & Thornton in two
+  ways. They call an atom buried at zero accessibility (Lee & Richards, 1971,
+  computed by ACCESS with a 1.4 Å probe), and they compute accessibility for
+  each chain alone, without ligands, waters or other chains, because they
+  studied hydrogen bonding within a folded chain. Here other chains, ligands
+  and metals shield: an atom buried at a chain interface or under a ligand
+  has no solvent to bond to, and per-chain burial would call it exposed and
+  never test it. Rejected: OESpicoli's accessible surface (a
   surface triangulated on a 0.5 Å grid gives approximate per-atom areas, and
   it adds an OpenEye library the wheel must carry on every platform); an
   occlusion or neighbor-count measure (its thresholds are empirical and would
   be calibrated against SASA anyway); depth below the molecular surface (it
   needs a molecular-surface calculation for a quantity no simpler to explain);
-  a threshold of 0 Å² (one exposed point would decide the answer).
+  a threshold of 0 Å², as in the paper (one exposed point would decide the
+  answer; `max_buried_sasa` can still be set to 0); per-chain burial, as in
+  the paper (interface and ligand-covered atoms would never be tested).
 - **Standard residues use ProtOr radii; other atoms use Bondi radii.**
   ProtOr (Tsai et al., 1999) assigns united-atom radii that include the
   attached hydrogens, which suits a calculation that leaves hydrogens out,
@@ -104,22 +119,31 @@ Out of scope for this round:
 - **Hydrogen bonds use the HBPLUS default criteria.** D...A at most 3.9 Å,
   H...A at most 2.5 Å, and D-H...A, D-A-AA and H-A-AA each at least 90°,
   where AA is each heavy atom bonded to the acceptor (McDonald & Thornton,
-  1994; the HBPLUS manual). Rejected: a heavy-atom rule alone, D...A at most
+  1994, Figure 1 and Methods; the HBPLUS manual). Rejected: a heavy-atom rule alone, D...A at most
   3.5 Å (it ignores the hydrogen's direction where the file gives it); a
   stricter 3.2 Å and 120° rule (stricter criteria report more unsatisfied
   atoms with no published basis for the extra findings).
 - **Donor hydrogens come from the file, else are calculated as HBPLUS does.**
   For each donor: explicit hydrogens when it has them; otherwise calculated
-  positions at 1.0 Å: in the plane of the donor's neighbors for fixed donors,
-  at the point of the tetrahedral cone closest to the acceptor for rotatable
-  donors, and on the donor-acceptor line for waters and non-protein donors.
+  positions at 1.0 Å, following McDonald & Thornton's Methods: in the plane
+  of the donor's neighbors for fixed donors, with the backbone N-H 4° closer
+  to CA than to C (after Pauling et al., 1951, as the paper does); for Tyr OH,
+  the nearer to the acceptor of the two positions in the ring plane at 110°;
+  at the point of the 110° cone closest to the acceptor for Ser OG and Thr
+  OG1; and on the donor-acceptor line for waters and non-protein donors. Lys
+  NZ and an N-terminal NH3+ also take the closest point on the 110° cone.
+  That departs from HBPLUS, which fixes three staggered hydrogens against an
+  "arbitrarily chosen" atom: the choice cannot be reproduced, and a group that
+  rotates freely gets its best case, as Ser and Thr do. HBPLUS puts NH3+
+  hydrogens at 1.01 Å; the 0.01 Å difference is below coordinate error.
   The molecule is never changed. Rejected: requiring explicit hydrogens (most
   PDB entries would be not applicable, and adding hydrogens is out of
   oehealth's scope); heavy atoms only (it throws away the hydrogen positions
   the user said to use when present); optimizing rotatable hydrogens and
   side-chain flips before judging, as Reduce does (it rebuilds half of Reduce
   and conflicts with the record "Clashes are assessed on the atoms as
-  given").
+  given"); three staggered NH3+ hydrogens as HBPLUS places them (the
+  reference atom is arbitrary).
 - **His roles come from explicit hydrogens, otherwise either; Asn and Gln
   are judged as deposited.** When a hydrogen is bonded to ND1 or NE2, a
   ring N with a hydrogen is a donor and one without is an acceptor; when
@@ -139,11 +163,21 @@ Out of scope for this round:
   view buries it; both err toward fewer findings. Rejected: an occupancy cutoff
   (oehealth does not use occupancy, and the rule above already keeps
   conformer A away from conformer B).
-- **Severity is configurable, WARNING by default.**
-  `BuriedUnsatisfiedHBondOptions::finding_severity` sets every finding's
-  severity, as the completeness checks do. Rejected: ERROR for buried charged
-  groups (one severity is easier to read; the finding names the residue, so
-  a caller can filter Asp, Glu, Lys, Arg and His).
+- **Two tiers, after the paper's "highly unsatisfied" atoms: WARNING when no
+  hydrogen bond passes even relaxed criteria, INFO when none passes the
+  standard criteria but one passes the relaxed ones.** The relaxed criteria
+  are H...A at most 3.0 Å and all three angles at least 60°, the limits
+  McDonald & Thornton use for their Table 4 list of highly unsatisfied atoms
+  (1.3% of buried NH and 1.8% of buried CO in well-refined structures,
+  against 9.5% and 5.1% under the standard criteria). D...A stays at 3.9 Å;
+  the paper does not say whether it relaxed D...A, so that is a choice. Both
+  severities are configurable, as the completeness checks' severity is, and
+  the INFO tier leaves the status at PASS. Rejected: WARNING for every atom
+  that fails the standard criteria (at the paper's rates nearly every
+  structure, including good high-resolution ones, would WARN); INFO for every
+  such atom (nothing would separate a near miss from an atom with no partner
+  at all); ERROR for buried charged groups (the finding names the residue,
+  so a caller can filter Asp, Glu, Lys, Arg and His).
 - **The tests rest on FreeSASA, 1IGT's deposited hydrogens, and pinned
   counts.** FreeSASA per-atom areas are a committed reference for the SASA
   unit; 1IGT's deposited hydrogens test the calculated positions; counts on
@@ -247,12 +281,21 @@ with neither.
 ### Hydrogen-bond test
 
 For a donor D, an acceptor A, and A's heavy neighbors AA, a pair is a
-hydrogen bond when D...A is at most `max_donor_acceptor_distance` and some
-hydrogen position H for D gives H...A at most
-`max_hydrogen_acceptor_distance` and the angles D-H...A, D-A-AA and H-A-AA
-are each at least `min_hbond_angle`, in at least one of the pair's conformer
-views. Within a view, AA are the heavy atoms bonded to A that are available
-in the view; an acceptor with none (a water oxygen) skips the AA angles.
+hydrogen bond under a criteria set (an H...A limit and an angle limit) when
+D...A is at most `max_donor_acceptor_distance` and some hydrogen position H
+for D gives H...A at most the set's H...A limit and the angles D-H...A,
+D-A-AA and H-A-AA are each at least the set's angle limit, in at least one
+of the pair's conformer views. The standard set is
+`max_hydrogen_acceptor_distance` and `min_hbond_angle`; the relaxed set is
+`relaxed_max_hydrogen_acceptor_distance` and `relaxed_min_hbond_angle`. Both
+use the same D...A limit and the same hydrogen positions. Within a view, AA
+are the heavy atoms bonded to A that are available in the view; an acceptor
+with none (a water oxygen) skips the AA angles.
+
+An assessed atom is satisfied when a pair in one of its roles passes the
+standard set, or, for an acceptor, a metal is within `max_metal_distance`.
+An unsatisfied atom is weakly bonded when a pair in one of its roles passes
+the relaxed set, and highly unsatisfied otherwise.
 
 Hydrogen positions for D in a view, the first rule that applies. Every
 defining atom named below must be bonded as stated, have finite coordinates,
@@ -266,22 +309,30 @@ is v divided by its length.
 2. One-hydrogen fixed donors, with defining atoms X1 and X2 bonded to D:
    backbone N (X1 = C of the preceding residue, bonded to N; X2 = CA),
    TRP NE1 (CD1, CE2), ARG NE (CD, CZ), HIS ND1 (CG, CE1) and HIS NE2 (CD2,
-   CE1) when acting as donor. H = D + unit(unit(D - X1) + unit(D - X2)), the
-   external bisector.
-3. Two-hydrogen fixed donors, with C the carbon bonded to D and R a second
-   atom bonded to C that fixes the plane: ASN ND2 (C = CG, R = OD1), GLN NE2
-   (CD, OE1), ARG NH1 (CZ, NE), ARG NH2 (CZ, NE). With a = unit(D - C) and
-   p = unit((R - C) - ((R - C) . a) a), the two positions are
-   D + 0.5 a + (sqrt(3)/2) p and D + 0.5 a - (sqrt(3)/2) p, so each C-D-H
-   angle is 120° and both lie in the plane of R, C and D.
+   CE1) when acting as donor. With b = unit(unit(D - X1) + unit(D - X2)), the
+   external bisector, H = D + b for every donor but the backbone N. For the
+   backbone N, with q = unit(unit(X2 - D) - unit(X1 - D)), which lies in the
+   plane and points from the C side toward the CA side,
+   H = D + cos(2°) b + sin(2°) q, so the angle C-N-H exceeds CA-N-H by 4°.
+   This reads "4° closer to the Cα than the carbonyl C" (McDonald &
+   Thornton, Methods) as a 4° difference between the two angles.
+3. Planar donors with one carbon neighbor, with C the carbon bonded to D, R a
+   second atom bonded to C that fixes the plane, and angle t: ASN ND2
+   (C = CG, R = OD1), GLN NE2 (CD, OE1), ARG NH1 (CZ, NE) and ARG NH2
+   (CZ, NE) with t = 120°, and TYR OH (CZ, CE1) with t = 110°. With
+   a = unit(D - C) and p = unit((R - C) - ((R - C) . a) a), the two
+   candidate positions are D + cos(180° - t) a + sin(180° - t) p and
+   D + cos(180° - t) a - sin(180° - t) p, so each C-D-H angle is t and both
+   lie in the plane of R, C and D. The nitrogens carry both hydrogens. Tyr OH
+   carries one, the candidate nearer to A (the first on a tie).
 4. Rotatable donors, with X the heavy atom bonded to D: SER OG (X = CB),
-   THR OG1 (CB), TYR OH (CZ), LYS NZ (CE), and a backbone N with no preceding
-   C bonded to it, treated as NH3+ (CA). With a = unit(D - X) and
-   w = (A - D) - ((A - D) . a) a, the hydrogen is D + cos(70.5°) a +
-   sin(70.5°) unit(w): the point at the tetrahedral angle (109.5° from the
-   D-X bond) closest to A. When w is degenerate (A on the D-X axis), unit(w)
-   is replaced by unit(a x e), where e is the coordinate axis with the
-   smallest absolute component of a (the first such axis on a tie).
+   THR OG1 (CB), LYS NZ (CE), and a backbone N with no preceding C bonded to
+   it, treated as NH3+ (CA). With a = unit(D - X) and
+   w = (A - D) - ((A - D) . a) a, the hydrogen is D + cos(70°) a +
+   sin(70°) unit(w): the point at 110° from the D-X bond closest to A. When
+   w is degenerate (A on the D-X axis), unit(w) is replaced by unit(a x e),
+   where e is the coordinate axis with the smallest absolute component of a
+   (the first such axis on a tie).
 5. Otherwise (waters, non-protein donors, and donors whose defining atoms are
    unavailable): H = D + unit(A - D), the point on the D-A line.
 
@@ -296,16 +347,25 @@ Options (`BuriedUnsatisfiedHBondOptions`):
 | `max_donor_acceptor_distance` | 3.9 | Å |
 | `max_hydrogen_acceptor_distance` | 2.5 | Å |
 | `min_hbond_angle` | 90.0 | degrees |
+| `relaxed_max_hydrogen_acceptor_distance` | 3.0 | Å |
+| `relaxed_min_hbond_angle` | 60.0 | degrees |
 | `max_metal_distance` | 2.8 | Å |
-| `finding_severity` | WARNING | severity of every finding |
+| `highly_unsatisfied_severity` | WARNING | severity of `buried_highly_unsatisfied` |
+| `unsatisfied_severity` | INFO | severity of `buried_unsatisfied` |
 
 The constructor throws `std::invalid_argument` when a distance, area or
-radius is NaN, infinite, zero or negative, or when `min_hbond_angle` is NaN,
-infinite, or outside (0, 180], or when `finding_severity` is not INFO,
-WARNING or ERROR.
+radius is NaN, infinite, zero or negative; when `min_hbond_angle` or
+`relaxed_min_hbond_angle` is NaN, infinite, or outside (0, 180]; when the
+relaxed set is stricter than the standard set
+(`relaxed_max_hydrogen_acceptor_distance` below
+`max_hydrogen_acceptor_distance`, or `relaxed_min_hbond_angle` above
+`min_hbond_angle`); or when either severity is not INFO, WARNING or ERROR.
 
-Each buried, unsatisfied assessed atom gives one finding: code
-`buried_unsatisfied`, severity `finding_severity`, the atom as its one
+Each buried, unsatisfied assessed atom gives one finding. A highly
+unsatisfied atom has code `buried_highly_unsatisfied` and severity
+`highly_unsatisfied_severity`; a weakly bonded one has code
+`buried_unsatisfied` and severity `unsatisfied_severity`. Either finding
+has the atom as its one
 `AtomRef`, `observed` the atom's SASA, `expected` and `deviation` NaN, and a
 `nearest_partner_distance` detail holding the distance from the atom to the
 nearest candidate partner (omitted when there is none within
@@ -314,15 +374,20 @@ take the opposite role for one of the atom's roles, and metals for an
 acceptor, after the finite-coordinate, alternate-location and three-bond
 rules, whatever the hydrogen-bond geometry. The message names the residue, atom and role,
 for example `A SER 45 OG (donor and acceptor) is buried (0.0 A^2) and makes
-no hydrogen bond`.
+no hydrogen bond, even under relaxed criteria` for a highly unsatisfied atom
+and `A SER 45 OG (donor and acceptor) is buried (0.0 A^2) and makes only a
+weak hydrogen bond` for a weakly bonded one.
 
 Metrics: `n_polar_atoms`, the assessed atoms with finite coordinates;
 `n_buried`, those of them that are buried; `n_unsatisfied`, those buried
-atoms that are not satisfied, which equals the number of findings. Exposed
+atoms that are not satisfied, which equals the number of findings;
+`n_highly_unsatisfied`, those of them that are highly unsatisfied, which
+equals the number of `buried_highly_unsatisfied` findings. Exposed
 atoms are not checked for hydrogen bonds. Status: NOT_APPLICABLE with a message when the
 structure has no standard residue; otherwise `status_from_findings` (FAIL
 for an ERROR finding, WARN for a WARNING finding, PASS otherwise), as the
-other checks with a configurable severity do. Every distance, area and angle
+other checks with a configurable severity do, so with the defaults only a
+highly unsatisfied atom makes the status WARN. Every distance, area and angle
 limit is inclusive and compared with `meets_threshold`.
 
 Name `buried_unsatisfied_hbonds`; description "Buried polar atoms of
@@ -370,12 +435,16 @@ JSON output needs no change: the result uses the existing fields.
   installed only in a throwaway virtual environment to make the file.
 - Hydrogen positions: on 1IGT, calculated positions for backbone N, TRP NE1,
   ARG NE/NH1/NH2 and ASN ND2/GLN NE2 lie within a set distance of the
-  deposited hydrogens.
+  deposited hydrogens, and each deposited Tyr HH lies within a set distance
+  of one of its two candidate positions.
 - Hydrogen construction: each rule on constructed geometry with the expected
-  coordinates; each fallback (missing, non-finite, incompatible-altloc and
+  coordinates, including the backbone N's 4° difference between C-N-H and
+  CA-N-H, Tyr OH taking the candidate nearer to A, and the 110° angle of the
+  rotatable rule; each fallback (missing, non-finite, incompatible-altloc and
   collinear defining atoms, A on the rotatable axis) reaching the next rule.
 - Criteria: constructed pairs just inside and just outside each distance and
-  angle limit; an acceptor without heavy neighbors; explicit hydrogens taking
+  angle limit of both criteria sets; a pair that passes only the relaxed set;
+  an acceptor without heavy neighbors; explicit hydrogens taking
   precedence over calculated ones; an explicit hydrogen, a defining atom and
   an AA atom from an incompatible conformer each being ignored; a blank D
   and A whose acceptor neighbor (and, separately, whose donor's defining
@@ -388,8 +457,12 @@ JSON output needs no change: the result uses the existing fields.
   findings is checked by hand; 1A6M with and without waters (waters can only
   remove findings); 1IGT with and without its hydrogens; constructed cases for
   an alternate-location partner, a metal-bound acceptor, and NOT_APPLICABLE;
-  `n_unsatisfied` equal to the number of findings; `nearest_partner_distance`
-  present and omitted; validation of every option.
+  a weakly bonded atom giving `buried_unsatisfied` at INFO with status PASS,
+  and a highly unsatisfied atom giving `buried_highly_unsatisfied` at
+  WARNING with status WARN; `n_unsatisfied` equal to the number of findings
+  and `n_highly_unsatisfied` to the number of `buried_highly_unsatisfied`
+  findings; `nearest_partner_distance` present and omitted; validation of
+  every option, including a relaxed set stricter than the standard set.
 - Suite: `protein_health`'s child list gains `buried_unsatisfied_hbonds`,
   and its description names the new check.
 - Python: the assessment runs, its options read and write by value, and the
@@ -399,6 +472,11 @@ JSON output needs no change: the result uses the existing fields.
 
 - McDonald, I.K. & Thornton, J.M. (1994). Satisfying hydrogen bonding
   potential in proteins. J. Mol. Biol. 238, 777-793.
+  doi:10.1006/jmbi.1994.1334. Criteria: Methods and Figure 1; hydrogen
+  placement: Methods (b); burial: Methods (c); unsatisfied rates: Table 3 and
+  Results (b); highly unsatisfied criteria: Table 4.
+- Lee, B. & Richards, F.M. (1971). The interpretation of protein structures:
+  estimation of static accessibility. J. Mol. Biol. 55, 379-400.
 - Shrake, A. & Rupley, J.A. (1973). Environment and exposure to solvent of
   protein atoms. Lysozyme and insulin. J. Mol. Biol. 79, 351-371.
 - Tsai, J., Taylor, R., Chothia, C. & Gerstein, M. (1999). The packing
