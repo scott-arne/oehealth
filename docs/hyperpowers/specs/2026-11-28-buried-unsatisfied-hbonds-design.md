@@ -119,7 +119,9 @@ Out of scope for this round:
 - **Hydrogen bonds use the HBPLUS default criteria.** D...A at most 3.9 Å,
   H...A at most 2.5 Å, and D-H...A, D-A-AA and H-A-AA each at least 90°,
   where AA is each heavy atom bonded to the acceptor (McDonald & Thornton,
-  1994, Figure 1 and Methods; the HBPLUS manual). Rejected: a heavy-atom rule alone, D...A at most
+  1994, Figure 1 and Methods; the HBPLUS manual). Figure 1 writes the
+  D...A limit as "< 3.9 Å"; here every limit is inclusive, as in the rest of
+  oehealth, a difference that only matters at exactly 3.9 Å. Rejected: a heavy-atom rule alone, D...A at most
   3.5 Å (it ignores the hydrogen's direction where the file gives it); a
   stricter 3.2 Å and 120° rule (stricter criteria report more unsatisfied
   atoms with no published basis for the extra findings).
@@ -160,9 +162,14 @@ Out of scope for this round:
   calculation runs in one conformer view: blank atoms plus the atoms of at
   most one non-blank code, so no test mixes conformer A with conformer B. An
   atom is satisfied when any view satisfies it, and buried only when every
-  view buries it; both err toward fewer findings. Rejected: an occupancy cutoff
-  (oehealth does not use occupancy, and the rule above already keeps
-  conformer A away from conformer B).
+  view buries it; both err toward fewer findings. A code names one
+  structure-wide conformer, as in the PDB convention and in `atom_integrity`,
+  so A at residue 4 is never combined with B at residue 8. Rejected: an
+  occupancy cutoff (oehealth does not use occupancy, and the rule above
+  already keeps conformer A away from conformer B); treating each residue's
+  alternate sites as independent and combining codes across sites (it
+  contradicts `atom_integrity`'s rule, which `clashes` and the other checks
+  share, and the combinations grow exponentially with the number of sites).
 - **Two tiers, after the paper's "highly unsatisfied" atoms: WARNING when no
   hydrogen bond passes even relaxed criteria, INFO when none passes the
   standard criteria but one passes the relaxed ones.** The relaxed criteria
@@ -172,15 +179,17 @@ Out of scope for this round:
   against 9.5% and 5.1% under the standard criteria). D...A stays at 3.9 Å;
   the paper does not say whether it relaxed D...A, so that is a choice. Both
   severities are configurable, as the completeness checks' severity is, and
-  the INFO tier leaves the status at PASS. Rejected: WARNING for every atom
+  the INFO tier leaves the status at PASS; the highly unsatisfied severity
+  may not be set below the other. Rejected: WARNING for every atom
   that fails the standard criteria (at the paper's rates nearly every
   structure, including good high-resolution ones, would WARN); INFO for every
   such atom (nothing would separate a near miss from an atom with no partner
   at all); ERROR for buried charged groups (the finding names the residue,
   so a caller can filter Asp, Glu, Lys, Arg and His).
 - **The tests rest on FreeSASA, 1IGT's deposited hydrogens, and pinned
-  counts.** FreeSASA per-atom areas are a committed reference for the SASA
-  unit; 1IGT's deposited hydrogens test the calculated positions; counts on
+  counts.** FreeSASA 2.2.1 per-atom areas, made by a committed script, are a
+  reference for the SASA unit; 1IGT's deposited hydrogens test the
+  calculated positions; counts on
   1crn, 1A6M and 1IGT are pinned after a sample of findings is checked by
   hand. Rejected: comparing with HBPLUS output (HBPLUS is not available
   here); a wall-clock speed test (timings fail at random on CI).
@@ -214,16 +223,27 @@ ND1 or NE2, a ring N bonded to a hydrogen is a donor and one without is an
 acceptor; when neither is, each ring N is donor and acceptor. Hydrogens on
 the ring carbons do not count.
 
-A proline N is neither assessed nor a partner: it carries no hydrogen, and
-its lone pair is part of the planar peptide bond.
+A proline N is neither assessed nor a partner: in a peptide bond it carries
+no hydrogen, and its lone pair is part of the planar peptide bond. An
+N-terminal proline N does carry hydrogens; it is left out too, an accepted
+false negative for a rare case that would need a placement rule of its own.
+
+Roles that depend on hydrogens (His ring N, and an assessed oxygen that
+carries a hydrogen) are decided in each conformer view from the hydrogens
+available in that view, so a His with HD1 in conformer A and HE2 in conformer
+B has its ND1 as donor in view A and its NE2 as donor in view B.
 
 Partners in standard residues have the roles in the table. Waters (as OEBio's
 `OEIsWater` identifies them), and N and O atoms in any other residue, are
 donor and acceptor. Metals (`OEAtomBase::IsMetal`) satisfy an acceptor within
 `max_metal_distance`. Hydrogens are never partners of their own. Two atoms
-within three bonds of each other are never partners, as in `clashes`. A
-partner needs finite coordinates and must be compatible with the assessed
-atom under the alternate-location rule.
+within three bonds of each other are never hydrogen-bond partners, as in
+`clashes`. The three-bond rule does not apply to metals: a metal within
+`max_metal_distance` satisfies an acceptor whether or not the file bonds it
+to the acceptor, because a coordination bond is often written as a LINK or
+CONECT record (1A6M bonds HIS 93 NE2 to its heme iron). A partner, metal or
+not, needs finite coordinates and must be compatible with the assessed atom
+under the alternate-location rule.
 
 ### Burial
 
@@ -267,7 +287,9 @@ views:
 
 - For a hydrogen-bond test of donor D and acceptor A, the dependencies are D,
   A, every hydrogen bonded to D, every defining atom any hydrogen rule names
-  for D, and every heavy atom bonded to A. For SASA of an assessed atom, they
+  for D, every heavy atom bonded to A, and, when D or A is a His ring N or
+  an assessed oxygen, every hydrogen bonded to ND1 or NE2 of that His or to
+  that oxygen (they decide its role). For SASA of an assessed atom, they
   are the atom and its shielding candidates (heavy, non-water, finite, other
   than itself).
 - If the assessed atom (or D or A) has a non-blank code c, the only view is c.
@@ -353,8 +375,12 @@ Options (`BuriedUnsatisfiedHBondOptions`):
 | `highly_unsatisfied_severity` | WARNING | severity of `buried_highly_unsatisfied` |
 | `unsatisfied_severity` | INFO | severity of `buried_unsatisfied` |
 
-The constructor throws `std::invalid_argument` when a distance, area or
-radius is NaN, infinite, zero or negative; when `min_hbond_angle` or
+The constructor throws `std::invalid_argument` when a distance or radius is
+NaN, infinite, zero or negative; when `max_buried_sasa` is NaN, infinite or
+negative (zero is allowed: it buries only atoms with no exposed point); when
+`highly_unsatisfied_severity` is less severe than `unsatisfied_severity`
+(INFO < WARNING < ERROR), so a highly unsatisfied atom never reports lower
+than a weakly bonded one; when `min_hbond_angle` or
 `relaxed_min_hbond_angle` is NaN, infinite, or outside (0, 180]; when the
 relaxed set is stricter than the standard set
 (`relaxed_max_hydrogen_acceptor_distance` below
@@ -413,8 +439,9 @@ standard residues that make no hydrogen bond."
 - Tests: `tests/cpp/test_sasa.cpp`, `tests/cpp/test_polar_atoms.cpp`,
   `tests/cpp/test_hbond_criteria.cpp`,
   `tests/cpp/test_buried_unsatisfied_hbonds.cpp`, registered in
-  `tests/cpp/CMakeLists.txt`; the FreeSASA reference file under
-  `tests/data/`; `tests/cpp/test_protein_suite.cpp` and
+  `tests/cpp/CMakeLists.txt`; the FreeSASA reference file
+  `tests/data/freesasa_protor_reference.csv` and its generator
+  `scripts/generate_freesasa_reference.py`; `tests/cpp/test_protein_suite.cpp` and
   `tests/python/test_protein_health.py` updated.
 
 JSON output needs no change: the result uses the existing fields.
@@ -428,15 +455,35 @@ JSON output needs no change: the result uses the existing fields.
   match the formula; atoms that cannot be present together do not shield
   each other; a blank atom shielded by conformer A alone is exposed when
   conformer B leaves it open (largest SASA over views); a standard-residue atom missing from the ProtOr table takes
-  its Bondi radius; per-atom areas for the
-  assessed atoms of 1crn and of 1A6M without waters agree with the committed
-  FreeSASA reference (ProtOr classifier, Shrake-Rupley at a high point count)
-  within a tolerance the plan sets from the measured difference. FreeSASA is
-  installed only in a throwaway virtual environment to make the file.
-- Hydrogen positions: on 1IGT, calculated positions for backbone N, TRP NE1,
-  ARG NE/NH1/NH2 and ASN ND2/GLN NE2 lie within a set distance of the
-  deposited hydrogens, and each deposited Tyr HH lies within a set distance
-  of one of its two candidate positions.
+  its Bondi radius; the ProtOr radii agree with FreeSASA 2.2.1's
+  `protor.config` for every entry.
+- SASA against FreeSASA. The generator reads 1crn and 1A6M, keeps ATOM
+  records of standard residues only (no HETATM, so no waters, heme or
+  sulfate), drops hydrogens and every alternate location but blank and A,
+  writes that filtered structure, and runs FreeSASA 2.2.1 (Python package,
+  installed only in a throwaway virtual environment) on it with the default
+  ProtOr classifier, a 1.4 Å probe, and Lee & Richards at 100 slices per
+  atom, close to exact. The CSV holds chain, residue number, insertion code,
+  residue name, atom name, radius and area for every assessed atom, and its
+  header records the FreeSASA version and parameters. The test feeds the SASA
+  unit the same filtered atoms with oehealth's radii and requires, for every
+  assessed atom, the radius to match the CSV within 1e-6 Å and the area to
+  match within 1.5 Å²; the sum over assessed atoms within 1% of the
+  reference sum; and every atom whose reference area is 0 to have an area of
+  at most 1.0 Å². The 1.5 Å² bound is about 12 sample points: one of the
+  960 points on an assessed N or O, whose ProtOr expanded radius is about
+  3.0-3.1 Å, is about 0.12 Å². A fully buried atom has no exposed surface
+  for any point to sample, so the last bound has no sampling error.
+- Hydrogen positions against 1IGT's deposited hydrogens, compared by
+  direction (deposited N-H lengths run from 0.94 to 1.00 Å): the angle at D
+  between the calculated and the deposited hydrogen, a deposited hydrogen of
+  a two-hydrogen donor being matched to the nearer calculated one. For each
+  group (backbone N, TRP NE1, ARG NE, ARG NH1 and NH2, ASN ND2, GLN NE2) the
+  median angle is at most 5° and the 95th percentile at most 10°; for TYR
+  OH, against the nearer candidate, the median is at most 6° and the 95th
+  percentile at most 20°. Measured with a throwaway script before this spec
+  was revised: medians 0.3-3.1° and 95th percentiles 1.0-8.6° for the fixed
+  donors, 4.5° and 16.1° for Tyr.
 - Hydrogen construction: each rule on constructed geometry with the expected
   coordinates, including the backbone N's 4° difference between C-N-H and
   CA-N-H, Tyr OH taking the candidate nearer to A, and the 110° angle of the
@@ -451,18 +498,23 @@ JSON output needs no change: the result uses the existing fields.
   atoms) exist in conformers A and B, tested once per conformer and never
   mixed.
 - Typing: every row of the roles table; His roles with HD1 only, HE2 only,
-  both, neither, and with hydrogens only on ring carbons; a protonated
-  carboxylate donating.
+  both, neither, and with hydrogens only on ring carbons; a His with HD1 in
+  conformer A and HE2 in conformer B taking its roles per view; a protonated
+  carboxylate donating; an N-terminal proline N not assessed.
 - Assessment: pinned metrics on 1crn, 1A6M and 1IGT, set after a sample of
   findings is checked by hand; 1A6M with and without waters (waters can only
   remove findings); 1IGT with and without its hydrogens; constructed cases for
-  an alternate-location partner, a metal-bound acceptor, and NOT_APPLICABLE;
+  an alternate-location partner, a metal near an acceptor both with and
+  without a bond between them (1A6M's HIS 93 NE2 and heme iron is the bonded
+  case), and NOT_APPLICABLE; `max_buried_sasa` of 0 accepted and burying
+  only atoms with no exposed point;
   a weakly bonded atom giving `buried_unsatisfied` at INFO with status PASS,
   and a highly unsatisfied atom giving `buried_highly_unsatisfied` at
   WARNING with status WARN; `n_unsatisfied` equal to the number of findings
   and `n_highly_unsatisfied` to the number of `buried_highly_unsatisfied`
   findings; `nearest_partner_distance` present and omitted; validation of
-  every option, including a relaxed set stricter than the standard set.
+  every option, including a relaxed set stricter than the standard set and
+  a highly unsatisfied severity below the other.
 - Suite: `protein_health`'s child list gains `buried_unsatisfied_hbonds`,
   and its description names the new check.
 - Python: the assessment runs, its options read and write by value, and the
