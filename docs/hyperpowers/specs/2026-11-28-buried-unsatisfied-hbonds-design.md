@@ -168,8 +168,8 @@ Out of scope for this round:
   occupancy cutoff (oehealth does not use occupancy, and the rule above
   already keeps conformer A away from conformer B); treating each residue's
   alternate sites as independent and combining codes across sites (it
-  contradicts `atom_integrity`'s rule, which `clashes` and the other checks
-  share, and the combinations grow exponentially with the number of sites).
+  contradicts `atom_integrity`'s rule, and the combinations grow
+  exponentially with the number of sites).
 - **Two tiers, after the paper's "highly unsatisfied" atoms: WARNING when no
   hydrogen bond passes even relaxed criteria, INFO when none passes the
   standard criteria but one passes the relaxed ones.** The relaxed criteria
@@ -241,7 +241,8 @@ within three bonds of each other are never hydrogen-bond partners, as in
 `clashes`. The three-bond rule does not apply to metals: a metal within
 `max_metal_distance` satisfies an acceptor whether or not the file bonds it
 to the acceptor, because a coordination bond is often written as a LINK or
-CONECT record (1A6M bonds HIS 93 NE2 to its heme iron). A partner, metal or
+CONECT record (1A6M gives HIS 93 NE2 and its heme iron a LINK record, which
+OEChem's default PDB reader does not turn into a bond). A partner, metal or
 not, needs finite coordinates and must be compatible with the assessed atom
 under the alternate-location rule.
 
@@ -422,10 +423,13 @@ standard residues that make no hydrogen bond."
 ### Units and files
 
 - `src/geometry/sasa.{h,cpp}`: Shrake-Rupley SASA for a chosen subset of
-  spheres, with a callback that says whether two atoms can be present
-  together.
-- `src/data/protor_radii.{h,cpp}`: the ProtOr table and a lookup by residue
-  and atom name.
+  spheres, each sphere carrying its alternate-location code, which decides
+  whether two spheres can be present together.
+- `src/geometry/neighbor_grid.{h,cpp}`: the uniform grid that SASA and the
+  partner search share.
+- `src/data/protor_radii.{h,cpp}`: the ProtOr table, a lookup by residue
+  and atom name, and the radius rule for any atom (ProtOr, else Bondi, else
+  2.0 Å).
 - `src/hbond/polar_atoms.{h,cpp}`: typing, roles and calculated hydrogen
   positions.
 - `src/hbond/criteria.{h,cpp}`: the pair test.
@@ -436,11 +440,13 @@ standard residues that make no hydrogen bond."
   description gains "buried polar atoms without hydrogen bonds"),
   `swig/oehealth.i`, `python/oehealth/__init__.py`, `CMakeLists.txt`
   (sources), `README.md`.
-- Tests: `tests/cpp/test_sasa.cpp`, `tests/cpp/test_polar_atoms.cpp`,
+- Tests: `tests/cpp/test_sasa.cpp`, `tests/cpp/test_sasa_reference.cpp`
+  (the radii and the FreeSASA comparison), `tests/cpp/test_polar_atoms.cpp`,
   `tests/cpp/test_hbond_criteria.cpp`,
   `tests/cpp/test_buried_unsatisfied_hbonds.cpp`, registered in
-  `tests/cpp/CMakeLists.txt`; the FreeSASA reference file
-  `tests/data/freesasa_protor_reference.csv` and its generator
+  `tests/cpp/CMakeLists.txt`; the FreeSASA reference files
+  `tests/data/freesasa_protor_reference.csv` and
+  `tests/data/freesasa_protor_radii.csv` and their generator
   `scripts/generate_freesasa_reference.py`; `tests/cpp/test_protein_suite.cpp` and
   `tests/python/test_protein_health.py` updated.
 
@@ -455,8 +461,9 @@ JSON output needs no change: the result uses the existing fields.
   match the formula; atoms that cannot be present together do not shield
   each other; a blank atom shielded by conformer A alone is exposed when
   conformer B leaves it open (largest SASA over views); a standard-residue atom missing from the ProtOr table takes
-  its Bondi radius; the ProtOr radii agree with FreeSASA 2.2.1's
-  `protor.config` for every entry.
+  its Bondi radius; the ProtOr radii agree with FreeSASA 2.2.1's built-in
+  ProtOr table (`lib/src/classifier_protor.c`, generated from
+  `protor.config`) for every entry.
 - SASA against FreeSASA. The generator reads 1crn and 1A6M, keeps ATOM
   records of standard residues only (no HETATM, so no waters, heme or
   sulfate), drops hydrogens and every alternate location but blank and A,
@@ -481,9 +488,10 @@ JSON output needs no change: the result uses the existing fields.
   group (backbone N, TRP NE1, ARG NE, ARG NH1 and NH2, ASN ND2, GLN NE2) the
   median angle is at most 5° and the 95th percentile at most 10°; for TYR
   OH, against the nearer candidate, the median is at most 6° and the 95th
-  percentile at most 20°. Measured with a throwaway script before this spec
-  was revised: medians 0.3-3.1° and 95th percentiles 1.0-8.6° for the fixed
-  donors, 4.5° and 16.1° for Tyr.
+  percentile at most 20°. The 95th percentile interpolates linearly between
+  order statistics (NumPy's default). Measured with a throwaway script before
+  this spec was revised: medians 0.3-3.1° and 95th percentiles 1.0-8.6° for
+  the fixed donors, 4.5° and 16.1° for Tyr.
 - Hydrogen construction: each rule on constructed geometry with the expected
   coordinates, including the backbone N's 4° difference between C-N-H and
   CA-N-H, Tyr OH taking the candidate nearer to A, and the 110° angle of the
@@ -505,8 +513,8 @@ JSON output needs no change: the result uses the existing fields.
   findings is checked by hand; 1A6M with and without waters (waters can only
   remove findings); 1IGT with and without its hydrogens; constructed cases for
   an alternate-location partner, a metal near an acceptor both with and
-  without a bond between them (1A6M's HIS 93 NE2 and heme iron is the bonded
-  case), and NOT_APPLICABLE; `max_buried_sasa` of 0 accepted and burying
+  without a bond between them, and NOT_APPLICABLE; `max_buried_sasa` of 0
+  accepted and burying
   only atoms with no exposed point;
   a weakly bonded atom giving `buried_unsatisfied` at INFO with status PASS,
   and a highly unsatisfied atom giving `buried_highly_unsatisfied` at
