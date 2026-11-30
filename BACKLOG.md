@@ -29,3 +29,14 @@ distances. Hand-check a few findings in each structure against the burial and
 hydrogen-bond criteria and assert their labels and tier.
 
 Source: [docs/hyperpowers/specs/2026-11-28-buried-unsatisfied-hbonds-design.md](docs/hyperpowers/specs/2026-11-28-buried-unsatisfied-hbonds-design.md), docs/hyperpowers/plans/2026-11-29-buried-unsatisfied-hbonds.md, Task 5
+
+# 2026-11-30: cosmetic follow-ups from the buried hydrogen-bond fix wave
+
+Three small text fixes: one wrapped line in the alternate-locations doc
+comment of `solvent_accessible_areas` in `src/geometry/sasa.h` runs past the
+others; the test name `Sasa.BlankTargetUsesCodesFromAnySphere` no longer
+describes the rule (far codes add no view); and the ProtOr sentence in the
+README's Reference Data section reads awkwardly now that the FreeSASA citation
+sits before `lib/src/classifier_protor.c`.
+
+Source: [docs/hyperpowers/specs/2026-11-28-buried-unsatisfied-hbonds-design.md](docs/hyperpowers/specs/2026-11-28-buried-unsatisfied-hbonds-design.md), final review fix wave of docs/hyperpowers/plans/2026-11-29-buried-unsatisfied-hbonds.md
