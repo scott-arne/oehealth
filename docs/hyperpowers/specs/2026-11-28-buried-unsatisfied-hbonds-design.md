@@ -1,5 +1,7 @@
 # Buried Unsatisfied Hydrogen Bonds: Design
 
+**Outcome:** implemented 2026-11-30 (2026-11-29-buried-unsatisfied-hbonds.md); 12 decisions under docs/hyperpowers/decisions/.
+
 Date: 2026-11-28
 Status: approved design
 
