@@ -51,8 +51,10 @@ std::shared_ptr<AssessmentSuite> make_protein_geometry_suite();
 ///
 /// The nested valence check needs implicit hydrogen counts. Structures read
 /// from files have them; after deleting atoms in memory, call
-/// OEChem::OEAssignImplicitHydrogens before running the suite, or the atom
-/// where a truncated side chain now ends is reported as under-valent.
+/// OEChem::OEAssignMDLHydrogens before running the suite, or the atom where a
+/// truncated side chain now ends is reported with an invalid valence.
+/// OEChem::OEAssignImplicitHydrogens does not fix this: it gives that atom
+/// too many hydrogens.
 std::shared_ptr<AssessmentSuite> make_protein_health_suite(
     Severity completeness_severity = Severity::WARNING);
 

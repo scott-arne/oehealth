@@ -165,9 +165,10 @@ Missing atoms and chain breaks are warnings by default, for screening
 a structure before docking or simulation.
 `make_protein_health_suite(oehealth.Severity_INFO)` lists them without changing
 the status, for validating a model. A structure read from a file can be passed
-as is; after deleting atoms in memory, call `oechem.OEAssignImplicitHydrogens`
+as is; after deleting atoms in memory, call `oechem.OEAssignMDLHydrogens`
 first, or the valence check reports the atom where a truncated side chain now
-ends. A measurement that cannot be computed, such as an angle at two coincident
+ends (`oechem.OEAssignImplicitHydrogens` gives that atom too many hydrogens,
+for example three on the nitrogen of a truncated arginine). A measurement that cannot be computed, such as an angle at two coincident
 atoms or any value from a non-finite coordinate, is skipped and not counted;
 `atom_integrity` reports its cause.
 
