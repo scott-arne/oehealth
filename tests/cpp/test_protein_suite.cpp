@@ -129,6 +129,10 @@ TEST(ProteinHealthSuite, CrambinHealthChecksPass) {
     // Crambin's file has no waters, so five buried backbone atoms are highly
     // unsatisfied (see test_buried_unsatisfied_hbonds.cpp).
     EXPECT_EQ(child_named(result, "buried_unsatisfied_hbonds").status, Status::WARN);
+    // protein_geometry is WARN on crambin today (bond-length and bond-angle
+    // outliers at |Z| >= 4); the health checks add nothing worse.
+    EXPECT_EQ(result.status, result.children[0].status);
+    EXPECT_EQ(result.status, make_protein_geometry_suite()->Run(mol).status);
 }
 
 TEST(ProteinHealthSuite, TruncatedSideChainReadFromFileKeepsInfoPromise) {
