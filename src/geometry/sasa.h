@@ -40,10 +40,12 @@ bool sphere_covers(const std::array<double, 3>& center, double radius,
 /// Alternate locations: two spheres can shield each other only when either
 /// code is blank or both codes are equal. A target with a non-blank code c is
 /// measured once, against blank spheres and spheres of code c. A blank target
-/// is measured once per non-blank code found among the other spheres, each
-/// time against blank spheres and spheres of that code, and its area is the
-/// largest of those; with no non-blank code it is measured once against the
-/// blank spheres. So no measurement mixes conformer A with conformer B.
+/// is measured once per non-blank code found among the spheres that can
+/// shield it (those whose expanded spheres overlap its own), each time against
+/// blank spheres and spheres of that code, and its area is the largest of
+/// those; a code on a sphere too far away to shield it adds no view. With no
+/// such code it is measured once against the blank spheres. So no measurement mixes conformer A
+/// with conformer B.
 ///
 /// \returns One area per entry of targets, in the same order; NaN for a
 ///          target whose center or radius is not finite.

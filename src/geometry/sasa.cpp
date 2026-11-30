@@ -84,10 +84,9 @@ std::vector<double> solvent_accessible_areas(const std::vector<SasaSphere>& sphe
         unit_points[k] = spiral_point(k, point_count);
     }
 
-    // Centers of spheres that can shield, and the conformer codes among them.
+    // Centers of spheres that can shield.
     std::vector<std::array<double, 3>> centers(spheres.size());
     double max_expanded = 0.0;
-    std::set<char> codes;
     for (std::size_t i = 0; i < spheres.size(); ++i) {
         if (!usable(spheres[i])) {
             const double nan = std::numeric_limits<double>::quiet_NaN();
@@ -96,9 +95,6 @@ std::vector<double> solvent_accessible_areas(const std::vector<SasaSphere>& sphe
         }
         centers[i] = spheres[i].center;
         max_expanded = std::max(max_expanded, spheres[i].radius + probe_radius);
-        if (!is_blank(spheres[i].alternate_location)) {
-            codes.insert(spheres[i].alternate_location);
-        }
     }
     if (max_expanded <= 0.0) {
         max_expanded = 1.0;
@@ -115,7 +111,9 @@ std::vector<double> solvent_accessible_areas(const std::vector<SasaSphere>& sphe
         }
         const double expanded = target.radius + probe_radius;
         std::vector<std::size_t> nearby;
-        bool nearby_has_code = false;
+        // Views come from the codes of spheres that can shield this target, so a
+        // code on a distant atom cannot hide nearby conformers from the target.
+        std::set<char> codes;
         for (const std::size_t j : grid.Candidates(target.center, expanded + max_expanded)) {
             if (j == i) {
                 continue;
@@ -128,7 +126,9 @@ std::vector<double> solvent_accessible_areas(const std::vector<SasaSphere>& sphe
                 continue;
             }
             nearby.push_back(j);
-            nearby_has_code = nearby_has_code || !is_blank(spheres[j].alternate_location);
+            if (!is_blank(spheres[j].alternate_location)) {
+                codes.insert(spheres[j].alternate_location);
+            }
         }
 
         const auto shields_in_view = [&](char view) {
@@ -146,7 +146,7 @@ std::vector<double> solvent_accessible_areas(const std::vector<SasaSphere>& sphe
             areas[t] =
                 exposed_area(target, expanded, spheres, shields_in_view(target.alternate_location),
                              probe_radius, unit_points);
-        } else if (codes.empty() || !nearby_has_code) {
+        } else if (codes.empty()) {
             // Every view sees the same blank shields, so one measurement serves.
             areas[t] = exposed_area(target, expanded, spheres, shields_in_view(' '), probe_radius,
                                     unit_points);

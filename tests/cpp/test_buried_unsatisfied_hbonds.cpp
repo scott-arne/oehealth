@@ -388,7 +388,7 @@ TEST(BuriedUnsatisfiedHBondAssessment, MyoglobinWithAlternateLocations) {
     ASSERT_TRUE(OEChem::OEReadMolecule(stream, mol));
     const AssessmentResult result = assess(mol);
     EXPECT_EQ(metric(result, "n_polar_atoms"), 458.0);
-    EXPECT_EQ(metric(result, "n_buried"), 229.0);
+    EXPECT_EQ(metric(result, "n_buried"), 230.0);
     EXPECT_EQ(metric(result, "n_unsatisfied"), 7.0);
     EXPECT_EQ(metric(result, "n_highly_unsatisfied"), 0.0);
     expect_counts_match_findings(result);

@@ -291,8 +291,9 @@ views:
   for D, every heavy atom bonded to A, and, when D or A is a His ring N or
   an assessed oxygen, every hydrogen bonded to ND1 or NE2 of that His or to
   that oxygen (they decide its role). For SASA of an assessed atom, they
-  are the atom and its shielding candidates (heavy, non-water, finite, other
-  than itself).
+  are the atom and the shielding atoms whose probe-expanded spheres overlap
+  its own (heavy, non-water, finite, other than itself); a code on an atom
+  too far away to shield it adds no view.
 - If the assessed atom (or D or A) has a non-blank code c, the only view is c.
   Otherwise the views are the non-blank codes found among the dependencies,
   one view each; when there are none, the only view is the blank view.

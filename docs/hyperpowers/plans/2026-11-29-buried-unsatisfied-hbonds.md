@@ -112,6 +112,8 @@ Run pytest without `-I`: the main environment has the main checkout's `python/` 
 
 The SASA views follow the spec's Conformer views section with the shielding candidates as the dependencies: a target with code c is measured once against blank spheres and spheres of code c; a blank target is measured once per non-blank code found among all spheres and takes the largest area; when no sphere that could shield it carries a code, every view sees the same shields and one measurement serves.
 
+Correction (2026-11-30), decision 10 (Alternate locations use `atom_integrity`'s rule): a blank target's SASA views are the non-blank codes among the spheres whose probe-expanded spheres overlap its own, not every code in the structure. With codes taken from the whole file, one atom with a new code anywhere (an altloc C carbon 500 Å from the protein in 1A6M) left every nearby A/B atom out of view C and made 25 buried polar atoms look exposed. The final whole-branch review found it, and the local rule was chosen. A blank atom between an A/B site and an A/B/C site is still measured without the A/B copies in view C.
+
 - [ ] **Step 1: Write the failing test.** Create `tests/cpp/test_sasa.cpp`:
 
 ```cpp
