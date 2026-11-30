@@ -85,6 +85,7 @@ set(OEHEALTH_SOURCES
     src/assessments/atom_integrity.cpp
     src/assessments/bond_angles.cpp
     src/assessments/bond_lengths.cpp
+    src/assessments/buried_unsatisfied_hbonds.cpp
     src/assessments/ca_chirality.cpp
     src/assessments/cbeta_deviation.cpp
     src/assessments/chain_breaks.cpp

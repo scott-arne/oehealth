@@ -12,6 +12,7 @@ add_executable(oehealth_tests
     test_allen_table.cpp
     test_assessments_geometry.cpp
     test_atom_integrity.cpp
+    test_buried_unsatisfied_hbonds.cpp
     test_ca_chirality.cpp
     test_cbeta_deviation.cpp
     test_chain_breaks.cpp
