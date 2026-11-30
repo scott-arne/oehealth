@@ -3,7 +3,7 @@
 
 // Version information
 #define OEHEALTH_VERSION_MAJOR 0
-#define OEHEALTH_VERSION_MINOR 1
+#define OEHEALTH_VERSION_MINOR 2
 #define OEHEALTH_VERSION_PATCH 0
 
 #include "oehealth/assessment.h"
