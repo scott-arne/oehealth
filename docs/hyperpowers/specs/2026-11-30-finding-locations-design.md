@@ -380,10 +380,12 @@ def depict_2d(mol, result, *, residue=None, min_severity=oehealth.Severity_INFO,
 - C3D renames an entry whose name is already taken, and cnotebook 4.0.0 has
   no public way to list a viewer's entries, so `show_3d` cannot detect a
   collision with entries the caller added. With a new viewer there is none.
-  With `viewer=`, the caller must pass a `name` that the viewer does not yet
-  use (documented on the function), and `show_3d` keeps, per viewer object,
-  the entry names it has itself added and raises `ValueError` when asked to
-  add one of them again, including a points entry.
+  With `viewer=`, the caller must pass a `name` for which neither `<entry>`
+  nor `<entry>_points` is already used in the viewer (documented on the
+  function). `show_3d` keeps, per viewer object, every entry name it could
+  add in a call (`<entry>` and `<entry>_points`, whether or not points were
+  drawn) and raises `ValueError`, before adding anything, when a call's
+  `<entry>` or `<entry>_points` is among them.
 - Considers the findings of `result` and its descendants whose severity is
   at least `min_severity`.
 - Maps each referenced atom to a serial: it converts `mol` with
@@ -393,6 +395,12 @@ def depict_2d(mol, result, *, residue=None, min_severity=oehealth.Severity_INFO,
   and matches them to the atom reference's fields; for SDF text it uses the
   atom's position in `mol.GetAtoms()` order. An atom reference that matches
   no record is skipped and counted in a warning issued once per call.
+  Several atoms can share all of those fields (a `duplicate_atom_name`
+  finding exists for exactly this case), so the mapping is one-to-one by
+  order: the molecule's atoms with identical fields, in increasing atom
+  index, are paired with the PDB records with those fields, in file order;
+  a reference takes the serial paired with its `atom_idx`. When the counts
+  differ, the unpaired atoms match no record.
 - Shows the residues containing any referenced atom as sticks, and the rest
   of a protein as cartoon; a molecule with no standard amino-acid residue is
   shown entirely as sticks.
@@ -420,6 +428,12 @@ atom order for SDF, so `index` selections built from cnotebook's text pick
 the intended atoms, validate via the view tests that compare the recorded
 selections with the converted text and by inspecting 1A6M read with every
 alternate location and the imatinib SDF in the demo notebook.
+
+Assumption: OEChem's PDB writer keeps atoms with identical identifiers in
+increasing atom-index order relative to each other, so the order pairing
+above matches each such atom to its own record, validate via the view test
+on a molecule with a duplicated atom name whose two copies have different
+coordinates.
 
 Assumption: the selection language accepts a parenthesized `or` list after
 `entry <name> and`, validate via the demo notebook drawing on 1A6M.
@@ -502,7 +516,13 @@ Python (pytest):
     extracted residue (imatinib is STI A 201 and STI B 202 in 1IEP).
   - Entry names: a title with spaces and punctuation becomes a safe entry
     name, two `show_3d` calls with different names on one viewer target
-    their own entries, and a repeated name raises `ValueError`.
+    their own entries, a repeated name raises `ValueError`, and a call
+    whose `<entry>` equals an earlier call's `<entry>_points` (or the
+    reverse) raises `ValueError` before adding anything.
+  - Duplicate atom names: crambin with one atom record copied into the same
+    residue and moved 1 A maps each of the two references in the
+    `duplicate_atom_name` finding to a different serial, each the serial of
+    the record at its own coordinates.
   - Importing `oehealth.view` with cnotebook hidden raises the `ImportError`
     naming the extra.
 - The view tests read C3D's recorded operations. They run where cnotebook
