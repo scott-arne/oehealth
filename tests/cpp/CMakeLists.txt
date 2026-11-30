@@ -31,6 +31,7 @@ add_executable(oehealth_tests
     test_plane_fit.cpp
     test_protein_suite.cpp
     test_ramachandran.cpp
+    test_sasa.cpp
     test_reference_data.cpp
     test_result.cpp
     test_allen_matcher.cpp

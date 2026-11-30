@@ -103,7 +103,9 @@ set(OEHEALTH_SOURCES
     src/geometry/expected_atoms.cpp
     src/geometry/ideal_cbeta.cpp
     src/geometry/measure.cpp
+    src/geometry/neighbor_grid.cpp
     src/geometry/plane_fit.cpp
+    src/geometry/sasa.cpp
     src/geometry/targets.cpp
     src/ligand/allen_matcher.cpp
     src/ligand/atom_labels.cpp
