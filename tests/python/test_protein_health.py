@@ -16,7 +16,11 @@ HEALTH_ASSESSMENTS = [
     (oehealth.CbetaDeviationAssessment, "cbeta_deviation"),
 ]
 
-SUITE_CHILDREN = ["protein_geometry", *(name for _, name in HEALTH_ASSESSMENTS)]
+SUITE_CHILDREN = [
+    "protein_geometry",
+    *(name for _, name in HEALTH_ASSESSMENTS),
+    "buried_unsatisfied_hbonds",
+]
 
 CRAMBIN_PDB = Path(__file__).resolve().parents[1] / "data" / "1crn.pdb"
 
@@ -134,8 +138,51 @@ class TestHealthOptions:
             oehealth.AtomIntegrityAssessment(options)
 
 
+class TestBuriedUnsatisfiedHBonds:
+    """The buried hydrogen-bond check runs from Python and keeps its options by value."""
+
+    def test_run_on_crambin(self, crambin):
+        result = oehealth.BuriedUnsatisfiedHBondAssessment().Run(crambin)
+        assert result.assessment == "buried_unsatisfied_hbonds"
+        # Crambin's file has no waters: five buried backbone atoms find no partner.
+        assert result.status == oehealth.Status_WARN
+        metrics = {m.name: m.value for m in result.metrics}
+        assert metrics == {
+            "n_polar_atoms": 114,
+            "n_buried": 49,
+            "n_unsatisfied": 5,
+            "n_highly_unsatisfied": 5,
+        }
+        assert {finding.code for finding in result.findings} == {"buried_highly_unsatisfied"}
+
+    def test_options(self):
+        assessment = oehealth.BuriedUnsatisfiedHBondAssessment()
+        options = assessment.GetOptions()
+        assert options.this.own()
+        assert options.max_buried_sasa == pytest.approx(1.0)
+        assert options.relaxed_max_hydrogen_acceptor_distance == pytest.approx(3.0)
+        assert options.highly_unsatisfied_severity == oehealth.Severity_WARNING
+        assert options.unsatisfied_severity == oehealth.Severity_INFO
+        options.max_buried_sasa = 0.0
+        assert assessment.GetOptions().max_buried_sasa == pytest.approx(1.0)
+        assert oehealth.BuriedUnsatisfiedHBondAssessment(options).GetOptions().max_buried_sasa == (
+            pytest.approx(0.0)
+        )
+
+    def test_invalid_options_raise_value_error(self):
+        options = oehealth.BuriedUnsatisfiedHBondOptions()
+        options.relaxed_min_hbond_angle = 120.0
+        with pytest.raises(ValueError):
+            oehealth.BuriedUnsatisfiedHBondAssessment(options)
+        options = oehealth.BuriedUnsatisfiedHBondOptions()
+        options.highly_unsatisfied_severity = oehealth.Severity_INFO
+        options.unsatisfied_severity = oehealth.Severity_WARNING
+        with pytest.raises(ValueError):
+            oehealth.BuriedUnsatisfiedHBondAssessment(options)
+
+
 class TestProteinHealthSuite:
-    """make_protein_health_suite nests protein_geometry and the six checks."""
+    """make_protein_health_suite nests protein_geometry and the seven checks."""
 
     def test_children(self):
         suite = oehealth.make_protein_health_suite()
@@ -146,10 +193,11 @@ class TestProteinHealthSuite:
     def test_run_on_crambin(self, crambin, severity):
         result = oehealth.make_protein_health_suite(severity).Run(crambin)
         assert [child.assessment for child in result.children] == SUITE_CHILDREN
-        assert all(child.status == oehealth.Status_PASS for child in result.children[1:])
+        assert all(child.status == oehealth.Status_PASS for child in result.children[1:-1])
+        assert result.children[-1].status == oehealth.Status_WARN
         assert result.status == result.children[0].status
         data = result.to_dict()
-        assert len(data["children"]) == 7
+        assert len(data["children"]) == 8
         assert len(data["children"][0]["children"]) == 5
 
     def test_info_severity_reaches_missing_atoms(self):

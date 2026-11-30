@@ -3,6 +3,7 @@
 #include "oehealth/assessments/atom_integrity.h"
 #include "oehealth/assessments/bond_angles.h"
 #include "oehealth/assessments/bond_lengths.h"
+#include "oehealth/assessments/buried_unsatisfied_hbonds.h"
 #include "oehealth/assessments/ca_chirality.h"
 #include "oehealth/assessments/cbeta_deviation.h"
 #include "oehealth/assessments/chain_breaks.h"
@@ -93,11 +94,12 @@ std::shared_ptr<AssessmentSuite> make_protein_health_suite(Severity completeness
         std::make_shared<PeptideOmegaAssessment>(),
         std::make_shared<CaChiralityAssessment>(),
         std::make_shared<CbetaDeviationAssessment>(),
+        std::make_shared<BuriedUnsatisfiedHBondAssessment>(),
     };
     return std::make_shared<AssessmentSuite>(
         "protein_health",
-        "Protein structure health: protein_geometry plus completeness, atom integrity, and "
-        "backbone checks.",
+        "Protein structure health: protein_geometry plus completeness, atom integrity, "
+        "backbone checks, and buried polar atoms without hydrogen bonds.",
         std::move(children));
 }
 

@@ -139,17 +139,25 @@ Each assessment can also run on its own, for example
 `oehealth.ClashAssessment().Run(mol)`, and takes an options struct where it has
 settings (`BondLengthOptions`, `BondAngleOptions`, `ClashOptions`,
 `MissingAtomOptions`, `AtomIntegrityOptions`, `ChainBreakOptions`,
-`CbetaDeviationOptions`, `LigandBondLengthOptions`, `LigandPlanarityOptions`).
+`CbetaDeviationOptions`, `BuriedUnsatisfiedHBondOptions`,
+`LigandBondLengthOptions`, `LigandPlanarityOptions`).
 Molecules are assessed as given: nothing is added or changed. The valence check
 needs implicit hydrogen counts, which OpenEye's readers assign by default.
 
-`make_protein_health_suite()` runs the `protein_geometry` suite and then six
+`make_protein_health_suite()` runs the `protein_geometry` suite and then seven
 health checks: `missing_atoms`, `atom_integrity` (atoms closer than 0.5
 angstroms, atom names repeated within a residue as a copied atom record gives,
 and non-finite coordinates, all errors), `chain_breaks`, `peptide_omega` (cis and
 twisted peptides, classified as MolProbity's omegalyze does), `ca_chirality`,
-and `cbeta_deviation` (MolProbity's cbetadev construction and its 0.25 angstrom
-cutoff). Missing atoms and chain breaks are warnings by default, for screening
+`cbeta_deviation` (MolProbity's cbetadev construction and its 0.25 angstrom
+cutoff), and `buried_unsatisfied_hbonds`. That last check finds buried polar
+atoms of standard residues (solvent-accessible area of 1.0 square angstrom or
+less, with ProtOr radii and waters left out of the burial calculation) that
+make no hydrogen bond under the HBPLUS criteria of McDonald & Thornton (1994).
+An atom with no bond even under their relaxed criteria is a warning; one with
+only a relaxed bond is listed as information. Waters in the file count as
+partners, so a structure deposited without waters reports more atoms.
+Missing atoms and chain breaks are warnings by default, for screening
 a structure before docking or simulation.
 `make_protein_health_suite(oehealth.Severity_INFO)` lists them without changing
 the status, for validating a model. A structure read from a file can be passed
@@ -229,10 +237,12 @@ oehealth/
     src/
         *.cpp                       # Framework implementation
         assessments/                # Assessment implementations
-        geometry/                   # Measurements, E&H targets, plane fit
+        geometry/                   # Measurements, E&H targets, plane fit, SASA
+        hbond/                      # Polar-atom roles, hydrogen placement, bond test
         ligand/                     # Ligand copy, Allen matching, planar groups
         data/engh_huber_2001.cpp    # Generated reference tables; do not edit
         data/allen_1987.cpp         # Generated from the Allen CSV
+        data/protor_radii.cpp       # ProtOr radii from FreeSASA 2.2.1
     swig/
         oehealth.i               # SWIG interface with OEMolBase typemaps
         CMakeLists.txt              # SWIG module build rules
@@ -245,11 +255,12 @@ oehealth/
         generate_engh_huber.py      # Regenerate src/data/engh_huber_2001.cpp
         generate_allen_1987.py      # Regenerate src/data/allen_1987.cpp
         check_allen_1987.py         # Check the curated CSV against the PDF
+        generate_freesasa_reference.py  # FreeSASA reference areas for the SASA tests
     tests/
         data/                       # 1crn.pdb, ligand fixtures (1A6M, 1IEP,
                                     # 1IGT, 6LU7, STI_ideal.sdf), a
                                     # standard_geometry.cif excerpt, MolProbity
-                                    # output
+                                    # output, FreeSASA reference areas and radii
         cpp/
             CMakeLists.txt          # C++ test build rules
             test_*.cpp              # C++ unit tests
@@ -323,6 +334,20 @@ python3 scripts/generate_allen_1987.py src/data/allen_1987_organic_bonds.csv src
 `scripts/check_allen_1987.py` compares every row's numbers with the paper's
 text layer; its test runs when `OEHEALTH_ALLEN_PDF` names the PDF and fails
 when the variable names a missing file.
+
+`src/data/protor_radii.cpp` holds the ProtOr radii (Tsai, J., Taylor, R.,
+Chothia, C. & Gerstein, M. (1999). The packing density in proteins: standard
+radii and volumes. J. Mol. Biol. 290, 253-266) of the 20 standard residues,
+copied from FreeSASA 2.2.1's `lib/src/classifier_protor.c`.
+`tests/data/freesasa_protor_radii.csv` and
+`tests/data/freesasa_protor_reference.csv` (per-atom areas of 1crn and 1A6M)
+come from FreeSASA itself; the C++ tests compare the table and oehealth's
+areas with them. To regenerate both files, in a throwaway virtual environment
+with `freesasa==2.2.1` and the FreeSASA 2.2.1 source unpacked:
+
+```bash
+python scripts/generate_freesasa_reference.py --protor-source freesasa-2.2.1/lib/src/classifier_protor.c
+```
 
 ## Building Wheels
 

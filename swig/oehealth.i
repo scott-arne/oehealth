@@ -401,6 +401,7 @@ OE_CROSS_RUNTIME_REF_TYPEMAPS(OEDocking::OEReceptor, _oehealth_is_oereceptor, "E
 %shared_ptr(OEHEALTH::PeptideOmegaAssessment)
 %shared_ptr(OEHEALTH::CaChiralityAssessment)
 %shared_ptr(OEHEALTH::CbetaDeviationAssessment)
+%shared_ptr(OEHEALTH::BuriedUnsatisfiedHBondAssessment)
 %shared_ptr(OEHEALTH::LigandBondLengthAssessment)
 %shared_ptr(OEHEALTH::LigandPlanarityAssessment)
 
@@ -439,6 +440,7 @@ OEHEALTH_RETURN_COPY(OEHEALTH::MissingAtomOptions)
 OEHEALTH_RETURN_COPY(OEHEALTH::AtomIntegrityOptions)
 OEHEALTH_RETURN_COPY(OEHEALTH::ChainBreakOptions)
 OEHEALTH_RETURN_COPY(OEHEALTH::CbetaDeviationOptions)
+OEHEALTH_RETURN_COPY(OEHEALTH::BuriedUnsatisfiedHBondOptions)
 OEHEALTH_RETURN_COPY(OEHEALTH::LigandBondLengthOptions)
 OEHEALTH_RETURN_COPY(OEHEALTH::LigandPlanarityOptions)
 
@@ -469,6 +471,7 @@ OEHEALTH_RETURN_COPY(OEHEALTH::LigandPlanarityOptions)
 %include "oehealth/assessments/peptide_omega.h"
 %include "oehealth/assessments/ca_chirality.h"
 %include "oehealth/assessments/cbeta_deviation.h"
+%include "oehealth/assessments/buried_unsatisfied_hbonds.h"
 %include "oehealth/assessments/ligand_bond_lengths.h"
 %include "oehealth/assessments/ligand_planarity.h"
 %include "oehealth/json.h"
