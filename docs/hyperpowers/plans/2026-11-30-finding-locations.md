@@ -61,25 +61,25 @@ The prototype built every task below in a scratch worktree (debug build, plus a 
 - `oedepict.OE2DMolDisplay` keeps a reference to its molecule. Rendering a display whose molecule has been collected hangs, so `depict_2d` stores the depicted molecule on the display.
 - Rendered SVG contains highlight colours in lowercase hex (`#e45756`); a bond highlighted with `OEHighlightStyle_BallAndStick` puts 5 occurrences in the SVG.
 
-## Proposed corrections (need approval before Task 7 starts)
+## Corrections to decision 7
 
-The prototype contradicted two of the spec's view assumptions. Task 7 below is written with these corrections; if they are rejected, Task 7's `_numbered_copy` and the alternate-location condition come out, and two of its tests (`test_duplicate_atom_names_get_their_own_serials`, `test_alternate_locations`) cannot pass as the spec states them.
+The prototype contradicted two of the spec's view assumptions, and the plan gate found a third problem. The user accepted the first two corrections on 2026-11-30 (and a BACKLOG.md entry for the second, commit 4548057). The third was added by the plan gate and needs the user's approval before Task 7 starts. Task 7 below is written with all three.
 
-Correction (2026-11-30), decision 7 (3D selections use the serials in cnotebook's own molecule text): `show_3d` adds and converts a copy of `mol` whose atoms carry serial numbers 1 to N in `GetAtoms()` order, set with `OEResidue::SetSerialNumber`, instead of `mol` itself. OEChem's PDB writer writes each atom's stored serial, which repeats for a copied atom record and is 0 for atoms built in memory, and `index N` selects every atom with serial N; in the prototype crambin with ARG 10 CA copied wrote both records as serial 61. Serials are still read from cnotebook's text for the copy and matched by identifiers as the spec says; the caller's molecule is not changed.
+Correction (2026-11-30), decision 7 (3D selections use the serials in cnotebook's own molecule text): `show_3d` adds and converts a copy of `mol` whose atoms carry serial numbers 1 to N in `GetAtoms()` order, set with `OEResidue::SetSerialNumber`, instead of `mol` itself. OEChem's PDB writer writes each atom's stored serial, which repeats for a copied atom record and is 0 for atoms built in memory, and `index N` selects every atom with serial N; in the prototype crambin with ARG 10 CA copied wrote both records as serial 61. Serials are still read from cnotebook's text for the copy (the next correction but one says how they are matched); the caller's molecule is not changed.
 
 Correction (2026-11-30), decision 7 (3D selections use the serials in cnotebook's own molecule text): an atom reference whose `alt_loc` is neither empty nor `"A"` is counted as not drawn, in the same once-per-call warning as an unmatched reference, when the text is PDB. 3Dmol.js loads only blank and conformer-A records from PDB text by default and cnotebook does not change that, so such an atom is not in the viewer even though the text has a serial for it. This also amends the spec's first Assumption (serials picked from the PDB column hold for the atoms the viewer loads, which excludes conformers other than A).
 
-Assumption: 3Dmol.js assigns `serial` from the PDB serial column and 0-based atom order for SDF, so `index` selections built from cnotebook's text pick the intended atoms (for conformer A and blank atoms), validate via `test_view.py::TestShow3d::test_small_molecule_uses_sdf_positions` and `test_alternate_locations` in Task 7 and by inspecting 1A6M (every alternate location) and the imatinib SDF in the demo notebook after Task 9, before Task 7. The prototype already read both parsers in `cnotebook/core/static/3Dmol-min.js`.
+Correction (2026-11-30), decision 7 (3D selections use the serials in cnotebook's own molecule text): with the copy numbered 1 to N, each atom's serial is the one the copy assigned it, and cnotebook's text is read to confirm that a record with that serial is present and to check its atom name, residue number and alternate location, instead of matching records to atoms by all their identifiers. A PDB record keeps one character of an extended chain id (cnotebook writes `AA` and `AB` as `A` and `B`, checked while gating this plan), so matching on the chain would drop every atom of such a chain; and because each serial names one atom, atoms with identical identifiers need no pairing rule. Checked against cnotebook's real output for crambin with chains `AA`/`AB`, crambin with a copied ARG 10 CA, 1A6M read with every alternate location (139 atoms of conformers other than A identified) and STI_ideal.sdf: every atom mapped to the record holding its coordinates, with unique serials.
 
-Assumption: OEChem's PDB writer keeps atoms with identical identifiers in increasing atom-index order relative to each other, validate via `test_view.py::TestShow3d::test_duplicate_atom_names_get_their_own_serials` in Task 7, before Task 7. The prototype checked it with the copy placed after and before the original.
+Assumption: 3Dmol.js assigns `serial` from the PDB serial column and 0-based atom order for SDF, so `index` selections built from cnotebook's text pick the intended atoms (for conformer A and blank atoms), validate via reading the PDB and SDF parsers in cnotebook's bundled `cnotebook/core/static/3Dmol-min.js` (done while writing this plan; see the last item of Measured facts), before Task 7. Task 7's `test_small_molecule_uses_sdf_positions` and `test_alternate_locations` confirm the Python side on the built code, and Task 10's inspection of 1A6M (every alternate location) and the imatinib SDF confirms the rendered result.
 
-Assumption: the selection language accepts a parenthesized `or` list after `entry <name> and`, validate via the grammar (`selection.pegjs:56-57`, parentheses around any expression, and `OrExpr` as a flat list) and the demo notebook drawing of 1A6M after Task 9, before Task 7.
+Assumption: the selection language accepts a parenthesized `or` list after `entry <name> and`, validate via the grammar in cnotebook's `vendor/3dmol-js-gui/src/parser/selection.pegjs` (lines 56-57: parentheses around any expression, and `OrExpr` as a flat list; read while writing this plan), before Task 7. Task 10's drawing of 1A6M confirms it in the rendered viewer.
 
 ---
 
 ### Task 1: Data model, alternate locations and JSON schema 2
 
-**Risk tier:** standard — changes the public result structs and the JSON layout every consumer reads.
+**Risk tier:** high — changes the JSON writer, a durable record other tools read (the schema version goes to 2), and the public result structs.
 
 **Depends on:** none
 
@@ -2086,7 +2086,7 @@ git commit -m "feat: expose finding locations, FindingIndex and annotate_molecul
 
 **Depends on:** Task 6
 
-Before starting: the two corrections under "Proposed corrections" must be approved. If they are not, stop and report back.
+Before starting: the third correction under "Corrections to decision 7" (serials taken from the numbered copy) must be approved by the user; the first two already are. If it is not approved, stop and report back.
 
 **Files:**
 - Create: `python/oehealth/view.py`, `tests/python/test_view.py`
@@ -2298,6 +2298,36 @@ class TestShow3d:
             atom = mol.GetAtom(oechem.OEHasAtomIdx(ref.atom_idx))
             assert table[serial][5] == pytest.approx(mol.GetCoords(atom)[0], abs=1e-3)
 
+    def test_extended_chain_ids(self, crambin):
+        # A PDB record keeps one character of an extended chain id: cnotebook
+        # writes "AA" and "AB" as "A" and "B". Serials must still find every atom.
+        for atom in crambin.GetAtoms():
+            residue = oechem.OEAtomGetResidue(atom)
+            residue.SetExtChainID("AA" if residue.GetResidueNumber() < 20 else "AB")
+            oechem.OEAtomSetResidue(atom, residue)
+        result = oehealth.make_protein_health_suite().Run(crambin)
+        located = oehealth.FindingIndex(result).Findings()
+        subjects = {
+            (atom.chain_id, atom.residue_number, atom.residue_name, atom.atom_name)
+            for item in located
+            for atom in item.finding.atoms
+            if atom.role == oehealth.AtomRole_SUBJECT
+        }
+        assert {chain for chain, *_ in subjects} == {"AA", "AB"}
+        viewer = view.show_3d(crambin, result, name="chains")
+        table = records(viewer, "chains")
+        colored = {
+            table[serial][1:4]
+            for operation in operations(viewer, "color")
+            for serial in serials(operation["selection"])
+        }
+        assert colored == {subject[1:] for subject in subjects}
+        partners = sum(
+            any(atom.role == oehealth.AtomRole_PARTNER for atom in item.finding.atoms)
+            for item in located
+        )
+        assert len(operations(viewer, "distance")) == partners
+
     def test_small_molecule_uses_sdf_positions(self):
         mol = distorted_imatinib()
         result = oehealth.make_ligand_geometry_suite().Run(mol)
@@ -2375,7 +2405,7 @@ import re
 import warnings
 import weakref
 from collections import defaultdict
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable
 
 try:
     from cnotebook import C3D
@@ -2408,8 +2438,8 @@ _ENTRIES: weakref.WeakKeyDictionary[C3D, set[str]] = weakref.WeakKeyDictionary()
 
 # (chain, residue number, insertion code)
 _ResidueKey = tuple[str, int, str]
-# (chain, residue number, insertion code, residue name, atom name, alternate location)
-_AtomKey = tuple[str, int, str, str, str, str]
+# (atom name, residue number, alternate location) of one PDB record
+_Record = tuple[str, int, str]
 
 
 def _findings(result: oehealth.AssessmentResult, min_severity: int) -> list[oehealth.Finding]:
@@ -2436,67 +2466,39 @@ def _residue_key_of(atom: oechem.OEAtomBase) -> _ResidueKey:
     )
 
 
-def _atom_key_of(atom: oechem.OEAtomBase) -> _AtomKey:
-    residue = oechem.OEAtomGetResidue(atom)
-    return (
-        *_residue_key_of(atom),
-        residue.GetName().strip(),
-        atom.GetName().strip(),
-        residue.GetAlternateLocation().strip(),
-    )
-
-
-def _ref_key(ref: oehealth.AtomRef) -> _AtomKey:
-    return (
-        ref.chain_id,
-        ref.residue_number,
-        ref.insert_code,
-        ref.residue_name,
-        ref.atom_name,
-        ref.alt_loc,
-    )
-
-
-def _pdb_records(text: str) -> Iterator[tuple[int, _AtomKey]]:
-    """Yield the serial and identifiers of each ATOM and HETATM record."""
+def _pdb_records(text: str) -> dict[int, _Record]:
+    """Map the serial of each ATOM and HETATM record to what the record holds."""
+    records: dict[int, _Record] = {}
     for line in text.splitlines():
-        if not line.startswith(("ATOM  ", "HETATM")):
-            continue
-        key = (
-            line[21:22].strip(),
-            int(line[22:26]),
-            line[26:27].strip(),
-            line[17:20].strip(),
-            line[12:16].strip(),
-            line[16:17].strip(),
-        )
-        yield int(line[6:11]), key
+        if line.startswith(("ATOM  ", "HETATM")):
+            records[int(line[6:11])] = (
+                line[12:16].strip(),
+                int(line[22:26]),
+                line[16:17].strip(),
+            )
+    return records
 
 
-def _serials(mol: oechem.OEMolBase) -> dict[int, tuple[int, _AtomKey | None]]:
-    """Map each atom index of mol to its serial in cnotebook's text for mol.
+def _serials(numbered: oechem.OEMolBase) -> dict[int, tuple[int, _Record | None]]:
+    """Map each atom index of a numbered copy to its serial in cnotebook's text.
 
-    PDB records are matched by identifiers. Atoms with identical identifiers are
-    paired with the records that carry them by order: increasing atom index
-    against file order. In SDF text an atom's serial is its 0-based position.
-    The value also holds the record's identifiers (None for SDF), so that a
-    reference can be checked against the record it maps to.
+    The copy's atoms carry serials 1 to N in atom order (see ``_numbered_copy``),
+    so each atom's serial is known without matching identifiers. The PDB text is
+    read only to confirm that a record with that serial is there and to learn
+    what it holds; chains are never compared, because a PDB record keeps one
+    character of an extended chain id. In SDF text an atom's serial is its
+    0-based position, and the value holds no record.
     """
-    data = convert_molecule(mol, generate_3d=False)
-    atoms = list(mol.GetAtoms())
+    data = convert_molecule(numbered, generate_3d=False)
+    atoms = list(numbered.GetAtoms())
     if data.format != "pdb":
         return {atom.GetIdx(): (position, None) for position, atom in enumerate(atoms)}
-    records: defaultdict[_AtomKey, list[int]] = defaultdict(list)
-    for serial, key in _pdb_records(data.data):
-        records[key].append(serial)
-    by_key: defaultdict[_AtomKey, list[int]] = defaultdict(list)
-    for atom in sorted(atoms, key=lambda atom: atom.GetIdx()):
-        by_key[_atom_key_of(atom)].append(atom.GetIdx())
-    serials: dict[int, tuple[int, _AtomKey | None]] = {}
-    for key, indices in by_key.items():
-        for atom_idx, serial in zip(indices, records.get(key, []), strict=False):
-            serials[atom_idx] = (serial, key)
-    return serials
+    records = _pdb_records(data.data)
+    return {
+        atom.GetIdx(): (serial, records[serial])
+        for serial, atom in enumerate(atoms, start=1)
+        if serial in records
+    }
 
 
 def _numbered_copy(mol: oechem.OEMolBase) -> oechem.OEGraphMol:
@@ -2586,12 +2588,15 @@ def show_3d(
     def serial(ref: oehealth.AtomRef) -> int | None:
         nonlocal unmatched
         found = serial_of.get(index_of.get(ref.atom_idx, -1))
-        # 3Dmol.js reads only blank and "A" alternate locations from PDB text, so
-        # an atom of any other conformer is not in the viewer.
+        record = None if found is None else found[1]
+        # A record that does not hold the referenced atom means the result came
+        # from another molecule. 3Dmol.js reads only blank and "A" alternate
+        # locations from PDB text, so an atom of any other conformer is not in
+        # the viewer.
         if (
             found is None
-            or (found[1] is not None and found[1] != _ref_key(ref))
-            or (found[1] is not None and ref.alt_loc not in ("", "A"))
+            or (record is not None and record[:2] != (ref.atom_name, ref.residue_number))
+            or (record is not None and record[2] not in ("", "A"))
         ):
             unmatched += 1
             return None
@@ -2702,7 +2707,7 @@ view = ["cnotebook>=4.0"]
 - [ ] **Step 5: Run the tests to verify they pass**
 
 Run: `PYTHONPATH=python /Users/johnss51/Applications/micromamba/envs/main/bin/python -m pytest tests/python/test_view.py -v`
-Expected: PASS (14 tests).
+Expected: PASS (15 tests).
 
 - [ ] **Step 6: Lint, type-check and commit**
 
@@ -2901,7 +2906,7 @@ The depicted molecule is a copy, so the caller's molecule keeps its 3D coordinat
 - [ ] **Step 4: Run the tests to verify they pass**
 
 Run: `PYTHONPATH=python /Users/johnss51/Applications/micromamba/envs/main/bin/python -m pytest tests/python/test_view.py -v`
-Expected: PASS (17 tests).
+Expected: PASS (18 tests).
 
 - [ ] **Step 5: Lint, type-check and commit**
 
@@ -3051,6 +3056,130 @@ git commit -m "docs: describe finding locations, FindingIndex, annotate_molecule
 
 ---
 
-## After the plan: demo notebook (not committed)
+### Task 10: Demo notebook section and visual check (not committed)
 
-`examples/oehealth_demo.py` stays untracked. After Task 9, add the section "Findings in the structure" the spec describes: crambin's health result with `show_3d` (buried atoms joined to their partners), myoglobin (1A6M) with waters removed, `depict_2d` of the distorted imatinib driven by the section 3.5 sliders, a `ResidueSeverities` table, and `annotate_molecule` writing a PDB file with the PyMOL command `spectrum b, blue_white_red, minimum=0, maximum=3`. Also draw 1A6M read with every alternate location and check by eye that the coloured atoms are the conformer A atoms the findings name; that inspection closes the first and third Assumptions. Run it with `/Users/johnss51/Applications/micromamba/envs/main/bin/marimo`. Do not stage it.
+**Risk tier:** standard — the deliverable is an untracked notebook plus a visual check that closes the view assumptions; nothing in it is transcribed from this plan.
+
+**Depends on:** Task 8
+
+**Files:**
+- Modify: `examples/oehealth_demo.py` (untracked; never staged or committed)
+
+**Interfaces:**
+- Consumes: `oehealth.view.show_3d`, `oehealth.view.depict_2d`, `oehealth.view.SEVERITY_COLORS` (Tasks 7 and 8); `oehealth.FindingIndex`, `ResidueSeverities()`, `oehealth.annotate_molecule`, `oehealth.AnnotationOptions` (Tasks 4 to 6). The notebook already defines `read_mol(path, altloc=False)`, `delete_atoms(mol, predicate)`, `crambin`, `health_result`, `DATA_DIR`, `SEVERITY`, `imatinib`, `distort_ring_atom(mol, outward, out_of_plane)`, `outward_slider` and `normal_slider`.
+- Produces: nothing other tasks use.
+
+This task commits nothing. The task reviewer judges it from the notebook diff (`git diff --no-index` against a copy taken before the edit) and from the command output and visual-check notes in the implementer's report.
+
+- [ ] **Step 1: Copy the notebook before editing**
+
+Run: `cp examples/oehealth_demo.py "$TMPDIR/oehealth_demo.before.py"`
+
+- [ ] **Step 2: Add the section**
+
+Insert a section `## 5. Findings in the structure` before the `## Cheat sheet` cell, as marimo cells (one `mo.md` cell per subsection heading, code cells returning the names later cells use, no `_`-prefixed names except one-off locals, no `if` guards around outputs). The cells:
+
+```python
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    ## 5. Findings in the structure
+
+    Every finding records what it refers to (`finding.kind`: an atom, bond,
+    angle, torsion, contact, link, group or residue) and why each atom is
+    listed (`atom.role`: `SUBJECT` atoms are at fault, `CONTEXT` atoms locate
+    the problem, a `PARTNER` is the other end of a missing interaction).
+    `oehealth.view` draws them with cnotebook; install it with
+    `pip install "oehealth[view]"`.
+    """)
+    return
+
+
+@app.cell
+def _(crambin, health_result):
+    from oehealth import view
+
+    crambin_view = view.show_3d(crambin, health_result, name="crambin")
+    crambin_view
+    return (view,)
+
+
+@app.cell
+def _(DATA_DIR, delete_atoms, oechem, oehealth, read_mol, view):
+    # Section 2.7's cell does not export its structures, so build the dry copy here.
+    dry_myoglobin = delete_atoms(
+        read_mol(DATA_DIR / "1A6M.pdb"),
+        lambda atom: oechem.OEGetResidueIndex(atom) == oechem.OEResidueIndex_HOH,
+    )
+    myoglobin_view = view.show_3d(
+        dry_myoglobin, oehealth.make_protein_health_suite().Run(dry_myoglobin), name="myoglobin"
+    )
+    myoglobin_view
+    return
+
+
+@app.cell
+def _(distort_ring_atom, imatinib, normal_slider, oehealth, outward_slider, view):
+    distorted_imatinib = distort_ring_atom(imatinib, outward_slider.value, normal_slider.value)
+    view.depict_2d(distorted_imatinib, oehealth.make_ligand_geometry_suite().Run(distorted_imatinib))
+    return
+
+
+@app.cell
+def _(SEVERITY, health_result, mo, oehealth):
+    mo.ui.table(
+        [
+            {
+                "residue": f"{r.chain_id} {r.residue_name} {r.residue_number}{r.insert_code}",
+                "worst severity": SEVERITY[r.severity],
+            }
+            for r in oehealth.FindingIndex(health_result).ResidueSeverities()
+        ],
+        selection=None,
+        label="Worst severity per residue",
+    )
+    return
+
+
+@app.cell
+def _(crambin, health_result, mo, oechem, oehealth):
+    import tempfile
+    from pathlib import Path
+
+    annotated = oechem.OEGraphMol(crambin)
+    options = oehealth.AnnotationOptions()
+    options.by_residue = True
+    oehealth.annotate_molecule(annotated, health_result, options)
+    annotated_path = Path(tempfile.mkdtemp()) / "crambin_health.pdb"
+    oechem.OEWriteMolecule(oechem.oemolostream(str(annotated_path)), annotated)
+    mo.md(
+        f"Wrote `{annotated_path}` with each atom's severity (0 to 3) in the B-factor "
+        "column. In PyMOL: `spectrum b, blue_white_red, minimum=0, maximum=3`."
+    )
+    return
+```
+
+Add one more code cell that draws 1A6M read with every alternate location: `view.show_3d(read_mol(DATA_DIR / "1A6M.pdb", altloc=True), <its protein health result>, name="myoglobin_altloc")`. Add the new calls to the cheat sheet cell: `oehealth.FindingIndex(result)`, `oehealth.annotate_molecule(copy, result, options)`, `view.show_3d(mol, result)`, `view.depict_2d(mol, result, residue=None)`.
+
+- [ ] **Step 3: Check and run the notebook**
+
+Run: `/Users/johnss51/Applications/micromamba/envs/main/bin/marimo check examples/oehealth_demo.py`
+Expected: no output, exit 0.
+
+Run: `PYTHONPATH=python MPLCONFIGDIR="$TMPDIR/mpl" /Users/johnss51/Applications/micromamba/envs/main/bin/python examples/oehealth_demo.py`
+Expected: exit 0 (a `UserWarning` from the altloc cell about atom references not drawn is expected).
+
+- [ ] **Step 4: Visual check**
+
+Open the notebook with `/Users/johnss51/Applications/micromamba/envs/main/bin/marimo edit examples/oehealth_demo.py` (or export it with `marimo export html` and render it) and check, recording each answer in the report:
+
+1. In the crambin view, the five buried atoms (SER 6 N, VAL 8 N, THR 39 N, TYR 44 O, ALA 45 N) are orange, and four dashed lines join them to CYS 4 O, SER 6 O, ASN 46 N and CYS 4 O (THR 39 N has none).
+2. In the 1A6M alternate-location view, the coloured atoms are the conformer A or blank atoms the findings name, and no conformer B atom is coloured. This confirms the first and second Assumptions in the rendered viewer.
+3. The imatinib depiction highlights the stretched C1-C2 and C1-C6 bonds when the in-plane slider is at 0.25 or more, and the pyridine ring group when the out-of-plane slider is at 0.2 or more.
+
+If the environment cannot open a browser, say so in the report and give the exported HTML path for the user to check.
+
+- [ ] **Step 5: Confirm nothing is staged**
+
+Run: `git status --short`
+Expected: `?? examples/` and nothing else from this task.
