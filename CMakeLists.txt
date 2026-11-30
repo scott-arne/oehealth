@@ -108,6 +108,7 @@ set(OEHEALTH_SOURCES
     src/geometry/plane_fit.cpp
     src/geometry/sasa.cpp
     src/geometry/targets.cpp
+    src/hbond/polar_atoms.cpp
     src/ligand/allen_matcher.cpp
     src/ligand/atom_labels.cpp
     src/ligand/planar_groups.cpp

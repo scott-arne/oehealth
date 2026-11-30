@@ -42,6 +42,41 @@ std::string residue_char(char value) {
 
 std::string chain_id_of(const OEChem::OEResidue& residue) { return trim(residue.GetExtChainID()); }
 
+char alternate_location(const OEChem::OEAtomBase* atom) {
+    return OEChem::OEAtomGetResidue(atom).GetAlternateLocation();
+}
+
+bool is_blank_altloc(char code) { return code == ' ' || code == '\0'; }
+
+bool altlocs_compatible(char a, char b) {
+    return is_blank_altloc(a) || is_blank_altloc(b) || a == b;
+}
+
+bool within_three_bonds(const OEChem::OEAtomBase* a, const OEChem::OEAtomBase* b) {
+    if (a->GetIdx() == b->GetIdx()) {
+        return true;
+    }
+    for (OESystem::OEIter<OEChem::OEAtomBase> first = a->GetAtoms(); first; ++first) {
+        if (first->GetIdx() == b->GetIdx()) {
+            return true;
+        }
+        for (OESystem::OEIter<OEChem::OEAtomBase> second = first->GetAtoms(); second; ++second) {
+            if (second->GetIdx() == a->GetIdx()) {
+                continue;
+            }
+            if (second->GetIdx() == b->GetIdx()) {
+                return true;
+            }
+            for (OESystem::OEIter<OEChem::OEAtomBase> third = second->GetAtoms(); third; ++third) {
+                if (third->GetIdx() == b->GetIdx()) {
+                    return true;
+                }
+            }
+        }
+    }
+    return false;
+}
+
 AtomRef make_atom_ref(const OEChem::OEAtomBase* atom) {
     const OEChem::OEResidue& residue = OEChem::OEAtomGetResidue(atom);
     AtomRef ref;

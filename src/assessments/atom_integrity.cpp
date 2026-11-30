@@ -27,10 +27,6 @@ constexpr std::size_t NO_GROUP = std::numeric_limits<std::size_t>::max();
 
 bool is_blank(char code) { return code == ' ' || code == '\0'; }
 
-char alternate_location(const OEChem::OEAtomBase* atom) {
-    return OEChem::OEAtomGetResidue(atom).GetAlternateLocation();
-}
-
 // Conformer A and conformer B are never present at once; any other pair can be.
 bool conflict(char a, char b) { return is_blank(a) || is_blank(b) || a == b; }
 

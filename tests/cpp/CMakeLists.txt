@@ -28,6 +28,7 @@ add_executable(oehealth_tests
     test_normalization.cpp
     test_peptide_omega.cpp
     test_planar_groups.cpp
+    test_polar_atoms.cpp
     test_plane_fit.cpp
     test_protein_suite.cpp
     test_ramachandran.cpp

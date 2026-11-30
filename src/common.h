@@ -30,6 +30,21 @@ std::string residue_char(char value);
 /// mmCIF chains such as "AA" and "AB" would collide.
 std::string chain_id_of(const OEChem::OEResidue& residue);
 
+/// \brief The alternate-location code of an atom's residue record.
+char alternate_location(const OEChem::OEAtomBase* atom);
+
+/// \brief Whether an alternate-location code is blank (space or NUL).
+bool is_blank_altloc(char code);
+
+/// \brief Whether atoms with these alternate-location codes can be present together.
+///
+/// True when either code is blank or both are equal: conformer A and
+/// conformer B are never present at once.
+bool altlocs_compatible(char a, char b);
+
+/// \brief Whether atom b is atom a, or is reached from a within three bonds.
+bool within_three_bonds(const OEChem::OEAtomBase* a, const OEChem::OEAtomBase* b);
+
 /// \brief Copy an atom's identifiers into an AtomRef.
 AtomRef make_atom_ref(const OEChem::OEAtomBase* atom);
 

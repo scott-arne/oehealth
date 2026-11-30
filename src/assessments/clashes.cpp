@@ -36,28 +36,6 @@ bool is_polar_hydrogen(const OEChem::OEAtomBase* atom) {
     return false;
 }
 
-bool within_three_bonds(const OEChem::OEAtomBase* a, const OEChem::OEAtomBase* b) {
-    for (OESystem::OEIter<OEChem::OEAtomBase> first = a->GetAtoms(); first; ++first) {
-        if (first->GetIdx() == b->GetIdx()) {
-            return true;
-        }
-        for (OESystem::OEIter<OEChem::OEAtomBase> second = first->GetAtoms(); second; ++second) {
-            if (second->GetIdx() == a->GetIdx()) {
-                continue;
-            }
-            if (second->GetIdx() == b->GetIdx()) {
-                return true;
-            }
-            for (OESystem::OEIter<OEChem::OEAtomBase> third = second->GetAtoms(); third; ++third) {
-                if (third->GetIdx() == b->GetIdx()) {
-                    return true;
-                }
-            }
-        }
-    }
-    return false;
-}
-
 struct Clash {
     const OEChem::OEAtomBase* first;
     const OEChem::OEAtomBase* second;
