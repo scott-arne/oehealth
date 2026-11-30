@@ -3,7 +3,6 @@
 #include "common.h"
 #include "geometry/measure.h"
 
-#include <algorithm>
 #include <array>
 #include <cmath>
 #include <optional>

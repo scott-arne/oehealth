@@ -152,8 +152,12 @@ twisted peptides, classified as MolProbity's omegalyze does), `ca_chirality`,
 `cbeta_deviation` (MolProbity's cbetadev construction and its 0.25 angstrom
 cutoff), and `buried_unsatisfied_hbonds`. That last check finds buried polar
 atoms of standard residues (solvent-accessible area of 1.0 square angstrom or
-less, with ProtOr radii and waters left out of the burial calculation) that
-make no hydrogen bond under the HBPLUS criteria of McDonald & Thornton (1994).
+less, by the Shrake-Rupley method (Shrake, A. & Rupley, J. A. (1973).
+Environment and exposure to solvent of protein atoms. Lysozyme and insulin.
+J. Mol. Biol. 79, 351-371), with ProtOr radii and waters left out of the
+burial calculation) that make no hydrogen bond under the HBPLUS criteria
+(McDonald, I. K. & Thornton, J. M. (1994). Satisfying hydrogen bonding
+potential in proteins. J. Mol. Biol. 238, 777-793).
 An atom with no bond even under their relaxed criteria is a warning; one with
 only a relaxed bond is listed as information. Waters in the file count as
 partners, so a structure deposited without waters reports more atoms.
@@ -338,7 +342,9 @@ when the variable names a missing file.
 `src/data/protor_radii.cpp` holds the ProtOr radii (Tsai, J., Taylor, R.,
 Chothia, C. & Gerstein, M. (1999). The packing density in proteins: standard
 radii and volumes. J. Mol. Biol. 290, 253-266) of the 20 standard residues,
-copied from FreeSASA 2.2.1's `lib/src/classifier_protor.c`.
+copied from FreeSASA 2.2.1 (Mitternacht, S. (2016). FreeSASA: An open source C
+library for solvent accessible surface area calculations. F1000Research 5, 189)
+`lib/src/classifier_protor.c`.
 `tests/data/freesasa_protor_radii.csv` and
 `tests/data/freesasa_protor_reference.csv` (per-atom areas of 1crn and 1A6M)
 come from FreeSASA itself; the C++ tests compare the table and oehealth's

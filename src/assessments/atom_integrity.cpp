@@ -25,11 +25,6 @@ constexpr double SEARCH_MARGIN = 0.01;
 
 constexpr std::size_t NO_GROUP = std::numeric_limits<std::size_t>::max();
 
-bool is_blank(char code) { return code == ' ' || code == '\0'; }
-
-// Conformer A and conformer B are never present at once; any other pair can be.
-bool conflict(char a, char b) { return is_blank(a) || is_blank(b) || a == b; }
-
 bool is_finite(const std::array<double, 3>& xyz) {
     return std::isfinite(xyz[0]) && std::isfinite(xyz[1]) && std::isfinite(xyz[2]);
 }
@@ -155,7 +150,7 @@ AssessmentResult AtomIntegrityAssessment::Assess(const StructureContext& ctx) co
                 const bool has_conflict =
                     std::any_of(atoms.begin(), atoms.end(), [&](const OEChem::OEAtomBase* other) {
                         return other != atom &&
-                               conflict(altloc[atom->GetIdx()], altloc[other->GetIdx()]);
+                               altlocs_compatible(altloc[atom->GetIdx()], altloc[other->GetIdx()]);
                     });
                 if (has_conflict) {
                     group.atoms.push_back(atom);
@@ -169,7 +164,7 @@ AssessmentResult AtomIntegrityAssessment::Assess(const StructureContext& ctx) co
                 for (std::size_t b = a + 1; b < group.atoms.size(); ++b) {
                     const std::size_t i = group.atoms[a]->GetIdx();
                     const std::size_t j = group.atoms[b]->GetIdx();
-                    if (finite[i] && finite[j] && conflict(altloc[i], altloc[j])) {
+                    if (finite[i] && finite[j] && altlocs_compatible(altloc[i], altloc[j])) {
                         largest = std::max(largest, geometry::point_distance(xyz[i], xyz[j]));
                     }
                 }
@@ -195,7 +190,7 @@ AssessmentResult AtomIntegrityAssessment::Assess(const StructureContext& ctx) co
          pair; ++pair) {
         const std::size_t i = pair->GetBgn()->GetIdx();
         const std::size_t j = pair->GetEnd()->GetIdx();
-        if (!finite[i] || !finite[j] || !conflict(altloc[i], altloc[j])) {
+        if (!finite[i] || !finite[j] || !altlocs_compatible(altloc[i], altloc[j])) {
             continue;
         }
         if (duplicate_group[i] != NO_GROUP && duplicate_group[i] == duplicate_group[j]) {

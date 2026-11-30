@@ -4,10 +4,12 @@
 #include "hbond/polar_atoms.h"
 #include "test_helpers.h"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace OEHEALTH::test {
@@ -75,13 +77,11 @@ Vec rotate_away(const Vec& direction, double degrees, const Vec& away_from) {
 struct Pair {
     OEChem::OEGraphMol mol;
     OEChem::OEAtomBase* donor;
-    OEChem::OEAtomBase* hydrogen;
     OEChem::OEAtomBase* acceptor;
-    OEChem::OEAtomBase* carbon = nullptr;
 
     Pair(const Vec& d, const Vec& h, const Vec& a) {
         donor = add(mol, OEChem::OEElemNo::O, "O", "HOH", 1, d);
-        hydrogen = add(mol, OEChem::OEElemNo::H, "H1", "HOH", 1, h);
+        OEChem::OEAtomBase* hydrogen = add(mol, OEChem::OEElemNo::H, "H1", "HOH", 1, h);
         mol.NewBond(donor, hydrogen, 1);
         acceptor = add(mol, OEChem::OEElemNo::O, "O", "GLY", 2, a);
     }
@@ -89,7 +89,6 @@ struct Pair {
     OEChem::OEAtomBase* AddNeighbor(const Vec& xyz) {
         OEChem::OEAtomBase* atom = add(mol, OEChem::OEElemNo::C, "C", "GLY", 2, xyz);
         mol.NewBond(acceptor, atom, 1);
-        carbon = carbon == nullptr ? atom : carbon;
         return atom;
     }
 

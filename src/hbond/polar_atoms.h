@@ -26,9 +26,10 @@ struct PolarType {
     bool histidine_ring = false;        ///< HIS ND1 or NE2: roles come from ring hydrogens.
     bool donates_with_hydrogen = false; ///< An assessed oxygen that donates when it has an H.
     Placement placement = Placement::LINE;
-    bool backbone_nitrogen =
-        false;              ///< FIXED_ONE: tilt the hydrogen 2 degrees toward first_name's partner.
-    std::string first_name; ///< FIXED_ONE: X1; PLANAR: C; ROTATABLE: X.
+    /// FIXED_ONE: tilt the hydrogen 2 degrees off the external bisector toward
+    /// second_name's atom (CA), away from the first (the preceding residue's C).
+    bool backbone_nitrogen = false;
+    std::string first_name;      ///< FIXED_ONE: X1; PLANAR: C; ROTATABLE: X.
     std::string second_name;     ///< FIXED_ONE: X2; PLANAR: R, bonded to C.
     double planar_angle = 120.0; ///< PLANAR: the C-D-H angle in degrees.
     bool planar_single = false;  ///< PLANAR: one hydrogen, the candidate nearer the acceptor.
