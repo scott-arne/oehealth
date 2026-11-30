@@ -40,3 +40,15 @@ README's Reference Data section reads awkwardly now that the FreeSASA citation
 sits before `lib/src/classifier_protor.c`.
 
 Source: [docs/hyperpowers/specs/2026-11-28-buried-unsatisfied-hbonds-design.md](docs/hyperpowers/specs/2026-11-28-buried-unsatisfied-hbonds-design.md), final review fix wave of docs/hyperpowers/plans/2026-11-29-buried-unsatisfied-hbonds.md
+
+# 2026-11-30: draw findings on alternate conformers other than A in 3D
+
+3Dmol.js loads only blank and conformer-A records from PDB text unless its
+loader is given an alternate-location option, and cnotebook 4.0.0 does not
+pass one. `oehealth.view.show_3d` therefore cannot draw findings on atoms of
+conformers B and later, and counts them in its "not drawn" warning. Have
+cnotebook pass 3Dmol.js's option for loading every alternate location (in
+cnotebook, for molecules added to C3D), then drop the exclusion from
+`show_3d` and extend its alternate-location test to conformer B.
+
+Source: [docs/hyperpowers/specs/2026-11-30-finding-locations-design.md](docs/hyperpowers/specs/2026-11-30-finding-locations-design.md), docs/hyperpowers/plans/2026-11-30-finding-locations.md, decision 7 correction
