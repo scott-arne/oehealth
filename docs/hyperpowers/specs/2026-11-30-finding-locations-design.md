@@ -93,11 +93,17 @@ Out of scope:
   problem).
 - **Annotation refuses a molecule that does not match the result.** Atom
   indices are meaningful only for the molecule that was assessed, so
-  `annotate_molecule` checks every referenced atom before writing anything
-  and throws `std::invalid_argument` (Python `ValueError`) on a mismatch.
-  Rejected: writing what matches and skipping the rest (a copy that was
-  modified, or a different molecule, would be annotated wrongly without any
-  sign).
+  `annotate_molecule` checks every atom the result references against every
+  identifier the reference copies (name, residue name, chain, residue
+  number, insertion code, alternate location) before writing anything, and
+  throws `std::invalid_argument` (Python `ValueError`) on a mismatch. The
+  check covers referenced atoms only: atoms the result does not reference,
+  and coordinates, are not compared, so a result with no findings checks
+  nothing. Rejected: writing what matches and skipping the rest (a copy that
+  was modified, or a different molecule, would be annotated wrongly without
+  any sign); storing a fingerprint of the whole molecule in the result (a
+  new kind of field on every result for a check that the referenced atoms
+  already make in practice).
 - **The view module is optional and lives in oehealth's Python package.**
   `oehealth.view` is installed by the `view` extra, which depends on
   `cnotebook>=4.0`; the core package never imports it. Rejected: putting the
@@ -109,7 +115,8 @@ Out of scope:
   each referenced atom to the serial in that text by chain, residue number,
   insertion code, residue name, atom name and alternate location (by order
   for SDF text), then selects with `entry <name> and (index a or index b
-  ...)`. Rejected: chain, residue and name selections (the selection
+  ...)`, where `<name>` is an entry name `show_3d` made safe and unique
+  (see View module). Rejected: chain, residue and name selections (the selection
   language has no alternate-location term, so they pick the wrong atom when
   alternate locations are present); OEChem atom indices (they are not the
   order of atoms in the written file).
@@ -205,13 +212,22 @@ partner atom is new. Every finding except `missing_atoms` has at least one
 `SUBJECT` atom. `missing_atom_names` and `points` are empty for every other
 code.
 
-The partner is the atom that sets `nearest_partner_distance`: the nearest
-candidate partner under the assessment's existing candidate rule (any atom
-that could take the opposite role for one of the buried atom's roles, and
-metals for an acceptor, after the finite-coordinate, alternate-location and
-three-bond rules, whatever the hydrogen-bond geometry). When two candidates
-are at the same distance, the one with the lower atom index is used. The
-partner and the detail are present together or absent together.
+The partner is the atom that sets `nearest_partner_distance`, under the
+candidate rules the assessment applies now, which this round does not
+change. Candidates are the assessment's partners (typed polar atoms and
+metals with finite coordinates) whose alternate-location code is compatible
+with the buried atom's and whose distance is at most
+`max_donor_acceptor_distance`; then:
+
+- a metal is a candidate when the buried atom can accept; the three-bond
+  rule does not apply to metals;
+- a typed polar atom is a candidate when it is not within three bonds of
+  the buried atom and can take the opposite role for one of the buried
+  atom's roles.
+
+Neither rule looks at hydrogen-bond geometry. When two candidates are at the
+same distance, the one with the lower atom index is the partner. The partner
+and the detail are present together or absent together, and
 `nearest_partner_distance` keeps its current value.
 
 `ideal_cb` is the ideal position `cbeta_deviation` already computes with
@@ -224,7 +240,7 @@ New header `include/oehealth/index.h`:
 ```cpp
 /// \brief A finding with the name of the assessment that produced it.
 struct LocatedFinding {
-    std::string assessment; ///< GetName() of the leaf assessment, e.g. "bond_lengths".
+    std::string assessment; ///< `assessment` of the result node holding the finding, e.g. "bond_lengths".
     Finding finding;
 };
 
@@ -293,10 +309,14 @@ void annotate_molecule(OEChem::OEMolBase& mol, const AssessmentResult& result,
 
 Rules:
 
-- Before writing anything, every atom reference in every finding is checked:
-  `mol` has an atom with that index, its trimmed name equals `atom_name`, and
-  its residue number equals `residue_number`. The first mismatch throws, with
-  a message naming the atom reference, and the molecule is left unchanged.
+- Before writing anything, every atom reference in every finding, in any
+  role, is checked: `mol` has an atom with that index, and `make_atom_ref`
+  of that atom equals the reference in `atom_name`, `residue_name`,
+  `chain_id`, `residue_number`, `insert_code` and `alt_loc`. The first
+  mismatch throws, with a message naming the atom reference and the field
+  that differs, and the molecule is left unchanged. Atoms the result does
+  not reference are not checked, so a result with no findings passes and
+  every atom gets code 0.
 - An atom's severity code is 0 when it is the `SUBJECT` of no finding, and
   otherwise 1, 2 or 3 for the worst of INFO, WARNING and ERROR among those
   findings (the same rule as `AtomSeverities`). With `by_residue`, each atom
@@ -305,9 +325,15 @@ Rules:
 - `write_bfactor` sets every atom's B-factor to its code, through its
   `OEResidue`, so atoms with no finding are set to 0.
 - `write_data` sets the integer tag `oehealth_severity` to the code on every
-  atom, and the string tag `oehealth_codes` on each atom that the codes come
-  from: the distinct codes of the findings that set it, sorted and joined by
-  commas. Atoms with code 0 get no `oehealth_codes` tag.
+  atom, replacing any earlier value. It sets the string tag `oehealth_codes`
+  on every atom with a non-zero code to the distinct codes, sorted and joined
+  by commas, of every finding that contributed to that atom's code, whatever
+  that finding's severity: the findings that list the atom as `SUBJECT`, and
+  with `by_residue` also the findings that contributed to its residue's
+  entry in `ResidueSeverities` (those with a `SUBJECT` atom in the residue,
+  and `RESIDUE` findings with any atom in it). On atoms with code 0 it
+  removes any existing `oehealth_codes` tag, so annotating a molecule twice
+  gives the same tags as annotating it once.
 - Nothing else on the molecule changes. In Python the caller passes a copy
   when the original must be kept, for example
   `annotated = oechem.OEGraphMol(mol)`.
@@ -345,8 +371,19 @@ def depict_2d(mol, result, *, residue=None, min_severity=oehealth.Severity_INFO,
 
 `show_3d`:
 
-- Uses `viewer` or a new `C3D()`, and adds `mol` as an entry named `name`, or
-  the molecule's title, or `"structure"`.
+- Uses `viewer` or a new `C3D()`, and adds `mol` with
+  `add_molecule(mol, name=<entry>, generate_3d=False)`. `<entry>` is `name`,
+  or the molecule's title, or `"structure"`, with every character outside
+  `A-Z a-z 0-9 _ . -` replaced by `_` (an empty result becomes
+  `"structure"`), because the selection language accepts unquoted entry
+  names of those characters only. The points entry is `<entry>_points`.
+- C3D renames an entry whose name is already taken, and cnotebook 4.0.0 has
+  no public way to list a viewer's entries, so `show_3d` cannot detect a
+  collision with entries the caller added. With a new viewer there is none.
+  With `viewer=`, the caller must pass a `name` that the viewer does not yet
+  use (documented on the function), and `show_3d` keeps, per viewer object,
+  the entry names it has itself added and raises `ValueError` when asked to
+  add one of them again, including a points entry.
 - Considers the findings of `result` and its descendants whose severity is
   at least `min_severity`.
 - Maps each referenced atom to a serial: it converts `mol` with
@@ -368,12 +405,13 @@ def depict_2d(mol, result, *, residue=None, min_severity=oehealth.Severity_INFO,
   its first atom. The label is the residue (`{resn}{resi}`) followed by
   `missing` and the missing names for `missing_atoms`, and by
   `Ramachandran outlier` for `ramachandran_outlier`.
-- Adds the points of the findings as a second entry, `"<name> points"`, of
+- Adds the points of the findings as a second entry, `<entry>_points`, of
   one atom per point, drawn as small spheres, so the points can be hidden
-  from the viewer's sidebar.
+  from the viewer's sidebar. No points entry is added when there are no
+  points.
 - Zooms to the referenced atoms when there are any.
 - Every selection is a text selection scoped to the entry,
-  `entry <name> and (index a or index b ...)`, so other entries in a shared
+  `entry <entry> and (index a or index b ...)`, so other entries in a shared
   viewer are untouched.
 - Returns the viewer, which is still mutable, so callers can add to it.
 
@@ -438,9 +476,13 @@ C++ (GoogleTest):
   `ForAtom` matching a partner atom, `ForResidue` with and without an
   insertion code, and both severity rollups including a `missing_atoms`
   residue.
-- `annotate_molecule`: B-factors and tags for crambin, `by_residue`, the
-  `write_*` switches, and a mismatched molecule throwing with the molecule
-  unchanged.
+- `annotate_molecule`: B-factors and tags for crambin, `by_residue`
+  (including `oehealth_codes` on atoms that take a residue's severity), the
+  `write_*` switches, a second annotation of the same molecule giving the
+  same tags, a result with no findings giving code 0 everywhere, and
+  molecules that differ from the result in each copied identifier (name,
+  residue name, chain, residue number, insertion code, alternate location)
+  throwing with the molecule unchanged.
 - JSON: schema version 2 and the new fields, including `"partner"` and
   `"residue"`.
 
@@ -458,6 +500,9 @@ Python (pytest):
   - `depict_2d` on the distorted imatinib highlights the two stretched bonds,
     and on 1IEP with `residue=("A", 201)` maps the ligand's findings onto the
     extracted residue (imatinib is STI A 201 and STI B 202 in 1IEP).
+  - Entry names: a title with spaces and punctuation becomes a safe entry
+    name, two `show_3d` calls with different names on one viewer target
+    their own entries, and a repeated name raises `ValueError`.
   - Importing `oehealth.view` with cnotebook hidden raises the `ImportError`
     naming the extra.
 - The view tests read C3D's recorded operations. They run where cnotebook
