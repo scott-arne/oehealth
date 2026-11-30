@@ -19,6 +19,7 @@ add_executable(oehealth_tests
     test_context.cpp
     test_error_macro.cpp
     test_expected_atoms.cpp
+    test_hbond_criteria.cpp
     test_json.cpp
     test_ligand_bond_lengths.cpp
     test_ligand_planarity.cpp
