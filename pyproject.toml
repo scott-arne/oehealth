@@ -111,6 +111,7 @@ include = [
     "scripts/generate_engh_huber.py",
     "scripts/check_allen_1987.py",
     "scripts/generate_allen_1987.py",
+    "scripts/generate_freesasa_reference.py",
     "tests/python/**/*.py",
 ]
 extend-exclude = [
@@ -134,7 +135,7 @@ known-first-party = ["oehealth"]
 [tool.mypy]
 python_version = "3.11"
 mypy_path = "python"
-files = ["python/oehealth", "scripts/generate_engh_huber.py", "scripts/check_allen_1987.py", "scripts/generate_allen_1987.py", "tests/python"]
+files = ["python/oehealth", "scripts/generate_engh_huber.py", "scripts/check_allen_1987.py", "scripts/generate_allen_1987.py", "scripts/generate_freesasa_reference.py", "tests/python"]
 exclude = ['^python/oehealth/oehealth\.py$', '^python/oehealth/_build_info\.py$']
 warn_unused_ignores = true
 warn_redundant_casts = true
