@@ -24,6 +24,24 @@ enum class Status { NOT_APPLICABLE, PASS, WARN, FAIL, ERROR };
 
 #pragma pop_macro("ERROR")
 
+/// \brief What a finding refers to, which decides how it is drawn.
+enum class FindingKind { ATOM, BOND, ANGLE, TORSION, CONTACT, LINK, GROUP, RESIDUE };
+
+/// \brief Why an atom is listed in a finding.
+enum class AtomRole {
+    SUBJECT, ///< At fault: coloured, and counted in severity rollups.
+    CONTEXT, ///< Locates or defines the problem but is not at fault.
+    PARTNER, ///< The other end of an interaction that should exist.
+};
+
+/// \brief A named position, in the molecule's coordinate frame.
+struct Point {
+    std::string name;
+    double x = 0.0;
+    double y = 0.0;
+    double z = 0.0;
+};
+
 /// \brief Identifies an atom by copied values, so results outlive the molecule.
 struct AtomRef {
     unsigned int atom_idx = 0;
@@ -32,6 +50,8 @@ struct AtomRef {
     std::string chain_id;
     int residue_number = 0;
     std::string insert_code; ///< Empty when the residue has none.
+    std::string alt_loc;     ///< Empty when the atom has none.
+    AtomRole role = AtomRole::SUBJECT;
 };
 
 /// \brief A named number. Names are unique within the vector that holds them.
@@ -53,6 +73,9 @@ struct Finding {
     double expected = std::numeric_limits<double>::quiet_NaN();
     double deviation = std::numeric_limits<double>::quiet_NaN();
     std::vector<Metric> details; ///< Extra numbers, e.g. phi and psi.
+    FindingKind kind = FindingKind::ATOM;
+    std::vector<std::string> missing_atom_names; ///< Set by missing_atoms only.
+    std::vector<Point> points;                   ///< Named positions, e.g. "ideal_cb".
 };
 
 /// \brief The outcome of running one assessment or suite.

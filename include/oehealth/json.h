@@ -8,7 +8,7 @@
 namespace OEHEALTH {
 
 /// \brief Version of the JSON layout written by to_json.
-constexpr int JSON_SCHEMA_VERSION = 1;
+constexpr int JSON_SCHEMA_VERSION = 2;
 
 /// \brief Serialize a result, and its children, to JSON.
 ///

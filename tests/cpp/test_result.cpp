@@ -87,6 +87,28 @@ TEST(AtomRef, CopiesCrambinIdentifiers) {
     EXPECT_EQ(ref.atom_idx, find_atom(mol, 5, "CA")->GetIdx());
 }
 
+TEST(AtomRef, CopiesAlternateLocations) {
+    OEChem::OEGraphMol mol;
+    OEChem::oemolistream stream;
+    ASSERT_TRUE(stream.open(std::string(OEHEALTH_TEST_DATA_DIR) + "/1A6M.pdb"));
+    stream.SetFlavor(OEChem::OEFormat::PDB, OEChem::OEIFlavor::Generic::Default |
+                                                OEChem::OEIFlavor::PDB::Default |
+                                                OEChem::OEIFlavor::PDB::ALTLOC);
+    ASSERT_TRUE(OEChem::OEReadMolecule(stream, mol));
+    // GLU 4 has CB in conformers A and B, and a single CA.
+    std::vector<std::string> codes;
+    for (OESystem::OEIter<OEChem::OEAtomBase> atom = mol.GetAtoms(); atom; ++atom) {
+        const AtomRef ref = make_atom_ref(atom);
+        if (ref.residue_number == 4 && ref.atom_name == "CB") {
+            codes.push_back(ref.alt_loc);
+        }
+    }
+    EXPECT_EQ(codes, (std::vector<std::string>{"A", "B"}));
+    const AtomRef alpha = make_atom_ref(find_atom(mol, 4, "CA"));
+    EXPECT_EQ(alpha.alt_loc, "");
+    EXPECT_EQ(alpha.role, AtomRole::SUBJECT);
+}
+
 TEST(AtomPath, RepeatsResidueLabelWhenResidueChanges) {
     OEChem::OEGraphMol mol;
     read_crambin(mol);

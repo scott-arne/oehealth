@@ -86,6 +86,7 @@ AtomRef make_atom_ref(const OEChem::OEAtomBase* atom) {
     ref.chain_id = chain_id_of(residue);
     ref.residue_number = residue.GetResidueNumber();
     ref.insert_code = residue_char(residue.GetInsertCode());
+    ref.alt_loc = residue_char(residue.GetAlternateLocation());
     return ref;
 }
 

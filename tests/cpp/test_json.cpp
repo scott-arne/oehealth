@@ -26,15 +26,27 @@ AssessmentResult sample_result() {
     ca.chain_id = "A";
     ca.residue_number = 5;
 
+    AtomRef partner;
+    partner.atom_idx = 22;
+    partner.atom_name = "OG";
+    partner.residue_name = "SER";
+    partner.chain_id = "A";
+    partner.residue_number = 6;
+    partner.alt_loc = "B";
+    partner.role = AtomRole::PARTNER;
+
     Finding finding;
     finding.code = "bond_length_outlier";
     finding.severity = Severity::WARNING;
     finding.message = "A ALA 5 CA-CB";
-    finding.atoms = {ca};
+    finding.atoms = {ca, partner};
     finding.observed = 1.617;
     finding.expected = 1.520;
     finding.deviation = std::numeric_limits<double>::quiet_NaN();
     finding.details = {{"phi", -60.0}, {"psi", -45.0}};
+    finding.kind = FindingKind::RESIDUE;
+    finding.missing_atom_names = {"CZ", "NH1"};
+    finding.points = {{"ideal_cb", 1.5, -2.25, std::numeric_limits<double>::quiet_NaN()}};
 
     AssessmentResult child;
     child.assessment = "child";
@@ -64,7 +76,7 @@ TEST(ToJson, RootLayoutAndOrder) {
     EXPECT_EQ(keys(root),
               (std::vector<std::string>{"schema_version", "oehealth_version", "assessment",
                                         "status", "message", "metrics", "findings", "children"}));
-    EXPECT_EQ(root["schema_version"], 1);
+    EXPECT_EQ(root["schema_version"], 2);
     EXPECT_EQ(root["oehealth_version"], std::to_string(OEHEALTH_VERSION_MAJOR) + "." +
                                             std::to_string(OEHEALTH_VERSION_MINOR) + "." +
                                             std::to_string(OEHEALTH_VERSION_PATCH));
@@ -76,17 +88,33 @@ TEST(ToJson, RootLayoutAndOrder) {
 
 TEST(ToJson, FindingLayout) {
     const Json finding = Json::parse(to_json(sample_result()))["findings"][0];
-    EXPECT_EQ(keys(finding),
-              (std::vector<std::string>{"code", "severity", "message", "atoms", "observed",
-                                        "expected", "deviation", "details"}));
+    EXPECT_EQ(keys(finding), (std::vector<std::string>{
+                                 "code", "severity", "message", "atoms", "observed", "expected",
+                                 "deviation", "details", "kind", "missing_atom_names", "points"}));
     EXPECT_EQ(finding["severity"], "WARNING");
     EXPECT_EQ(keys(finding["atoms"][0]),
               (std::vector<std::string>{"atom_idx", "atom_name", "residue_name", "residue_number",
-                                        "insert_code", "chain_id"}));
+                                        "insert_code", "chain_id", "alt_loc", "role"}));
     EXPECT_EQ(finding["atoms"][0]["atom_idx"], 10);
     EXPECT_EQ(finding["atoms"][0]["insert_code"], "");
     EXPECT_TRUE(finding["deviation"].is_null());
     EXPECT_EQ(keys(finding["details"]), (std::vector<std::string>{"phi", "psi"}));
+}
+
+TEST(ToJson, LocationFields) {
+    const Json finding = Json::parse(to_json(sample_result()))["findings"][0];
+    EXPECT_EQ(finding["kind"], "residue");
+    EXPECT_EQ(finding["missing_atom_names"], (Json{"CZ", "NH1"}));
+    EXPECT_EQ(finding["atoms"][0]["role"], "subject");
+    EXPECT_EQ(finding["atoms"][0]["alt_loc"], "");
+    EXPECT_EQ(finding["atoms"][1]["role"], "partner");
+    EXPECT_EQ(finding["atoms"][1]["alt_loc"], "B");
+    ASSERT_EQ(finding["points"].size(), 1U);
+    EXPECT_EQ(keys(finding["points"][0]), (std::vector<std::string>{"name", "x", "y", "z"}));
+    EXPECT_EQ(finding["points"][0]["name"], "ideal_cb");
+    EXPECT_DOUBLE_EQ(finding["points"][0]["x"].get<double>(), 1.5);
+    EXPECT_DOUBLE_EQ(finding["points"][0]["y"].get<double>(), -2.25);
+    EXPECT_TRUE(finding["points"][0]["z"].is_null());
 }
 
 TEST(ToJson, ChildrenOmitVersionKeys) {

@@ -43,6 +43,40 @@ const char* status_name(Status status) {
     return "UNKNOWN";
 }
 
+const char* kind_name(FindingKind kind) {
+    switch (kind) {
+        case FindingKind::ATOM:
+            return "atom";
+        case FindingKind::BOND:
+            return "bond";
+        case FindingKind::ANGLE:
+            return "angle";
+        case FindingKind::TORSION:
+            return "torsion";
+        case FindingKind::CONTACT:
+            return "contact";
+        case FindingKind::LINK:
+            return "link";
+        case FindingKind::GROUP:
+            return "group";
+        case FindingKind::RESIDUE:
+            return "residue";
+    }
+    return "unknown";
+}
+
+const char* role_name(AtomRole role) {
+    switch (role) {
+        case AtomRole::SUBJECT:
+            return "subject";
+        case AtomRole::CONTEXT:
+            return "context";
+        case AtomRole::PARTNER:
+            return "partner";
+    }
+    return "unknown";
+}
+
 Json number(double value) {
     if (std::isnan(value)) {
         return nullptr;
@@ -70,6 +104,8 @@ Json atom_object(const AtomRef& atom) {
     object["residue_number"] = atom.residue_number;
     object["insert_code"] = atom.insert_code;
     object["chain_id"] = atom.chain_id;
+    object["alt_loc"] = atom.alt_loc;
+    object["role"] = role_name(atom.role);
     return object;
 }
 
@@ -88,6 +124,18 @@ Json finding_object(const Finding& finding) {
     object["deviation"] = number(finding.deviation);
     object["details"] =
         metrics_object(finding.details, "details of finding '" + finding.code + "'");
+    object["kind"] = kind_name(finding.kind);
+    object["missing_atom_names"] = finding.missing_atom_names;
+    Json points = Json::array();
+    for (const Point& point : finding.points) {
+        Json item = Json::object();
+        item["name"] = point.name;
+        item["x"] = number(point.x);
+        item["y"] = number(point.y);
+        item["z"] = number(point.z);
+        points.push_back(item);
+    }
+    object["points"] = points;
     return object;
 }
 

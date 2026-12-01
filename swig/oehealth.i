@@ -416,6 +416,7 @@ OE_CROSS_RUNTIME_REF_TYPEMAPS(OEDocking::OEReceptor, _oehealth_is_oereceptor, "E
 namespace OEHEALTH {
 struct AtomRef;
 struct Metric;
+struct Point;
 struct Finding;
 struct AssessmentResult;
 class Assessment;
@@ -451,8 +452,10 @@ OEHEALTH_RETURN_COPY(OEHEALTH::LigandPlanarityOptions)
         raise ValueError("an assessment suite child is None")
 %}
 
+%template(StringVector) std::vector<std::string>;
 %template(AtomRefVector) std::vector<OEHEALTH::AtomRef>;
 %template(MetricVector) std::vector<OEHEALTH::Metric>;
+%template(PointVector) std::vector<OEHEALTH::Point>;
 %template(FindingVector) std::vector<OEHEALTH::Finding>;
 %template(AssessmentResultVector) std::vector<OEHEALTH::AssessmentResult>;
 %template(AssessmentVector) std::vector<std::shared_ptr<OEHEALTH::Assessment>>;
