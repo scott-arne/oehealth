@@ -3,6 +3,7 @@
 import importlib
 import re
 import sys
+import warnings
 from pathlib import Path
 
 import pytest
@@ -263,6 +264,76 @@ class TestShow3d:
             for item in located
         )
         assert len(operations(viewer, "distance")) == partners
+
+    def test_serials_survive_the_writer_reordering_atoms(self, crambin):
+        # OEChem's PDB writer reorders atoms (here chain B written after chain A),
+        # so serials must follow the original atom order, not the copy's.
+        # Chain B is residues 1-20 of crambin, 100 A away: the chains differ, so
+        # serials taken from the reordered copy would name the wrong atoms.
+        chain_b = oechem.OEGraphMol(crambin)
+        for atom in list(chain_b.GetAtoms()):
+            residue = oechem.OEAtomGetResidue(atom)
+            if residue.GetResidueNumber() > 20:
+                chain_b.DeleteAtom(atom)
+                continue
+            residue.SetChainID("B")
+            residue.SetExtChainID("B")
+            oechem.OEAtomSetResidue(atom, residue)
+            x, y, z = chain_b.GetCoords(atom)
+            chain_b.SetCoords(atom, oechem.OEFloatArray([x + 100.0, y, z]))
+        assembly = oechem.OEGraphMol(chain_b)
+        oechem.OEAddMols(assembly, crambin)
+        result = oehealth.make_protein_health_suite().Run(assembly)
+        viewer = view.show_3d(assembly, result, name="ba")
+        table = records(viewer, "ba")
+        # Serial 1 is the first chain B atom, but the text starts with chain A.
+        first = next(iter(table))
+        assert table[1][0] == "B"
+        assert table[first][0] == "A"
+        assert first != 1
+        subjects = {
+            ref.atom_idx
+            for located in oehealth.FindingIndex(result).Findings()
+            for ref in located.finding.atoms
+            if ref.role == oehealth.AtomRole_SUBJECT
+        }
+        colored = {
+            serial
+            for operation in operations(viewer, "color")
+            for serial in serials(operation["selection"])
+        }
+        drawn = sorted(table[serial][5] for serial in colored)
+        expected = sorted(
+            assembly.GetCoords(assembly.GetAtom(oechem.OEHasAtomIdx(index)))[0]
+            for index in subjects
+        )
+        assert drawn == pytest.approx(expected, abs=1e-3)
+
+    @pytest.mark.parametrize("offset", [9990, -1010])
+    def test_wide_residue_numbers_are_drawn(self, crambin, offset):
+        # OEChem writes a residue number wider than four columns (10036, -1009)
+        # into the insertion-code column and the blank column after it.
+        for atom in crambin.GetAtoms():
+            residue = oechem.OEAtomGetResidue(atom)
+            residue.SetResidueNumber(residue.GetResidueNumber() + offset)
+            oechem.OEAtomSetResidue(atom, residue)
+        result = oehealth.make_protein_health_suite().Run(crambin)
+        subjects = {
+            ref.atom_idx
+            for located in oehealth.FindingIndex(result).Findings()
+            for ref in located.finding.atoms
+            if ref.role == oehealth.AtomRole_SUBJECT
+        }
+        assert subjects
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            viewer = view.show_3d(crambin, result, name="wide")
+        drawn = {
+            serial
+            for operation in operations(viewer, "color")
+            for serial in serials(operation["selection"])
+        }
+        assert len(drawn) == len(subjects)
 
     def test_small_molecule_uses_sdf_positions(self):
         mol = distorted_imatinib()

@@ -39,6 +39,11 @@ _MAX_PDB_ATOMS = 99_999
 
 _UNSAFE_ENTRY_CHARS = re.compile(r"[^A-Za-z0-9_.-]")
 
+# OEChem writes a residue number wider than four columns (10000, -1000) into the
+# insertion-code column and the blank column after it, so the number is read
+# from columns 23-30, up to an insertion code, instead of the fixed 23-26.
+_RESIDUE_NUMBER = re.compile(r"\s*(-?\d+)")
+
 # Entry names each viewer has been given by show_3d. C3D renames a repeated entry
 # without saying so, and selections would then name the wrong entry.
 _ENTRIES: weakref.WeakKeyDictionary[C3D, set[str]] = weakref.WeakKeyDictionary()
@@ -79,9 +84,12 @@ def _pdb_records(text: str) -> dict[int, _Record]:
     for line in text.splitlines():
         if line.startswith(("ATOM  ", "HETATM")):
             try:
+                residue_number = _RESIDUE_NUMBER.match(line, 22, 30)
+                if residue_number is None:
+                    raise ValueError(line[22:30])
                 records[int(line[6:11])] = (
                     line[12:16].strip(),
-                    int(line[22:26]),
+                    int(residue_number.group(1)),
                     line[16:17].strip(),
                 )
             except ValueError as error:
@@ -96,24 +104,26 @@ def _pdb_records(text: str) -> dict[int, _Record]:
 
 
 def _serials(numbered: oechem.OEMolBase) -> dict[int, tuple[int, _Record | None]]:
-    """Map each atom index of a numbered copy to its serial in cnotebook's text.
+    """Map each 0-based atom position of the molecule to its serial in cnotebook's text.
 
-    The copy's atoms carry serials 1 to N in atom order (see ``_numbered_copy``),
-    so each atom's serial is known without matching identifiers. The PDB text is
-    read only to confirm that a record with that serial is there and to learn
-    what it holds; chains are never compared, because a PDB record keeps one
-    character of an extended chain id. In SDF text an atom's serial is its
-    0-based position, and the value holds no record.
+    Positions count atoms in the order of the molecule ``numbered`` was copied
+    from. The copy's atoms were given serials 1 to N in that order (see
+    ``_numbered_copy``), so position p has serial p + 1 without matching
+    identifiers. Neither the copy's atom indices nor its current atom order are
+    used, because OEChem's PDB writer reorders the copy's atoms in place. The
+    PDB text is read only to confirm that a record with that serial is there and
+    to learn what it holds; chains are never compared, because a PDB record keeps
+    one character of an extended chain id. In SDF text, which is written without
+    reordering, an atom's serial is its 0-based position, and the value holds no
+    record.
     """
     data = convert_molecule(numbered, generate_3d=False)
-    atoms = list(numbered.GetAtoms())
+    count = numbered.NumAtoms()
     if data.format != "pdb":
-        return {atom.GetIdx(): (position, None) for position, atom in enumerate(atoms)}
+        return {position: (position, None) for position in range(count)}
     records = _pdb_records(data.data)
     return {
-        atom.GetIdx(): (serial, records[serial])
-        for serial, atom in enumerate(atoms, start=1)
-        if serial in records
+        serial - 1: (serial, records[serial]) for serial in range(1, count + 1) if serial in records
     }
 
 
@@ -202,17 +212,13 @@ def show_3d(
     viewer.add_molecule(numbered, name=entry, generate_3d=False)
     findings = _findings(result, min_severity)
     serial_of = _serials(numbered)
-    # The copy keeps the atom order of mol, so positions translate indices.
-    index_of = {
-        atom.GetIdx(): copy_atom.GetIdx()
-        for atom, copy_atom in zip(mol.GetAtoms(), numbered.GetAtoms(), strict=True)
-    }
+    position_of = {atom.GetIdx(): position for position, atom in enumerate(mol.GetAtoms())}
 
     unmatched = 0
 
     def serial(ref: oehealth.AtomRef) -> int | None:
         nonlocal unmatched
-        found = serial_of.get(index_of.get(ref.atom_idx, -1))
+        found = serial_of.get(position_of.get(ref.atom_idx, -1))
         record = None if found is None else found[1]
         # A record that does not hold the referenced atom (name, residue number
         # and alternate location) means the result came from another molecule.
@@ -291,9 +297,8 @@ def show_3d(
         viewer.add_style("cartoon", f"entry {entry}")
         residue_serials = [
             found[0]
-            for atom in mol.GetAtoms()
-            if _residue_key_of(atom) in residues
-            and (found := serial_of.get(index_of[atom.GetIdx()])) is not None
+            for position, atom in enumerate(mol.GetAtoms())
+            if _residue_key_of(atom) in residues and (found := serial_of.get(position)) is not None
         ]
         if residue_serials:
             viewer.add_style("stick", _selection(entry, residue_serials))
