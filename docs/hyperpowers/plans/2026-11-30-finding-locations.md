@@ -63,7 +63,7 @@ The prototype built every task below in a scratch worktree (debug build, plus a 
 
 ## Corrections to decision 7
 
-The prototype contradicted two of the spec's view assumptions, and the plan gate found a third problem. The user accepted the first two corrections on 2026-11-30 (and a BACKLOG.md entry for the second, commit 4548057). The third was added by the plan gate and needs the user's approval before Task 7 starts. Task 7 below is written with all three.
+The prototype contradicted two of the spec's view assumptions, and the plan gate found a third problem. The user accepted the first two corrections on 2026-11-30 (and a BACKLOG.md entry for the second, commit 4548057). The plan gate added the third, and the user approved it on 2026-11-30. Task 7 below is written with all three.
 
 Correction (2026-11-30), decision 7 (3D selections use the serials in cnotebook's own molecule text): `show_3d` adds and converts a copy of `mol` whose atoms carry serial numbers 1 to N in `GetAtoms()` order, set with `OEResidue::SetSerialNumber`, instead of `mol` itself. OEChem's PDB writer writes each atom's stored serial, which repeats for a copied atom record and is 0 for atoms built in memory, and `index N` selects every atom with serial N; in the prototype crambin with ARG 10 CA copied wrote both records as serial 61. Serials are still read from cnotebook's text for the copy (the next correction but one says how they are matched); the caller's molecule is not changed.
 
@@ -2086,7 +2086,7 @@ git commit -m "feat: expose finding locations, FindingIndex and annotate_molecul
 
 **Depends on:** Task 6
 
-Before starting: the third correction under "Corrections to decision 7" (serials taken from the numbered copy) must be approved by the user; the first two already are. If it is not approved, stop and report back.
+All three corrections under "Corrections to decision 7" are approved by the user (2026-11-30).
 
 **Files:**
 - Create: `python/oehealth/view.py`, `tests/python/test_view.py`
