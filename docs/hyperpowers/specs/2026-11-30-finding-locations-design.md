@@ -1,5 +1,7 @@
 # Finding Locations and Views: Design
 
+**Outcome:** implemented 2026-11-30 (2026-11-30-finding-locations.md); 10 decisions under docs/hyperpowers/decisions/.
+
 Date: 2026-11-30
 Status: approved design
 
