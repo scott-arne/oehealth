@@ -69,7 +69,7 @@ Correction (2026-11-30), decision 7 (3D selections use the serials in cnotebook'
 
 Correction (2026-11-30), decision 7 (3D selections use the serials in cnotebook's own molecule text): an atom reference whose `alt_loc` is neither empty nor `"A"` is counted as not drawn, in the same once-per-call warning as an unmatched reference, when the text is PDB. 3Dmol.js loads only blank and conformer-A records from PDB text by default and cnotebook does not change that, so such an atom is not in the viewer even though the text has a serial for it. This also amends the spec's first Assumption (serials picked from the PDB column hold for the atoms the viewer loads, which excludes conformers other than A).
 
-Correction (2026-11-30), decision 7 (3D selections use the serials in cnotebook's own molecule text): with the copy numbered 1 to N, each atom's serial is the one the copy assigned it, and cnotebook's text is read to confirm that a record with that serial is present and to check its atom name, residue number and alternate location, instead of matching records to atoms by all their identifiers. A PDB record keeps one character of an extended chain id (cnotebook writes `AA` and `AB` as `A` and `B`, checked while gating this plan), so matching on the chain would drop every atom of such a chain; and because each serial names one atom, atoms with identical identifiers need no pairing rule. Checked against cnotebook's real output for crambin with chains `AA`/`AB`, crambin with a copied ARG 10 CA, 1A6M read with every alternate location (139 atoms of conformers other than A identified) and STI_ideal.sdf: every atom mapped to the record holding its coordinates, with unique serials.
+Correction (2026-11-30), decision 7 (3D selections use the serials in cnotebook's own molecule text): with the copy numbered 1 to N, each atom's serial is the one the copy assigned it, and cnotebook's text is read to confirm that a record with that serial is present and that its atom name, residue number and alternate location equal the reference's (a mismatch is counted as not drawn), instead of matching records to atoms by all their identifiers. A PDB record keeps one character of an extended chain id (cnotebook writes `AA` and `AB` as `A` and `B`, checked while gating this plan), so matching on the chain would drop every atom of such a chain; and because each serial names one atom, atoms with identical identifiers need no pairing rule. Checked against cnotebook's real output for crambin with chains `AA`/`AB`, crambin with a copied ARG 10 CA, 1A6M read with every alternate location (139 atoms of conformers other than A identified) and STI_ideal.sdf: every atom mapped to the record holding its coordinates, with unique serials.
 
 Assumption: 3Dmol.js assigns `serial` from the PDB serial column and 0-based atom order for SDF, so `index` selections built from cnotebook's text pick the intended atoms (for conformer A and blank atoms), validate via reading the PDB and SDF parsers in cnotebook's bundled `cnotebook/core/static/3Dmol-min.js` (done while writing this plan; see the last item of Measured facts), before Task 7. Task 7's `test_small_molecule_uses_sdf_positions` and `test_alternate_locations` confirm the Python side on the built code, and Task 10's inspection of 1A6M (every alternate location) and the imatinib SDF confirms the rendered result.
 
@@ -2280,6 +2280,39 @@ class TestShow3d:
         colored = serials(operations(viewer, "color")[0]["selection"])
         assert [table[serial][3:5] for serial in colored] == [("CB", "A")]
 
+    def test_alternate_location_mismatch_is_not_drawn(self):
+        flavor = (
+            oechem.OEIFlavor_Generic_Default
+            | oechem.OEIFlavor_PDB_Default
+            | oechem.OEIFlavor_PDB_ALTLOC
+        )
+        mol = read("1A6M.pdb", flavor)
+        # GLU 4 CB of conformer A, referenced with a blank alternate location: the
+        # index, name and residue number match its record but the conformer does not.
+        beta = next(
+            atom
+            for atom in mol.GetAtoms()
+            if oechem.OEAtomGetResidue(atom).GetResidueNumber() == 4
+            and atom.GetName().strip() == "CB"
+            and oechem.OEAtomGetResidue(atom).GetAlternateLocation() == "A"
+        )
+        ref = oehealth.AtomRef()
+        ref.atom_idx = beta.GetIdx()
+        ref.atom_name = "CB"
+        ref.residue_name = "GLU"
+        ref.chain_id = "A"
+        ref.residue_number = 4
+        ref.alt_loc = ""
+        finding = oehealth.Finding()
+        finding.code = "test"
+        finding.kind = oehealth.FindingKind_ATOM
+        finding.atoms = [ref]
+        result = oehealth.AssessmentResult()
+        result.findings = [finding]
+        with pytest.warns(UserWarning, match="1 atom reference"):
+            viewer = view.show_3d(mol, result, name="mismatch")
+        assert operations(viewer, "color") == []
+
     def test_duplicate_atom_names_get_their_own_serials(self):
         lines = (DATA_DIR / "1crn.pdb").read_text().splitlines(keepends=True)
         text = []
@@ -2589,14 +2622,14 @@ def show_3d(
         nonlocal unmatched
         found = serial_of.get(index_of.get(ref.atom_idx, -1))
         record = None if found is None else found[1]
-        # A record that does not hold the referenced atom means the result came
-        # from another molecule. 3Dmol.js reads only blank and "A" alternate
-        # locations from PDB text, so an atom of any other conformer is not in
-        # the viewer.
+        # A record that does not hold the referenced atom (name, residue number
+        # and alternate location) means the result came from another molecule.
+        # 3Dmol.js reads only blank and "A" alternate locations from PDB text, so
+        # an atom of any other conformer is not in the viewer.
         if (
             found is None
-            or (record is not None and record[:2] != (ref.atom_name, ref.residue_number))
-            or (record is not None and record[2] not in ("", "A"))
+            or (record is not None and record != (ref.atom_name, ref.residue_number, ref.alt_loc))
+            or (record is not None and ref.alt_loc not in ("", "A"))
         ):
             unmatched += 1
             return None
@@ -2707,7 +2740,7 @@ view = ["cnotebook>=4.0"]
 - [ ] **Step 5: Run the tests to verify they pass**
 
 Run: `PYTHONPATH=python /Users/johnss51/Applications/micromamba/envs/main/bin/python -m pytest tests/python/test_view.py -v`
-Expected: PASS (15 tests).
+Expected: PASS (16 tests).
 
 - [ ] **Step 6: Lint, type-check and commit**
 
@@ -2906,7 +2939,7 @@ The depicted molecule is a copy, so the caller's molecule keeps its 3D coordinat
 - [ ] **Step 4: Run the tests to verify they pass**
 
 Run: `PYTHONPATH=python /Users/johnss51/Applications/micromamba/envs/main/bin/python -m pytest tests/python/test_view.py -v`
-Expected: PASS (18 tests).
+Expected: PASS (19 tests).
 
 - [ ] **Step 5: Lint, type-check and commit**
 
