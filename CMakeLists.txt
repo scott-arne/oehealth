@@ -111,6 +111,7 @@ set(OEHEALTH_SOURCES
     src/geometry/targets.cpp
     src/hbond/criteria.cpp
     src/hbond/polar_atoms.cpp
+    src/index.cpp
     src/ligand/allen_matcher.cpp
     src/ligand/atom_labels.cpp
     src/ligand/planar_groups.cpp

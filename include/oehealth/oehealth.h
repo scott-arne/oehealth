@@ -22,6 +22,7 @@
 #include "oehealth/assessments/ramachandran.h"
 #include "oehealth/assessments/valence.h"
 #include "oehealth/context.h"
+#include "oehealth/index.h"
 #include "oehealth/json.h"
 #include "oehealth/result.h"
 #include "oehealth/suite.h"
