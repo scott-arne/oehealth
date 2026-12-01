@@ -75,11 +75,19 @@ def _pdb_records(text: str) -> dict[int, _Record]:
     records: dict[int, _Record] = {}
     for line in text.splitlines():
         if line.startswith(("ATOM  ", "HETATM")):
-            records[int(line[6:11])] = (
-                line[12:16].strip(),
-                int(line[22:26]),
-                line[16:17].strip(),
-            )
+            try:
+                records[int(line[6:11])] = (
+                    line[12:16].strip(),
+                    int(line[22:26]),
+                    line[16:17].strip(),
+                )
+            except ValueError as error:
+                # The PDB format has five columns for the serial and four for the
+                # residue number, and OEChem fills an overflowing column with "*".
+                raise ValueError(
+                    "cannot locate findings in a structure of more than 99,999 atoms: "
+                    f"its PDB text has an overflowing column ({line[:26]!r})"
+                ) from error
     return records
 
 
@@ -164,7 +172,8 @@ def show_3d(
         ``"structure"``. Characters outside ``A-Z a-z 0-9 _ . -`` become ``_``.
     :returns: The viewer, still open to further changes.
     :raises ValueError: If an earlier ``show_3d`` call on this viewer used the
-        entry name or its points entry name.
+        entry name or its points entry name, or if the molecule is sent as PDB
+        text and has more than 99,999 atoms.
     """
     viewer = C3D() if viewer is None else viewer
     entry = _entry_name(name, mol)
@@ -196,10 +205,18 @@ def show_3d(
         # A record that does not hold the referenced atom (name, residue number
         # and alternate location) means the result came from another molecule.
         # 3Dmol.js reads only blank and "A" alternate locations from PDB text, so
-        # an atom of any other conformer is not in the viewer.
+        # an atom of any other conformer is not in the viewer. OEChem writes an
+        # unnamed atom's element symbol as its PDB name, so the name of an unnamed
+        # reference is not compared.
         if (
             found is None
-            or (record is not None and record != (ref.atom_name, ref.residue_number, ref.alt_loc))
+            or (
+                record is not None
+                and (
+                    (ref.atom_name != "" and record[0] != ref.atom_name)
+                    or record[1:] != (ref.residue_number, ref.alt_loc)
+                )
+            )
             or (record is not None and ref.alt_loc not in ("", "A"))
         ):
             unmatched += 1
@@ -258,7 +275,9 @@ def show_3d(
             stacklevel=2,
         )
 
-    is_protein = oechem.OECount(mol, oechem.OEIsStandardAminoAcid()) > 0
+    # cnotebook sends PDB text, which the cartoon style needs, only for more than
+    # one standard amino-acid atom.
+    is_protein = oechem.OECount(mol, oechem.OEIsStandardAminoAcid()) > 1
     if is_protein:
         viewer.add_style("cartoon", f"entry {entry}")
         residue_serials = [

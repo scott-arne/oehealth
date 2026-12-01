@@ -273,6 +273,47 @@ class TestShow3d:
         assert serials(operations(viewer, "color")[0]["selection"]) == {0, 1, 5}
         assert operations(viewer, "style")[0]["selection"] == "entry sti"
 
+    def test_unnamed_ligand_atoms_are_drawn(self, crambin):
+        # OEChem writes an unnamed atom's element symbol as its PDB name, so the
+        # finding's empty name cannot be compared; residue and conformer still are.
+        ligand = distorted_imatinib()
+        complex_mol = oechem.OEGraphMol(crambin)
+        oechem.OEAddMols(complex_mol, ligand)
+        result = oehealth.make_ligand_geometry_suite().Run(complex_mol)
+        subjects = {
+            ref.atom_idx
+            for located in oehealth.FindingIndex(result).Findings()
+            for ref in located.finding.atoms
+            if ref.role == oehealth.AtomRole_SUBJECT
+        }
+        assert subjects
+        assert all(
+            complex_mol.GetAtom(oechem.OEHasAtomIdx(index)).GetName() == "" for index in subjects
+        )
+        viewer = view.show_3d(complex_mol, result, name="complex")
+        drawn = {
+            serial
+            for operation in operations(viewer, "color")
+            for serial in serials(operation["selection"])
+        }
+        assert len(drawn) == len(subjects)
+
+    def test_single_amino_acid_atom_is_drawn_as_sticks(self, crambin):
+        # cnotebook writes PDB text only when more than one atom belongs to a
+        # standard amino acid, so one such atom is sent as SDF and needs sticks.
+        for atom in list(crambin.GetAtoms()):
+            if atom.GetIdx() != 0:
+                crambin.DeleteAtom(atom)
+        viewer = view.show_3d(crambin, oehealth.AssessmentResult(), name="one")
+        assert viewer._molecules[0].format == "sdf"
+        specs = [operation["style"] for operation in operations(viewer, "style")]
+        assert specs == [{"stick": {}}]
+
+    def test_structure_over_99999_atoms_raises_clearly(self):
+        line = "ATOM  " + "*****" + " " + " CA " + " " + "ALA" + " A" + "   1"
+        with pytest.raises(ValueError, match="99,999 atoms"):
+            view._pdb_records(line + "\n")
+
     def test_min_severity(self, crambin):
         result = oehealth.make_protein_health_suite().Run(crambin)
         viewer = view.show_3d(crambin, result, min_severity=oehealth.Severity_ERROR)
