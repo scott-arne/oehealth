@@ -219,6 +219,16 @@ AssessmentResult BuriedUnsatisfiedHBondAssessment::Assess(const StructureContext
         bool satisfied = false;
         hbond::BondStrength strength = hbond::BondStrength::NONE;
         double nearest = std::numeric_limits<double>::infinity();
+        const OEChem::OEAtomBase* nearest_atom = nullptr;
+        // Grid candidates come in cell order, so a tie goes to the lower atom
+        // index to keep the reported partner independent of the grid layout.
+        const auto consider = [&nearest, &nearest_atom](double d,
+                                                        const OEChem::OEAtomBase* candidate) {
+            if (d < nearest || (d == nearest && candidate->GetIdx() < nearest_atom->GetIdx())) {
+                nearest = d;
+                nearest_atom = candidate;
+            }
+        };
         for (const std::size_t j : grid.Candidates(xyz, reach)) {
             const Partner& partner = partners[j];
             if (partner.atom == atom ||
@@ -229,7 +239,7 @@ AssessmentResult BuriedUnsatisfiedHBondAssessment::Assess(const StructureContext
             if (!partner.type) {
                 if ((roles & hbond::ACCEPTOR) != 0U &&
                     meets_threshold(options_.max_donor_acceptor_distance, d)) {
-                    nearest = std::min(nearest, d);
+                    consider(d, partner.atom);
                 }
                 satisfied = satisfied || hbond::metal_satisfies(mol, atom, type, partner.atom,
                                                                 options_.max_metal_distance);
@@ -242,7 +252,7 @@ AssessmentResult BuriedUnsatisfiedHBondAssessment::Assess(const StructureContext
             const unsigned partner_roles = all_roles(partner.atom, *partner.type);
             if (((roles & hbond::DONOR) != 0U && (partner_roles & hbond::ACCEPTOR) != 0U) ||
                 ((roles & hbond::ACCEPTOR) != 0U && (partner_roles & hbond::DONOR) != 0U)) {
-                nearest = std::min(nearest, d);
+                consider(d, partner.atom);
             }
             strength = std::max(
                 {strength,
@@ -264,7 +274,7 @@ AssessmentResult BuriedUnsatisfiedHBondAssessment::Assess(const StructureContext
         finding.kind = FindingKind::ATOM;
         finding.atoms = {make_atom_ref(atom)};
         finding.observed = area;
-        if (std::isfinite(nearest)) {
+        if (nearest_atom != nullptr) {
             finding.details = {{"nearest_partner_distance", nearest}};
         }
         finding.message = residue_label(finding.atoms[0]) + " " + finding.atoms[0].atom_name +
@@ -272,6 +282,12 @@ AssessmentResult BuriedUnsatisfiedHBondAssessment::Assess(const StructureContext
                           " A^2) and makes " +
                           (highly ? "no hydrogen bond, even under relaxed criteria"
                                   : "only a weak hydrogen bond");
+        // The partner is appended after the message, which names the buried atom only.
+        if (nearest_atom != nullptr) {
+            AtomRef partner = make_atom_ref(nearest_atom);
+            partner.role = AtomRole::PARTNER;
+            finding.atoms.push_back(partner);
+        }
         result.findings.push_back(std::move(finding));
     }
 

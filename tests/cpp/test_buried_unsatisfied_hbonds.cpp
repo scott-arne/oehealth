@@ -331,6 +331,78 @@ TEST(BuriedUnsatisfiedHBondAssessment, CrambinPinned) {
     EXPECT_EQ(nearest, (std::vector<std::string>{"3.47", "3.53", "none", "3.50", "3.32"}));
 }
 
+TEST(BuriedUnsatisfiedHBondAssessment, CrambinPartnersSitAtTheNearestDistance) {
+    OEChem::OEGraphMol mol;
+    read_crambin(mol);
+    const AssessmentResult result = assess(mol);
+    ASSERT_EQ(result.findings.size(), 5U);
+    std::vector<std::string> partners;
+    for (const Finding& finding : result.findings) {
+        EXPECT_EQ(finding.kind, FindingKind::ATOM);
+        ASSERT_FALSE(finding.atoms.empty());
+        EXPECT_EQ(finding.atoms[0].role, AtomRole::SUBJECT);
+        if (finding.details.empty()) {
+            EXPECT_EQ(finding.atoms.size(), 1U);
+            partners.push_back("none");
+            continue;
+        }
+        ASSERT_EQ(finding.atoms.size(), 2U);
+        const AtomRef& partner = finding.atoms[1];
+        EXPECT_EQ(partner.role, AtomRole::PARTNER);
+        const auto a = coords(mol, mol.GetAtom(OEChem::OEHasAtomIdx(finding.atoms[0].atom_idx)));
+        const auto b = coords(mol, mol.GetAtom(OEChem::OEHasAtomIdx(partner.atom_idx)));
+        const double d = std::sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) +
+                                   (a[2] - b[2]) * (a[2] - b[2]));
+        EXPECT_NEAR(d, finding.details[0].value, 1e-9);
+        partners.push_back(residue_label(partner) + " " + partner.atom_name);
+    }
+    // THR 39 N has no candidate within 3.9 A, so it lists no partner.
+    EXPECT_EQ(partners, (std::vector<std::string>{"A CYS 4 O", "A SER 6 O", "none", "A ASN 46 N",
+                                                  "A CYS 4 O"}));
+}
+
+TEST(BuriedUnsatisfiedHBondAssessment, WeakPartnerIsListed) {
+    Carbonyl carbonyl;
+    OEChem::OEAtomBase* water = carbonyl.AddWater(3.7);
+    const AssessmentResult result = assess(carbonyl.mol, everything_buried());
+    ASSERT_EQ(result.findings.size(), 1U);
+    const Finding& finding = result.findings[0];
+    EXPECT_EQ(finding.kind, FindingKind::ATOM);
+    ASSERT_EQ(finding.atoms.size(), 2U);
+    EXPECT_EQ(finding.atoms[0].atom_idx, carbonyl.oxygen->GetIdx());
+    EXPECT_EQ(finding.atoms[0].role, AtomRole::SUBJECT);
+    EXPECT_EQ(finding.atoms[1].atom_idx, water->GetIdx());
+    EXPECT_EQ(finding.atoms[1].role, AtomRole::PARTNER);
+    EXPECT_EQ(finding.atoms[1].residue_name, "HOH");
+}
+
+TEST(BuriedUnsatisfiedHBondAssessment, MetalOutOfReachIsThePartner) {
+    Carbonyl carbonyl;
+    OEChem::OEAtomBase* zinc = add(carbonyl.mol, OEChem::OEElemNo::Zn, "ZN", "ZN", 2, {3.5, 0, 0});
+    const AssessmentResult result = assess(carbonyl.mol, everything_buried());
+    ASSERT_EQ(result.findings.size(), 1U);
+    ASSERT_EQ(result.findings[0].atoms.size(), 2U);
+    EXPECT_EQ(result.findings[0].atoms[1].atom_idx, zinc->GetIdx());
+    EXPECT_EQ(result.findings[0].atoms[1].role, AtomRole::PARTNER);
+}
+
+TEST(BuriedUnsatisfiedHBondAssessment, TiedPartnersGoToTheLowerAtomIndex) {
+    // Two waters 3.7 A from the O, along +y and +x: neither is a standard bond.
+    for (const bool y_first : {true, false}) {
+        SCOPED_TRACE(y_first ? "y first" : "x first");
+        Carbonyl carbonyl;
+        const Vec first_xyz = y_first ? Vec{0, 3.7, 0} : Vec{3.7, 0, 0};
+        const Vec second_xyz = y_first ? Vec{3.7, 0, 0} : Vec{0, 3.7, 0};
+        OEChem::OEAtomBase* first =
+            add(carbonyl.mol, OEChem::OEElemNo::O, "O", "HOH", 2, first_xyz);
+        add(carbonyl.mol, OEChem::OEElemNo::O, "O", "HOH", 3, second_xyz);
+        const AssessmentResult result = assess(carbonyl.mol, everything_buried());
+        ASSERT_EQ(result.findings.size(), 1U);
+        ASSERT_EQ(result.findings[0].atoms.size(), 2U);
+        EXPECT_EQ(result.findings[0].atoms[1].atom_idx, first->GetIdx());
+    }
+}
+
 TEST(BuriedUnsatisfiedHBondAssessment, ZeroMaxBuriedSasaBuriesOnlyFullyCoveredAtoms) {
     OEChem::OEGraphMol mol;
     read_crambin(mol);

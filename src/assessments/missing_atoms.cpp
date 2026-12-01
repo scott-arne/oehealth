@@ -59,6 +59,7 @@ AssessmentResult MissingAtomAssessment::Assess(const StructureContext& ctx) cons
         AtomRef first = make_atom_ref(residue.atoms.front());
         first.role = AtomRole::CONTEXT;
         finding.atoms.push_back(first);
+        finding.missing_atom_names = missing;
         finding.observed = static_cast<double>(expected.size() - missing.size());
         finding.expected = static_cast<double>(expected.size());
         finding.deviation = static_cast<double>(missing.size());

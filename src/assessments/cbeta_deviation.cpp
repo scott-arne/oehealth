@@ -69,6 +69,7 @@ AssessmentResult CbetaDeviationAssessment::Assess(const StructureContext& ctx) c
         finding.kind = FindingKind::ATOM;
         finding.atoms = {make_atom_ref(alpha), make_atom_ref(beta)};
         finding.atoms[0].role = AtomRole::CONTEXT;
+        finding.points = {{"ideal_cb", ideal[0], ideal[1], ideal[2]}};
         finding.deviation = deviation;
         // With CB on the line through CA and the ideal point (CB on top of CA,
         // say) the dihedral is undefined: report the deviation without it

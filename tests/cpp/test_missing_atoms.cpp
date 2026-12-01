@@ -55,6 +55,9 @@ TEST(MissingAtomAssessment, DeletedSideChainGivesOneFinding) {
     EXPECT_EQ(finding.atoms[0].residue_number, 44);
     EXPECT_EQ(finding.kind, FindingKind::RESIDUE);
     EXPECT_EQ(finding.atoms[0].role, AtomRole::CONTEXT);
+    EXPECT_EQ(finding.missing_atom_names,
+              (std::vector<std::string>{"CD1", "CE1", "CD2", "CE2", "CZ", "OH"}));
+    EXPECT_TRUE(finding.points.empty());
     EXPECT_EQ(finding.observed, 6.0);
     EXPECT_EQ(finding.expected, 12.0);
     EXPECT_EQ(finding.deviation, 6.0);
@@ -68,6 +71,19 @@ TEST(MissingAtomAssessment, DeletedSideChainGivesOneFinding) {
     ASSERT_EQ(listed.findings.size(), 1U);
     EXPECT_EQ(listed.findings[0].severity, Severity::INFO);
     EXPECT_EQ(listed.status, Status::PASS);
+}
+
+TEST(MissingAtomAssessment, MissingNamesFollowTheMessage) {
+    OEChem::OEGraphMol mol;
+    read_crambin(mol);
+    for (const char* name : {"CZ", "NH1", "NH2"}) {
+        delete_atom(mol, 10, name);
+    }
+    const AssessmentResult result = MissingAtomAssessment().Run(mol);
+    ASSERT_EQ(result.findings.size(), 1U);
+    EXPECT_EQ(result.findings[0].message, "A ARG 10 missing CZ, NH1, NH2");
+    EXPECT_EQ(result.findings[0].missing_atom_names,
+              (std::vector<std::string>{"CZ", "NH1", "NH2"}));
 }
 
 TEST(MissingAtomAssessment, HydrogensAndUnknownNamesAreIgnored) {

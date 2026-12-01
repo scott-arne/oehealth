@@ -145,6 +145,13 @@ TEST(CbetaDeviationAssessment, StretchedCbetaIsAnOutlier) {
     EXPECT_EQ(finding.atoms[1].atom_name, "CB");
     EXPECT_EQ(finding.kind, FindingKind::ATOM);
     EXPECT_EQ(roles_of(finding), (std::vector<AtomRole>{AtomRole::CONTEXT, AtomRole::SUBJECT}));
+    ASSERT_EQ(finding.points.size(), 1U);
+    EXPECT_EQ(finding.points[0].name, "ideal_cb");
+    const std::array<double, 3> cb_xyz = coords(mol, cb);
+    const double dx = finding.points[0].x - cb_xyz[0];
+    const double dy = finding.points[0].y - cb_xyz[1];
+    const double dz = finding.points[0].z - cb_xyz[2];
+    EXPECT_NEAR(std::sqrt(dx * dx + dy * dy + dz * dz), finding.deviation, 1e-9);
     EXPECT_GE(finding.deviation, 0.25);
     EXPECT_EQ(finding.message, "A ALA 45 CB deviates " + format_fixed(finding.deviation, 3) +
                                    " A from its ideal position");
