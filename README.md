@@ -225,6 +225,73 @@ registers nothing and `_oehealth.pyd` does not sit beside the DLLs;
 `CMakeLists.txt` pins cmake-openeye to the commit of its `v1.3.0` tag rather
 than the tag itself, because a lightweight tag can be moved.
 
+### Locating findings
+
+Every finding says what it refers to and why each atom is listed.
+`finding.kind` is one of `FindingKind_ATOM`, `BOND`, `ANGLE`, `TORSION`,
+`CONTACT`, `LINK`, `GROUP` and `RESIDUE`. Each atom reference has a `role`:
+`AtomRole_SUBJECT` for an atom at fault, `AtomRole_CONTEXT` for an atom that
+locates the problem without being at fault (N, C and CB of an inverted CA, the
+CA of a deviating CB, the first atom of a residue with missing atoms), and
+`AtomRole_PARTNER` for the nearest candidate partner of a buried unsatisfied
+atom. Atom references also carry `alt_loc`; `missing_atoms` findings list the
+absent names in `missing_atom_names`, and `cbeta_deviation` findings give the
+ideal CB position as the point `ideal_cb` in `points`. The JSON report
+(schema version 2) has the same fields.
+
+`FindingIndex` collects the findings of a result tree and looks them up by
+location:
+
+```python
+index = oehealth.FindingIndex(result)
+for located in index.ForResidue("A", 45):
+    print(located.assessment, located.finding.message)
+worst_atoms = index.AtomSeverities()      # one entry per subject atom
+worst_residues = index.ResidueSeverities()
+```
+
+`annotate_molecule` writes each atom's worst severity onto the molecule the
+result came from: 0 for an atom that is the subject of no finding, else 1, 2 or
+3 for INFO, WARNING or ERROR. The code goes to the B-factor and to the generic
+data tags `oehealth_severity` (an integer) and `oehealth_codes` (the finding
+codes, comma-separated). `AnnotationOptions` turns either off, or with
+`by_residue` gives every atom its residue's worst severity. Every atom the
+result names is checked against the molecule first, and a mismatch raises
+`ValueError` without writing anything.
+
+```python
+oehealth.annotate_molecule(mol, result)
+oechem.OEWriteMolecule(oechem.oemolostream("annotated.pdb"), mol)
+```
+
+In PyMOL, `spectrum b, blue_white_red, minimum=0, maximum=3` colours the
+written file by severity. The generic data tags are visible to
+`openeye.oechem` only when oehealth is linked against the shared OpenEye
+libraries, as the wheels are; a build with static OpenEye libraries keeps its
+own tag table, and only the B-factors are visible from Python.
+
+The optional `oehealth.view` module draws findings in cnotebook's 3D viewer
+and in OEDepict depictions. It needs cnotebook, which the `view` extra
+installs:
+
+```bash
+pip install "oehealth[view]"
+```
+
+```python
+from oehealth import view
+
+view.show_3d(mol, result)                  # C3D viewer, coloured by severity
+view.depict_2d(ligand, ligand_result)      # OE2DMolDisplay with highlights
+view.depict_2d(complex_mol, result, residue=("A", 201))
+```
+
+`show_3d` colours subject atoms by severity (`view.SEVERITY_COLORS`), joins
+contacts, chain breaks and buried atoms with their partners by a dashed
+distance, labels residue findings, and shows named points as small spheres.
+`depict_2d` depicts a small molecule, or one residue of a complex, and
+highlights the bonds and atoms its findings name.
+
 The `OEGraphMol` object passes directly from Python to C++ via cross-runtime
 SWIG typemaps. No SMILES round-trip or manual pointer handling is needed.
 
@@ -237,7 +304,7 @@ oehealth/
     vrzn.toml                       # Version locations for vrzn
     include/oehealth/
         oehealth.h                  # Version macros; includes all headers
-        result.h, context.h, assessment.h, suite.h, json.h
+        result.h, context.h, assessment.h, suite.h, json.h, index.h
         assessments/                # One header per assessment
     src/
         *.cpp                       # Framework implementation
@@ -255,6 +322,7 @@ oehealth/
         pyproject.toml              # Setuptools config for editable installs
         oehealth/
             __init__.py             # Python package (imports, compat layer)
+            view.py                 # Optional 3D and 2D drawing (oehealth[view])
     scripts/
         build_python.py             # Build distributable wheels
         generate_engh_huber.py      # Regenerate src/data/engh_huber_2001.cpp
