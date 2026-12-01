@@ -1,4 +1,4 @@
-"""Draw oehealth findings in cnotebook's 3D viewer.
+"""Draw oehealth findings in cnotebook's 3D viewer and in 2D depictions.
 
 Install the optional dependencies with ``pip install "oehealth[view]"``.
 """
@@ -19,11 +19,11 @@ except ImportError as error:
         'oehealth.view needs cnotebook; install it with: pip install "oehealth[view]"'
     ) from error
 
-from openeye import oechem
+from openeye import oechem, oedepict
 
 import oehealth
 
-__all__ = ["SEVERITY_COLORS", "show_3d"]
+__all__ = ["SEVERITY_COLORS", "depict_2d", "show_3d"]
 
 SEVERITY_COLORS: dict[int, str] = {
     oehealth.Severity_INFO: "#4C78A8",
@@ -288,3 +288,104 @@ def show_3d(
     if referenced:
         viewer.zoom_to(_selection(entry, referenced))
     return viewer
+
+
+def _subset(
+    mol: oechem.OEMolBase, residue: tuple[str, int] | tuple[str, int, str] | None
+) -> tuple[oechem.OEGraphMol, dict[int, oechem.OEAtomBase]]:
+    """Return a copy of mol, or of one residue, and a map from atom index in mol
+    to the copied atom.
+    """
+    if residue is None:
+        if oechem.OECount(mol, oechem.OEIsStandardAminoAcid()) > 0:
+            raise ValueError(
+                "mol contains amino-acid residues; pass residue=(chain_id, residue_number) "
+                "to depict one residue"
+            )
+        key = None
+    else:
+        key = (residue[0], residue[1], residue[2] if len(residue) == 3 else "")
+    depicted = oechem.OEGraphMol(mol)
+    atom_of: dict[int, oechem.OEAtomBase] = {}
+    # A copy keeps the atom order of mol, so positions pair the atoms up.
+    for atom, copied in zip(list(mol.GetAtoms()), list(depicted.GetAtoms()), strict=True):
+        if key is None or _residue_key_of(atom) == key:
+            atom_of[atom.GetIdx()] = copied
+        else:
+            depicted.DeleteAtom(copied)
+    if not atom_of:
+        raise ValueError(f"no residue {residue!r} in mol")
+    return depicted, atom_of
+
+
+def _color(severity: int) -> oechem.OEColor:
+    hex_color = SEVERITY_COLORS[severity].lstrip("#")
+    red, green, blue = (int(hex_color[i : i + 2], 16) for i in (0, 2, 4))
+    return oechem.OEColor(red, green, blue)
+
+
+def depict_2d(
+    mol: oechem.OEMolBase,
+    result: oehealth.AssessmentResult,
+    *,
+    residue: tuple[str, int] | tuple[str, int, str] | None = None,
+    min_severity: int = oehealth.Severity_INFO,
+    width: float = 400,
+    height: float = 300,
+) -> oedepict.OE2DMolDisplay:
+    """Depict a small molecule, or one residue of a complex, with its findings.
+
+    Bond findings highlight their bond, group findings their atoms and the bonds
+    between them, and atom findings their atom, each in its severity's colour
+    (worst on top). A finding is drawn when all of its subject atoms are
+    depicted. The molecule is not changed.
+
+    :param mol: The molecule the result was computed on.
+    :param result: An assessment or suite result.
+    :param residue: ``(chain_id, residue_number)`` or
+        ``(chain_id, residue_number, insert_code)`` of the residue to depict;
+        required when mol contains amino-acid residues.
+    :param min_severity: Draw only findings at or above this severity.
+    :param width: Image width.
+    :param height: Image height.
+    :returns: The display, ready for ``oedepict.OERenderMolecule``.
+    :raises ValueError: If mol contains amino-acid residues and no residue is
+        given, or the residue is not in mol.
+    """
+    depicted, atom_of = _subset(mol, residue)
+    oedepict.OEPrepareDepiction(depicted)
+    opts = oedepict.OE2DMolDisplayOptions(width, height, oedepict.OEScale_AutoScale)
+    display = oedepict.OE2DMolDisplay(depicted, opts)
+    # The display refers to the molecule rather than copying it, and rendering a
+    # display whose molecule was collected hangs, so the display keeps it alive.
+    display._oehealth_molecule = depicted
+    findings = _findings(result, min_severity)
+    for severity in _SEVERITY_ORDER:
+        for finding in findings:
+            if finding.severity != severity:
+                continue
+            subjects = [ref for ref in finding.atoms if ref.role == oehealth.AtomRole_SUBJECT]
+            if not subjects or any(ref.atom_idx not in atom_of for ref in subjects):
+                continue
+            atoms = [atom_of[ref.atom_idx] for ref in subjects]
+            highlight = oechem.OEAtomBondSet()
+            if finding.kind == oehealth.FindingKind_BOND and len(atoms) == 2:
+                bond = depicted.GetBond(atoms[0], atoms[1])
+                if bond is not None:
+                    highlight.AddBond(bond)
+                    highlight.AddAtoms(atoms)
+            elif finding.kind == oehealth.FindingKind_GROUP:
+                highlight.AddAtoms(atoms)
+                for i, first in enumerate(atoms):
+                    for second in atoms[i + 1 :]:
+                        bond = depicted.GetBond(first, second)
+                        if bond is not None:
+                            highlight.AddBond(bond)
+            elif finding.kind == oehealth.FindingKind_ATOM:
+                highlight.AddAtom(atoms[0])
+            else:
+                continue
+            oedepict.OEAddHighlighting(
+                display, _color(severity), oedepict.OEHighlightStyle_BallAndStick, highlight
+            )
+    return display

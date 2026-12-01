@@ -9,7 +9,7 @@ import pytest
 
 pytest.importorskip("cnotebook")
 
-from openeye import oechem
+from openeye import oechem, oedepict
 
 import oehealth
 from oehealth import view
@@ -68,6 +68,12 @@ def operations(viewer, op):
 
 def serials(selection):
     return {int(number) for number in INDEX.findall(selection)}
+
+
+def svg(display):
+    image = oedepict.OEImage(display.GetWidth(), display.GetHeight())
+    oedepict.OERenderMolecule(image, display)
+    return oedepict.OEWriteImageToString("svg", image).decode().lower()
 
 
 def distorted_imatinib():
@@ -302,6 +308,41 @@ class TestEntryNames:
         with pytest.raises(ValueError, match="already added"):
             view.show_3d(crambin, oehealth.AssessmentResult(), viewer=viewer, name=second)
         assert len(viewer._molecules) == count
+
+
+class TestDepict2d:
+    """depict_2d highlights findings on a small molecule or one residue."""
+
+    def test_stretched_bonds_are_highlighted(self):
+        mol = distorted_imatinib()
+        result = oehealth.make_ligand_geometry_suite().Run(mol)
+        drawing = svg(view.depict_2d(mol, result))
+        assert view.SEVERITY_COLORS[oehealth.Severity_ERROR].lower() in drawing
+        assert mol.GetDimension() == 3  # the caller's molecule keeps its coordinates
+        plain = svg(view.depict_2d(mol, oehealth.AssessmentResult()))
+        assert view.SEVERITY_COLORS[oehealth.Severity_ERROR].lower() not in plain
+
+    def test_residue_of_a_complex(self):
+        mol = read("1IEP.pdb")
+        # Move the first atom of STI A 201, C1, so that two of its bonds are outliers.
+        atom = next(
+            atom
+            for atom in mol.GetAtoms()
+            if oechem.OEAtomGetResidue(atom).GetName().strip() == "STI"
+            and oechem.OEAtomGetResidue(atom).GetChainID() == "A"
+        )
+        x, y, z = mol.GetCoords(atom)
+        mol.SetCoords(atom, oechem.OEFloatArray([x + 0.5, y, z]))
+        result = oehealth.make_ligand_geometry_suite().Run(mol)
+        error = view.SEVERITY_COLORS[oehealth.Severity_ERROR].lower()
+        assert error in svg(view.depict_2d(mol, result, residue=("A", 201)))
+        assert error not in svg(view.depict_2d(mol, result, residue=("B", 202, "")))
+
+    def test_protein_needs_a_residue(self, crambin):
+        with pytest.raises(ValueError, match="residue="):
+            view.depict_2d(crambin, oehealth.AssessmentResult())
+        with pytest.raises(ValueError, match="no residue"):
+            view.depict_2d(crambin, oehealth.AssessmentResult(), residue=("A", 999))
 
 
 def test_import_without_cnotebook_names_the_extra(monkeypatch):
