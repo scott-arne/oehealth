@@ -61,6 +61,8 @@ AssessmentResult assess_geometry_terms(const OEChem::OEMolBase& mol,
         Finding finding;
         finding.code = settings.code;
         finding.severity = severity;
+        // Two-atom terms are bonds and three-atom terms are angles, as measured above.
+        finding.kind = atoms.size() == 2 ? FindingKind::BOND : FindingKind::ANGLE;
         for (const OEChem::OEAtomBase* atom : atoms) {
             finding.atoms.push_back(make_atom_ref(atom));
         }

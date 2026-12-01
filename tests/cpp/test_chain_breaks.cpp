@@ -79,6 +79,8 @@ TEST(ChainBreakAssessment, MovedResiduesGiveOneBreak) {
     EXPECT_EQ(finding.atoms[0].atom_name, "C");
     EXPECT_EQ(finding.atoms[1].residue_number, 21);
     EXPECT_EQ(finding.atoms[1].atom_name, "N");
+    EXPECT_EQ(finding.kind, FindingKind::LINK);
+    EXPECT_EQ(roles_of(finding), (std::vector<AtomRole>{AtomRole::SUBJECT, AtomRole::SUBJECT}));
     EXPECT_NEAR(finding.observed, gap, 1e-5);
     EXPECT_EQ(finding.message, "A GLY 20 C-A THR 21 N " + format_fixed(finding.observed, 3) +
                                    " A apart (chain break)");

@@ -77,6 +77,9 @@ TEST(PeptideOmegaAssessment, CisNonProlinePeptideIsAWarning) {
     EXPECT_EQ(finding.atoms[1].atom_name, "C");
     EXPECT_EQ(finding.atoms[2].atom_name, "N");
     EXPECT_EQ(finding.atoms[3].atom_name, "CA");
+    EXPECT_EQ(finding.kind, FindingKind::TORSION);
+    EXPECT_EQ(roles_of(finding), (std::vector<AtomRole>{AtomRole::SUBJECT, AtomRole::SUBJECT,
+                                                        AtomRole::SUBJECT, AtomRole::SUBJECT}));
     EXPECT_NEAR(finding.observed, 0.0, 0.01);
     EXPECT_EQ(finding.message.rfind("A TYR 44 CA-C-A ALA 45 N-CA omega ", 0), 0U)
         << finding.message;

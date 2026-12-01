@@ -133,6 +133,7 @@ AssessmentResult RamachandranAssessment::Assess(const StructureContext& ctx) con
             Finding finding;
             finding.code = "ramachandran_outlier";
             finding.severity = Severity::WARNING;
+            finding.kind = FindingKind::RESIDUE;
             for (const char* name : {"N", "CA", "C"}) {
                 if (const OEChem::OEAtomBase* atom = residue.FindAtom(name)) {
                     finding.atoms.push_back(make_atom_ref(atom));

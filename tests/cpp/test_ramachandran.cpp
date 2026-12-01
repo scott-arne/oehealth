@@ -145,6 +145,9 @@ TEST(RamachandranAssessment, DisallowedTorsionsGiveOneOutlier) {
     EXPECT_EQ(finding.atoms[0].atom_name, "N");
     EXPECT_EQ(finding.atoms[1].atom_name, "CA");
     EXPECT_EQ(finding.atoms[2].atom_name, "C");
+    EXPECT_EQ(finding.kind, FindingKind::RESIDUE);
+    EXPECT_EQ(roles_of(finding),
+              (std::vector<AtomRole>{AtomRole::SUBJECT, AtomRole::SUBJECT, AtomRole::SUBJECT}));
     EXPECT_EQ(finding.atoms[1].residue_number, 44);
     ASSERT_EQ(finding.details.size(), 4U);
     EXPECT_EQ(finding.details[0].name, "phi");

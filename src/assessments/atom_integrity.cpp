@@ -225,6 +225,7 @@ AssessmentResult AtomIntegrityAssessment::Assess(const StructureContext& ctx) co
         Finding finding;
         finding.code = "nonfinite_coordinates";
         finding.severity = Severity::ERROR;
+        finding.kind = FindingKind::ATOM;
         finding.atoms = {make_atom_ref(atom)};
         finding.message = atom_path(finding.atoms) + " has non-finite coordinates";
         result.findings.push_back(std::move(finding));
@@ -233,6 +234,7 @@ AssessmentResult AtomIntegrityAssessment::Assess(const StructureContext& ctx) co
         Finding finding;
         finding.code = "duplicate_atom_name";
         finding.severity = Severity::ERROR;
+        finding.kind = FindingKind::GROUP;
         finding.atoms = atom_refs(group.atoms);
         finding.observed = group.observed;
         finding.message = residue_label(finding.atoms.front()) + " has " +
@@ -247,6 +249,7 @@ AssessmentResult AtomIntegrityAssessment::Assess(const StructureContext& ctx) co
         Finding finding;
         finding.code = "coincident_atoms";
         finding.severity = Severity::ERROR;
+        finding.kind = FindingKind::GROUP;
         finding.atoms = atom_refs(group.atoms);
         finding.observed = group.observed;
         finding.message = atom_path(finding.atoms) + " within " + format_fixed(cutoff, 3) +

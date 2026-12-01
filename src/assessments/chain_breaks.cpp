@@ -60,6 +60,7 @@ AssessmentResult ChainBreakAssessment::Assess(const StructureContext& ctx) const
         Finding finding;
         finding.code = "chain_break";
         finding.severity = options_.finding_severity;
+        finding.kind = FindingKind::LINK;
         finding.atoms = {make_atom_ref(carbon), make_atom_ref(nitrogen)};
         finding.observed = gap;
         finding.message =

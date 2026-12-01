@@ -9,6 +9,7 @@
 #include <cmath>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 namespace OEHEALTH::test {
 
@@ -186,6 +187,15 @@ inline bool mentions_atom(const Finding& finding, const OEChem::OEAtomBase* atom
         }
     }
     return false;
+}
+
+/// Return the roles of a finding's atoms, in order.
+inline std::vector<AtomRole> roles_of(const Finding& finding) {
+    std::vector<AtomRole> roles;
+    for (const AtomRef& ref : finding.atoms) {
+        roles.push_back(ref.role);
+    }
+    return roles;
 }
 
 } // namespace OEHEALTH::test

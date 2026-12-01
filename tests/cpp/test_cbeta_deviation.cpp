@@ -143,6 +143,8 @@ TEST(CbetaDeviationAssessment, StretchedCbetaIsAnOutlier) {
     ASSERT_EQ(finding.atoms.size(), 2U);
     EXPECT_EQ(finding.atoms[0].atom_name, "CA");
     EXPECT_EQ(finding.atoms[1].atom_name, "CB");
+    EXPECT_EQ(finding.kind, FindingKind::ATOM);
+    EXPECT_EQ(roles_of(finding), (std::vector<AtomRole>{AtomRole::CONTEXT, AtomRole::SUBJECT}));
     EXPECT_GE(finding.deviation, 0.25);
     EXPECT_EQ(finding.message, "A ALA 45 CB deviates " + format_fixed(finding.deviation, 3) +
                                    " A from its ideal position");

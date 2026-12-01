@@ -78,6 +78,7 @@ AssessmentResult LigandPlanarityAssessment::Assess(const StructureContext& ctx) 
         finding.severity = meets_threshold(fit.max_distance, options_.error_distance)
                                ? Severity::ERROR
                                : Severity::WARNING;
+        finding.kind = FindingKind::GROUP;
         for (const OEChem::OEAtomBase* atom : group.members) {
             finding.atoms.push_back(make_atom_ref(atom));
         }

@@ -88,6 +88,7 @@ AssessmentResult PeptideOmegaAssessment::Assess(const StructureContext& ctx) con
         } else {
             continue;
         }
+        finding.kind = FindingKind::TORSION;
         finding.atoms = {make_atom_ref(alpha_i), make_atom_ref(carbon), make_atom_ref(nitrogen),
                          make_atom_ref(alpha_j)};
         finding.observed = omega;

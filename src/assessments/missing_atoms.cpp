@@ -55,7 +55,9 @@ AssessmentResult MissingAtomAssessment::Assess(const StructureContext& ctx) cons
         Finding finding;
         finding.code = "missing_atoms";
         finding.severity = options_.finding_severity;
-        const AtomRef first = make_atom_ref(residue.atoms.front());
+        finding.kind = FindingKind::RESIDUE;
+        AtomRef first = make_atom_ref(residue.atoms.front());
+        first.role = AtomRole::CONTEXT;
         finding.atoms.push_back(first);
         finding.observed = static_cast<double>(expected.size() - missing.size());
         finding.expected = static_cast<double>(expected.size());

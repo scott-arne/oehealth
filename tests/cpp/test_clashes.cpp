@@ -92,6 +92,8 @@ TEST(ClashAssessment, UnbondedCarbonsTwoAngstromsApartAreAnError) {
     EXPECT_EQ(clash.code, "clash");
     EXPECT_EQ(clash.severity, Severity::ERROR);
     EXPECT_EQ(clash.atoms.size(), 2U);
+    EXPECT_EQ(clash.kind, FindingKind::CONTACT);
+    EXPECT_EQ(roles_of(clash), (std::vector<AtomRole>{AtomRole::SUBJECT, AtomRole::SUBJECT}));
     EXPECT_NEAR(clash.observed, 2.0, 1e-9);
     EXPECT_NEAR(clash.expected, 3.4, 1e-9);
     EXPECT_NEAR(clash.deviation, 1.4, 1e-9);

@@ -50,8 +50,13 @@ AssessmentResult CaChiralityAssessment::Assess(const StructureContext& ctx) cons
         Finding finding;
         finding.code = "ca_chirality_inverted";
         finding.severity = Severity::ERROR;
+        finding.kind = FindingKind::ATOM;
         finding.atoms = {make_atom_ref(nitrogen), make_atom_ref(alpha), make_atom_ref(carbon),
                          make_atom_ref(beta)};
+        // CA is the inverted centre; N, C and CB only define its chiral volume.
+        finding.atoms[0].role = AtomRole::CONTEXT;
+        finding.atoms[2].role = AtomRole::CONTEXT;
+        finding.atoms[3].role = AtomRole::CONTEXT;
         finding.observed = volume;
         finding.message = residue_label(finding.atoms[1]) + " CA chiral volume " +
                           format_fixed(volume, 2) +

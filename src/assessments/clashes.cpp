@@ -138,6 +138,7 @@ AssessmentResult ClashAssessment::Assess(const StructureContext& ctx) const {
         Finding finding;
         finding.code = "clash";
         finding.severity = clash.severity;
+        finding.kind = FindingKind::CONTACT;
         finding.atoms = {make_atom_ref(clash.first), make_atom_ref(clash.second)};
         finding.observed = clash.distance;
         finding.expected = clash.contact;

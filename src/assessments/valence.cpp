@@ -63,6 +63,7 @@ AssessmentResult ValenceAssessment::Assess(const StructureContext& ctx) const {
         Finding finding;
         finding.code = "invalid_valence";
         finding.severity = Severity::ERROR;
+        finding.kind = FindingKind::ATOM;
         finding.atoms = {make_atom_ref(atom)};
         finding.observed = static_cast<double>(atom->GetValence());
         finding.details = {

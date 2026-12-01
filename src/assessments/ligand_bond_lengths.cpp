@@ -65,6 +65,7 @@ AssessmentResult LigandBondLengthAssessment::Assess(const StructureContext& ctx)
         finding.code = "ligand_bond_length_outlier";
         finding.severity =
             meets_threshold(std::fabs(z), options_.error_z) ? Severity::ERROR : Severity::WARNING;
+        finding.kind = FindingKind::BOND;
         finding.atoms = {make_atom_ref(first), make_atom_ref(second)};
         finding.observed = observed;
         finding.expected = row.d;

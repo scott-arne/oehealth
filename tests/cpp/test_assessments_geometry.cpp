@@ -168,6 +168,8 @@ TEST(BondLengthAssessment, StretchedBondIsTheOnlyNewOutlier) {
     ASSERT_EQ(finding.atoms.size(), 2U);
     EXPECT_EQ(finding.atoms[0].atom_name, "CA");
     EXPECT_EQ(finding.atoms[1].atom_name, "CB");
+    EXPECT_EQ(finding.kind, FindingKind::BOND);
+    EXPECT_EQ(roles_of(finding), (std::vector<AtomRole>{AtomRole::SUBJECT, AtomRole::SUBJECT}));
     EXPECT_NEAR(finding.deviation, 6.0, 1e-3);
     EXPECT_NEAR(finding.expected, ALA_CA_CB, 1e-12);
     EXPECT_EQ(finding.message.rfind("A ALA 27 CA-CB", 0), 0U) << finding.message;
@@ -215,6 +217,9 @@ TEST(BondAngleAssessment, DistortedAngleIsTheOnlyNewOutlier) {
     EXPECT_EQ(finding.atoms[0].atom_name, "CA");
     EXPECT_EQ(finding.atoms[1].atom_name, "CB");
     EXPECT_EQ(finding.atoms[2].atom_name, "OG");
+    EXPECT_EQ(finding.kind, FindingKind::ANGLE);
+    EXPECT_EQ(roles_of(finding),
+              (std::vector<AtomRole>{AtomRole::SUBJECT, AtomRole::SUBJECT, AtomRole::SUBJECT}));
     EXPECT_NEAR(finding.deviation, 6.0, 1e-3);
     EXPECT_NEAR(finding.expected, SER_CA_CB_OG, 1e-12);
     EXPECT_EQ(finding.message.rfind("A SER 11 CA-CB-OG", 0), 0U) << finding.message;

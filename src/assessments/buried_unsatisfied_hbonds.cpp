@@ -261,6 +261,7 @@ AssessmentResult BuriedUnsatisfiedHBondAssessment::Assess(const StructureContext
         finding.code = highly ? "buried_highly_unsatisfied" : "buried_unsatisfied";
         finding.severity =
             highly ? options_.highly_unsatisfied_severity : options_.unsatisfied_severity;
+        finding.kind = FindingKind::ATOM;
         finding.atoms = {make_atom_ref(atom)};
         finding.observed = area;
         if (std::isfinite(nearest)) {

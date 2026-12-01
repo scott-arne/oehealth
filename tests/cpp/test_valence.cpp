@@ -41,6 +41,8 @@ TEST(ValenceAssessment, PentavalentCarbonIsReported) {
     EXPECT_EQ(finding.code, "invalid_valence");
     EXPECT_EQ(finding.severity, Severity::ERROR);
     ASSERT_EQ(finding.atoms.size(), 1U);
+    EXPECT_EQ(finding.kind, FindingKind::ATOM);
+    EXPECT_EQ(finding.atoms[0].role, AtomRole::SUBJECT);
     EXPECT_EQ(finding.observed, 5.0);
     ASSERT_EQ(finding.details.size(), 3U);
     EXPECT_EQ(finding.details[0].name, "formal_charge");

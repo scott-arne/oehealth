@@ -53,6 +53,8 @@ TEST(MissingAtomAssessment, DeletedSideChainGivesOneFinding) {
     EXPECT_EQ(finding.message, "A TYR 44 missing CD1, CE1, CD2, CE2, CZ, OH");
     ASSERT_EQ(finding.atoms.size(), 1U);
     EXPECT_EQ(finding.atoms[0].residue_number, 44);
+    EXPECT_EQ(finding.kind, FindingKind::RESIDUE);
+    EXPECT_EQ(finding.atoms[0].role, AtomRole::CONTEXT);
     EXPECT_EQ(finding.observed, 6.0);
     EXPECT_EQ(finding.expected, 12.0);
     EXPECT_EQ(finding.deviation, 6.0);

@@ -120,6 +120,8 @@ TEST(AtomIntegrityAssessment, CopiedAtomRecordIsADuplicateName) {
     EXPECT_EQ(finding.code, "duplicate_atom_name");
     EXPECT_EQ(finding.severity, Severity::ERROR);
     EXPECT_EQ(finding.atoms.size(), 2U);
+    EXPECT_EQ(finding.kind, FindingKind::GROUP);
+    EXPECT_EQ(roles_of(finding), (std::vector<AtomRole>{AtomRole::SUBJECT, AtomRole::SUBJECT}));
     EXPECT_EQ(finding.observed, 0.0);
     EXPECT_EQ(finding.message, "A ARG 10 has 2 atoms named CA (largest separation 0.000 A)");
     EXPECT_EQ(metric(result, "n_atoms_checked"), 328.0);
@@ -153,6 +155,8 @@ TEST(AtomIntegrityAssessment, AtomMovedOntoAnotherIsCoincident) {
     ASSERT_EQ(finding.atoms.size(), 2U);
     EXPECT_EQ(finding.atoms[0].atom_idx, alpha->GetIdx());
     EXPECT_EQ(finding.atoms[1].atom_idx, beta->GetIdx());
+    EXPECT_EQ(finding.kind, FindingKind::GROUP);
+    EXPECT_EQ(roles_of(finding), (std::vector<AtomRole>{AtomRole::SUBJECT, AtomRole::SUBJECT}));
     EXPECT_EQ(finding.observed, 0.0);
     EXPECT_EQ(finding.message, "A ARG 10 CA-CB within 0.500 A (closest 0.000 A)");
     EXPECT_EQ(metric(result, "n_coincident_groups"), 1.0);
@@ -226,6 +230,8 @@ TEST(AtomIntegrityAssessment, NonFiniteCoordinateIsReported) {
         EXPECT_EQ(result.findings[0].severity, Severity::ERROR);
         EXPECT_TRUE(std::isnan(result.findings[0].observed));
         EXPECT_EQ(result.findings[0].message, "A THR 21 CB has non-finite coordinates");
+        EXPECT_EQ(result.findings[0].kind, FindingKind::ATOM);
+        EXPECT_EQ(roles_of(result.findings[0]), (std::vector<AtomRole>{AtomRole::SUBJECT}));
         EXPECT_EQ(metric(result, "n_nonfinite_atoms"), 1.0);
     }
 }

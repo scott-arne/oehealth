@@ -44,6 +44,9 @@ TEST(CaChiralityAssessment, MirroredCbetaIsInverted) {
     EXPECT_EQ(finding.atoms[1].atom_name, "CA");
     EXPECT_EQ(finding.atoms[2].atom_name, "C");
     EXPECT_EQ(finding.atoms[3].atom_name, "CB");
+    EXPECT_EQ(finding.kind, FindingKind::ATOM);
+    EXPECT_EQ(roles_of(finding), (std::vector<AtomRole>{AtomRole::CONTEXT, AtomRole::SUBJECT,
+                                                        AtomRole::CONTEXT, AtomRole::CONTEXT}));
     EXPECT_EQ(finding.atoms[1].residue_number, 45);
     EXPECT_LT(finding.observed, -2.0);
     EXPECT_EQ(finding.message.rfind("A ALA 45 CA chiral volume -", 0), 0U) << finding.message;

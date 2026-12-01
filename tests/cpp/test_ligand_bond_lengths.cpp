@@ -151,6 +151,8 @@ TEST(LigandBondLengths, StretchedBondWarnsThenErrs) {
         const Finding& finding = result.findings.front();
         EXPECT_EQ(finding.severity, severity);
         EXPECT_TRUE(mentions_atom(finding, ring) && mentions_atom(finding, methyl));
+        EXPECT_EQ(finding.kind, FindingKind::BOND);
+        EXPECT_EQ(roles_of(finding), (std::vector<AtomRole>{AtomRole::SUBJECT, AtomRole::SUBJECT}));
         EXPECT_NEAR(finding.deviation, z, 1e-3); // coordinates are single precision
         EXPECT_EQ(finding.details[3].value, 129.0);
         EXPECT_EQ(result.status, severity == Severity::ERROR ? Status::FAIL : Status::WARN);

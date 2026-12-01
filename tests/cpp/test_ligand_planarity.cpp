@@ -168,6 +168,9 @@ TEST(LigandPlanarity, RingAtomOutOfPlaneWarnsThenErrs) {
         const Finding* finding = finding_for(result, ring);
         ASSERT_NE(finding, nullptr);
         EXPECT_EQ(finding->severity, severity);
+        EXPECT_EQ(finding->kind, FindingKind::GROUP);
+        EXPECT_EQ(roles_of(*finding),
+                  std::vector<AtomRole>(finding->atoms.size(), AtomRole::SUBJECT));
     }
 }
 
