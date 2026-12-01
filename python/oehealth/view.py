@@ -34,6 +34,9 @@ SEVERITY_COLORS: dict[int, str] = {
 # Severities in drawing order, so that a later (worse) colour wins on an atom.
 _SEVERITY_ORDER = (oehealth.Severity_INFO, oehealth.Severity_WARNING, oehealth.Severity_ERROR)
 
+# Five columns hold the serial of a PDB atom record.
+_MAX_PDB_ATOMS = 99_999
+
 _UNSAFE_ENTRY_CHARS = re.compile(r"[^A-Za-z0-9_.-]")
 
 # Entry names each viewer has been given by show_3d. C3D renames a repeated entry
@@ -82,8 +85,9 @@ def _pdb_records(text: str) -> dict[int, _Record]:
                     line[16:17].strip(),
                 )
             except ValueError as error:
-                # The PDB format has five columns for the serial and four for the
-                # residue number, and OEChem fills an overflowing column with "*".
+                # Second check only: show_3d rejects such a structure by atom count,
+                # because OEChem shifts the columns of a record past serial 99,999
+                # instead of filling them, and the shifted text can still parse.
                 raise ValueError(
                     "cannot locate findings in a structure of more than 99,999 atoms: "
                     f"its PDB text has an overflowing column ({line[:26]!r})"
@@ -178,6 +182,14 @@ def show_3d(
     viewer = C3D() if viewer is None else viewer
     entry = _entry_name(name, mol)
     names = {entry, f"{entry}_points"}
+    # cnotebook sends PDB text, which the cartoon style needs, only for more than
+    # one standard amino-acid atom.
+    is_protein = oechem.OECount(mol, oechem.OEIsStandardAminoAcid()) > 1
+    if is_protein and mol.NumAtoms() > _MAX_PDB_ATOMS:
+        raise ValueError(
+            f"cannot locate findings in a structure of more than {_MAX_PDB_ATOMS:,} atoms: "
+            f"the PDB text sent to the viewer has no serial for atom {_MAX_PDB_ATOMS + 1:,}"
+        )
     used = _ENTRIES.setdefault(viewer, set())
     if names & used:
         raise ValueError(
@@ -275,9 +287,6 @@ def show_3d(
             stacklevel=2,
         )
 
-    # cnotebook sends PDB text, which the cartoon style needs, only for more than
-    # one standard amino-acid atom.
-    is_protein = oechem.OECount(mol, oechem.OEIsStandardAminoAcid()) > 1
     if is_protein:
         viewer.add_style("cartoon", f"entry {entry}")
         residue_serials = [

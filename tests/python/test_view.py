@@ -309,7 +309,27 @@ class TestShow3d:
         specs = [operation["style"] for operation in operations(viewer, "style")]
         assert specs == [{"stick": {}}]
 
-    def test_structure_over_99999_atoms_raises_clearly(self):
+    def test_structure_over_99999_atoms_raises_before_drawing(self, crambin):
+        # OEChem shifts the PDB columns of a record past serial 99,999 instead of
+        # filling them, so the text parses without error and names the wrong atoms.
+        big = oechem.OEGraphMol()
+        while big.NumAtoms() <= 99999:
+            oechem.OEAddMols(big, crambin)
+        big.SetTitle("big")
+        for atom in big.GetAtoms():
+            residue = oechem.OEAtomGetResidue(atom)
+            residue.SetChainID(" ")
+            residue.SetExtChainID(" ")
+            oechem.OEAtomSetResidue(atom, residue)
+        viewer = view.C3D()
+        with pytest.raises(ValueError, match="99,999 atoms"):
+            view.show_3d(big, oehealth.AssessmentResult(), viewer=viewer, name="big")
+        assert viewer._molecules == []
+        # A failed call does not use up the entry name.
+        small = view.show_3d(crambin, oehealth.AssessmentResult(), viewer=viewer, name="big")
+        assert small is viewer
+
+    def test_pdb_record_with_overflowing_column_raises(self):
         line = "ATOM  " + "*****" + " " + " CA " + " " + "ALA" + " A" + "   1"
         with pytest.raises(ValueError, match="99,999 atoms"):
             view._pdb_records(line + "\n")
