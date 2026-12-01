@@ -1,0 +1,8 @@
+# Tests compare these files byte for byte with generator output, which uses LF,
+# so a CRLF checkout (the Windows default) must not rewrite them.
+src/data/allen_1987_organic_bonds.csv text eol=lf
+src/data/allen_1987.cpp text eol=lf
+src/data/engh_huber_2001.cpp text eol=lf
+tests/cpp/allen_1987_examples.h text eol=lf
+tests/data/allen_1987_excerpt.csv text eol=lf
+tests/data/standard_geometry_excerpt.cif text eol=lf
