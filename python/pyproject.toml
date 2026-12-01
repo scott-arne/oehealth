@@ -10,5 +10,8 @@ dependencies = [
     "openeye-toolkits>=2026.1",
 ]
 
+[project.optional-dependencies]
+view = ["cnotebook>=4.0"]
+
 [tool.setuptools]
 packages = ["oehealth"]

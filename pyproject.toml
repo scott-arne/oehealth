@@ -26,6 +26,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=7.0", "vrzn>=0.1.0"]
+view = ["cnotebook>=4.0"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests/python"]
@@ -144,6 +145,11 @@ warn_redundant_casts = true
 module = ["oehealth.oehealth", "oehealth._build_info", "openeye", "openeye.*"]
 ignore_missing_imports = true
 follow_imports = "skip"
+
+# cnotebook ships type information but is installed only with the view extra.
+[[tool.mypy.overrides]]
+module = ["cnotebook", "cnotebook.*"]
+ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
 module = ["generate_engh_huber", "test_generate_engh_huber", "check_allen_1987", "test_allen_table", "generate_allen_1987", "test_generate_allen_1987"]
