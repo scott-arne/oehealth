@@ -52,3 +52,33 @@ cnotebook, for molecules added to C3D), then drop the exclusion from
 `show_3d` and extend its alternate-location test to conformer B.
 
 Source: [docs/hyperpowers/specs/2026-11-30-finding-locations-design.md](docs/hyperpowers/specs/2026-11-30-finding-locations-design.md), docs/hyperpowers/plans/2026-11-30-finding-locations.md, decision 7 correction
+
+# 2026-11-30: check which bonds depict_2d highlights
+
+The `TestDepict2d` tests in `tests/python/test_view.py` only check that the
+ERROR colour appears somewhere in the SVG. A highlight on the wrong bond, or a
+wrong atom mapping inside residue A 201, would still pass. Assert which bonds
+and atoms carry each colour, for example by matching the highlighted bond
+coordinates in the SVG against the stretched C1-C2 and C1-C6 bonds.
+
+Source: [docs/hyperpowers/specs/2026-11-30-finding-locations-design.md](docs/hyperpowers/specs/2026-11-30-finding-locations-design.md), docs/hyperpowers/plans/2026-11-30-finding-locations.md, Task 8
+
+# 2026-11-30: ruff format drift in older Python files
+
+`ruff format --check` fails on the template code at the top of
+`python/oehealth/__init__.py` (lines up to about 583: quote style and line
+wrapping) and on `tests/python/test_dll_directory.py`. Both failed before the
+finding-locations work, whose own lines are formatted. Reformat both in a
+separate commit so the check holds across the package.
+
+Source: [docs/hyperpowers/specs/2026-11-30-finding-locations-design.md](docs/hyperpowers/specs/2026-11-30-finding-locations-design.md), docs/hyperpowers/plans/2026-11-30-finding-locations.md, Task 6
+
+# 2026-11-30: show_3d reserves an entry name before adding the molecule
+
+`show_3d` in `python/oehealth/view.py` records the entry name for a viewer
+before `add_molecule` runs. If converting or adding the molecule raises, the
+name stays reserved, and a retry with the same `name` on the same viewer
+reports that it was already added. Record the name only after `add_molecule`
+succeeds, or remove it when the add fails.
+
+Source: [docs/hyperpowers/specs/2026-11-30-finding-locations-design.md](docs/hyperpowers/specs/2026-11-30-finding-locations-design.md), docs/hyperpowers/plans/2026-11-30-finding-locations.md, Task 7
