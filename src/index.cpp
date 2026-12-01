@@ -225,10 +225,12 @@ void annotate_molecule(OEChem::OEMolBase& mol, const AssessmentResult& result,
             OEChem::OEAtomSetResidue(atom, residue);
         }
         if (options.write_data) {
+            // OEChem refuses a write whose type differs from the tag's current
+            // type, so delete first to guarantee that the old value is replaced.
+            atom->DeleteData(severity_tag);
+            atom->DeleteData(codes_tag);
             atom->SetIntData(severity_tag, code);
-            if (code == 0) {
-                atom->DeleteData(codes_tag);
-            } else {
+            if (code != 0) {
                 atom->SetStringData(codes_tag, join(codes));
             }
         }

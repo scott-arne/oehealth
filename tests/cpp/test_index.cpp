@@ -349,6 +349,19 @@ TEST(AnnotateMolecule, AnnotatingAgainReplacesTags) {
     EXPECT_FALSE(has_codes(find_atom(mol, 10, "CA")));
 }
 
+TEST(AnnotateMolecule, ReplacesTagsHoldingTheWrongType) {
+    OEChem::OEGraphMol mol;
+    read_crambin(mol);
+    const AssessmentResult result = make_protein_health_suite()->Run(mol);
+    OEChem::OEAtomBase* ala45_n = find_atom(mol, 45, "N");
+    // OEChem refuses a write whose type differs from the tag's existing type.
+    ala45_n->SetStringData(OESystem::OEGetTag("oehealth_severity"), "stale");
+    ala45_n->SetIntData(OESystem::OEGetTag("oehealth_codes"), 7);
+    annotate_molecule(mol, result);
+    EXPECT_EQ(severity_tag_of(ala45_n), 2);
+    EXPECT_EQ(codes_tag_of(ala45_n), "bond_angle_outlier,buried_highly_unsatisfied");
+}
+
 TEST(AnnotateMolecule, NoFindingsGivesZeroEverywhere) {
     OEChem::OEGraphMol mol;
     read_crambin(mol);
