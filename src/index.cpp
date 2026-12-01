@@ -1,7 +1,11 @@
 #include "oehealth/index.h"
 
+#include "common.h"
+
 #include <algorithm>
 #include <map>
+#include <set>
+#include <stdexcept>
 #include <string>
 #include <tuple>
 #include <utility>
@@ -39,6 +43,57 @@ std::map<ResidueKey, AtomRef> counted_residues(const Finding& finding) {
         }
     }
     return residues;
+}
+
+/// A severity and the finding codes behind it, for one atom or one residue.
+struct Rollup {
+    Severity severity = Severity::INFO;
+    std::set<std::string> codes;
+
+    void Add(const Finding& finding) {
+        severity = codes.empty() ? finding.severity : worse(severity, finding.severity);
+        codes.insert(finding.code);
+    }
+};
+
+std::string describe(const AtomRef& ref) {
+    std::string text = "atom_idx " + std::to_string(ref.atom_idx) + " (" + atom_path({ref});
+    if (!ref.alt_loc.empty()) {
+        text += " altloc " + ref.alt_loc;
+    }
+    return text + ")";
+}
+
+void check_field(const AtomRef& ref, const char* field, const std::string& in_result,
+                 const std::string& in_mol) {
+    if (in_result != in_mol) {
+        throw std::invalid_argument("annotate_molecule: " + describe(ref) + " has " + field + " '" +
+                                    in_mol + "' in the molecule but '" + in_result +
+                                    "' in the result");
+    }
+}
+
+void check_reference(const std::vector<OEChem::OEAtomBase*>& by_idx, const AtomRef& ref) {
+    if (ref.atom_idx >= by_idx.size() || by_idx[ref.atom_idx] == nullptr) {
+        throw std::invalid_argument("annotate_molecule: " + describe(ref) +
+                                    " is not in the molecule");
+    }
+    const AtomRef actual = make_atom_ref(by_idx[ref.atom_idx]);
+    check_field(ref, "atom_name", ref.atom_name, actual.atom_name);
+    check_field(ref, "residue_name", ref.residue_name, actual.residue_name);
+    check_field(ref, "chain_id", ref.chain_id, actual.chain_id);
+    check_field(ref, "residue_number", std::to_string(ref.residue_number),
+                std::to_string(actual.residue_number));
+    check_field(ref, "insert_code", ref.insert_code, actual.insert_code);
+    check_field(ref, "alt_loc", ref.alt_loc, actual.alt_loc);
+}
+
+std::string join(const std::set<std::string>& codes) {
+    std::string text;
+    for (const std::string& code : codes) {
+        text += (text.empty() ? "" : ",") + code;
+    }
+    return text;
 }
 
 } // namespace
@@ -114,6 +169,70 @@ std::vector<ResidueSeverity> FindingIndex::ResidueSeverities() const {
         severities.push_back(entry.second);
     }
     return severities;
+}
+
+void annotate_molecule(OEChem::OEMolBase& mol, const AssessmentResult& result,
+                       const AnnotationOptions& options) {
+    std::vector<OEChem::OEAtomBase*> by_idx(mol.GetMaxAtomIdx(), nullptr);
+    for (OESystem::OEIter<OEChem::OEAtomBase> atom = mol.GetAtoms(); atom; ++atom) {
+        by_idx[atom->GetIdx()] = atom;
+    }
+    const std::vector<LocatedFinding> findings = FindingIndex(result).Findings();
+    // Every reference is checked before anything is written, so a mismatch
+    // leaves the molecule unchanged.
+    for (const LocatedFinding& located : findings) {
+        for (const AtomRef& ref : located.finding.atoms) {
+            check_reference(by_idx, ref);
+        }
+    }
+
+    std::map<unsigned int, Rollup> atom_rollups;
+    std::map<ResidueKey, Rollup> residue_rollups;
+    for (const LocatedFinding& located : findings) {
+        for (const AtomRef& atom : located.finding.atoms) {
+            if (atom.role == AtomRole::SUBJECT) {
+                atom_rollups[atom.atom_idx].Add(located.finding);
+            }
+        }
+        if (options.by_residue) {
+            for (const auto& entry : counted_residues(located.finding)) {
+                residue_rollups[entry.first].Add(located.finding);
+            }
+        }
+    }
+
+    const unsigned int severity_tag = OESystem::OEGetTag("oehealth_severity");
+    const unsigned int codes_tag = OESystem::OEGetTag("oehealth_codes");
+    for (OESystem::OEIter<OEChem::OEAtomBase> atom = mol.GetAtoms(); atom; ++atom) {
+        int code = 0;
+        std::set<std::string> codes;
+        const auto add = [&code, &codes](const Rollup& rollup) {
+            code = std::max(code, static_cast<int>(rollup.severity) + 1);
+            codes.insert(rollup.codes.begin(), rollup.codes.end());
+        };
+        if (const auto found = atom_rollups.find(atom->GetIdx()); found != atom_rollups.end()) {
+            add(found->second);
+        }
+        if (options.by_residue) {
+            const auto found = residue_rollups.find(residue_key(make_atom_ref(atom)));
+            if (found != residue_rollups.end()) {
+                add(found->second);
+            }
+        }
+        if (options.write_bfactor) {
+            OEChem::OEResidue residue = OEChem::OEAtomGetResidue(atom);
+            residue.SetBFactor(static_cast<float>(code));
+            OEChem::OEAtomSetResidue(atom, residue);
+        }
+        if (options.write_data) {
+            atom->SetIntData(severity_tag, code);
+            if (code == 0) {
+                atom->DeleteData(codes_tag);
+            } else {
+                atom->SetStringData(codes_tag, join(codes));
+            }
+        }
+    }
 }
 
 } // namespace OEHEALTH

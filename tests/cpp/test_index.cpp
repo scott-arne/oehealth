@@ -5,6 +5,7 @@
 
 #include <map>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -64,6 +65,22 @@ std::vector<unsigned int> atom_indices(const std::vector<AtomSeverity>& severiti
         indices.push_back(entry.atom.atom_idx);
     }
     return indices;
+}
+
+int severity_tag_of(const OEChem::OEAtomBase* atom) {
+    return atom->GetIntData(OESystem::OEGetTag("oehealth_severity"));
+}
+
+bool has_codes(const OEChem::OEAtomBase* atom) {
+    return atom->HasData(OESystem::OEGetTag("oehealth_codes"));
+}
+
+std::string codes_tag_of(const OEChem::OEAtomBase* atom) {
+    return atom->GetStringData(OESystem::OEGetTag("oehealth_codes"));
+}
+
+float bfactor_of(const OEChem::OEAtomBase* atom) {
+    return OEChem::OEAtomGetResidue(atom).GetBFactor();
 }
 
 std::vector<int> residue_numbers(const std::vector<ResidueSeverity>& severities) {
@@ -239,6 +256,149 @@ TEST(FindingIndex, DamagedCrambinSeveritiesIncludeTheMissingAtomsResidue) {
     for (const AtomSeverity& entry : atoms) {
         if (entry.atom.atom_idx == tyr29_n) {
             EXPECT_EQ(entry.severity, Severity::INFO);
+        }
+    }
+}
+
+TEST(AnnotateMolecule, CrambinBfactorsAndTags) {
+    OEChem::OEGraphMol mol;
+    read_crambin(mol);
+    const AssessmentResult result = make_protein_health_suite()->Run(mol);
+    annotate_molecule(mol, result);
+    const OEChem::OEAtomBase* ala45_n = find_atom(mol, 45, "N");
+    EXPECT_EQ(bfactor_of(ala45_n), 2.0F);
+    EXPECT_EQ(severity_tag_of(ala45_n), 2);
+    EXPECT_EQ(codes_tag_of(ala45_n), "bond_angle_outlier,buried_highly_unsatisfied");
+    // A partner is not at fault.
+    const OEChem::OEAtomBase* cys4_o = find_atom(mol, 4, "O");
+    EXPECT_EQ(bfactor_of(cys4_o), 0.0F);
+    EXPECT_EQ(severity_tag_of(cys4_o), 0);
+    EXPECT_FALSE(has_codes(cys4_o));
+    // Without by_residue, an atom with no finding of its own stays at 0.
+    const OEChem::OEAtomBase* ala45_c = find_atom(mol, 45, "C");
+    EXPECT_EQ(bfactor_of(ala45_c), 0.0F);
+    EXPECT_FALSE(has_codes(ala45_c));
+}
+
+TEST(AnnotateMolecule, ByResidueSpreadsSeverityAndCodes) {
+    OEChem::OEGraphMol mol;
+    read_damaged_crambin(mol);
+    const AssessmentResult result = make_protein_health_suite()->Run(mol);
+    AnnotationOptions options;
+    options.by_residue = true;
+    annotate_molecule(mol, result, options);
+    const OEChem::OEAtomBase* ala45_c = find_atom(mol, 45, "C");
+    EXPECT_EQ(bfactor_of(ala45_c), 2.0F);
+    EXPECT_EQ(codes_tag_of(ala45_c), "bond_angle_outlier,buried_highly_unsatisfied");
+    // ARG 10's only finding is missing_atoms, a RESIDUE finding with a CONTEXT atom.
+    const OEChem::OEAtomBase* arg10_ca = find_atom(mol, 10, "CA");
+    EXPECT_EQ(severity_tag_of(arg10_ca), 2);
+    EXPECT_EQ(codes_tag_of(arg10_ca), "missing_atoms");
+    // TYR 29 N is INFO itself and takes TYR 29's WARNING; both codes are listed.
+    const OEChem::OEAtomBase* tyr29_n = find_atom(mol, 29, "N");
+    EXPECT_EQ(severity_tag_of(tyr29_n), 2);
+    EXPECT_EQ(codes_tag_of(tyr29_n), "bond_angle_outlier,buried_unsatisfied");
+}
+
+TEST(AnnotateMolecule, SwitchesLimitWhatIsWritten) {
+    OEChem::OEGraphMol mol;
+    read_crambin(mol);
+    const AssessmentResult result = make_protein_health_suite()->Run(mol);
+    const OEChem::OEAtomBase* ala45_n = find_atom(mol, 45, "N");
+    const float original = bfactor_of(ala45_n);
+    ASSERT_NE(original, 2.0F);
+
+    AnnotationOptions data_only;
+    data_only.write_bfactor = false;
+    annotate_molecule(mol, result, data_only);
+    EXPECT_EQ(bfactor_of(ala45_n), original);
+    EXPECT_EQ(severity_tag_of(ala45_n), 2);
+
+    OEChem::OEGraphMol fresh;
+    read_crambin(fresh);
+    AnnotationOptions bfactor_only;
+    bfactor_only.write_data = false;
+    annotate_molecule(fresh, result, bfactor_only);
+    const OEChem::OEAtomBase* fresh_n = find_atom(fresh, 45, "N");
+    EXPECT_EQ(bfactor_of(fresh_n), 2.0F);
+    EXPECT_FALSE(fresh_n->HasData(OESystem::OEGetTag("oehealth_severity")));
+    EXPECT_FALSE(has_codes(fresh_n));
+}
+
+TEST(AnnotateMolecule, AnnotatingAgainReplacesTags) {
+    OEChem::OEGraphMol mol;
+    read_damaged_crambin(mol);
+    const AssessmentResult result = make_protein_health_suite()->Run(mol);
+    AnnotationOptions by_residue;
+    by_residue.by_residue = true;
+    annotate_molecule(mol, result, by_residue);
+    annotate_molecule(mol, result);
+    OEChem::OEGraphMol once;
+    read_damaged_crambin(once);
+    annotate_molecule(once, result);
+    for (OESystem::OEIter<OEChem::OEAtomBase> atom = once.GetAtoms(); atom; ++atom) {
+        const OEChem::OEAtomBase* twice = mol.GetAtom(OEChem::OEHasAtomIdx(atom->GetIdx()));
+        EXPECT_EQ(severity_tag_of(twice), severity_tag_of(atom)) << atom->GetIdx();
+        EXPECT_EQ(bfactor_of(twice), bfactor_of(atom)) << atom->GetIdx();
+        ASSERT_EQ(has_codes(twice), has_codes(atom)) << atom->GetIdx();
+        if (has_codes(atom)) {
+            EXPECT_EQ(codes_tag_of(twice), codes_tag_of(atom)) << atom->GetIdx();
+        }
+    }
+    // ARG 10 CA had codes only through by_residue; they are gone.
+    EXPECT_FALSE(has_codes(find_atom(mol, 10, "CA")));
+}
+
+TEST(AnnotateMolecule, NoFindingsGivesZeroEverywhere) {
+    OEChem::OEGraphMol mol;
+    read_crambin(mol);
+    AssessmentResult empty;
+    empty.assessment = "empty";
+    annotate_molecule(mol, empty);
+    for (OESystem::OEIter<OEChem::OEAtomBase> atom = mol.GetAtoms(); atom; ++atom) {
+        EXPECT_EQ(bfactor_of(atom), 0.0F);
+        EXPECT_EQ(severity_tag_of(atom), 0);
+        EXPECT_FALSE(has_codes(atom));
+    }
+}
+
+TEST(AnnotateMolecule, MismatchThrowsAndLeavesTheMoleculeUnchanged) {
+    OEChem::OEGraphMol mol;
+    read_crambin(mol);
+    const AssessmentResult result = make_protein_health_suite()->Run(mol);
+    // The last finding is ALA 45 N's buried finding; change its partner, CYS 4 O,
+    // so that the check must reach past the subject atoms.
+    const std::vector<std::pair<std::string, void (*)(AtomRef&)>> edits = {
+        {"atom_name", [](AtomRef& atom) { atom.atom_name = "OXT"; }},
+        {"residue_name", [](AtomRef& atom) { atom.residue_name = "SER"; }},
+        {"chain_id", [](AtomRef& atom) { atom.chain_id = "B"; }},
+        {"residue_number", [](AtomRef& atom) { atom.residue_number += 100; }},
+        {"insert_code", [](AtomRef& atom) { atom.insert_code = "A"; }},
+        {"alt_loc", [](AtomRef& atom) { atom.alt_loc = "A"; }},
+        {"is not in the molecule", [](AtomRef& atom) { atom.atom_idx = 100000; }},
+    };
+    std::vector<float> bfactors;
+    for (OESystem::OEIter<OEChem::OEAtomBase> atom = mol.GetAtoms(); atom; ++atom) {
+        bfactors.push_back(bfactor_of(atom));
+    }
+    for (const auto& [field, edit] : edits) {
+        SCOPED_TRACE(field);
+        AssessmentResult changed = result;
+        AssessmentResult& buried = changed.children.back();
+        ASSERT_EQ(buried.assessment, "buried_unsatisfied_hbonds");
+        AtomRef& partner = buried.findings.back().atoms.at(1);
+        ASSERT_EQ(partner.role, AtomRole::PARTNER);
+        edit(partner);
+        try {
+            annotate_molecule(mol, changed);
+            ADD_FAILURE() << "no exception";
+        } catch (const std::invalid_argument& error) {
+            EXPECT_NE(std::string(error.what()).find(field), std::string::npos) << error.what();
+        }
+        std::size_t i = 0;
+        for (OESystem::OEIter<OEChem::OEAtomBase> atom = mol.GetAtoms(); atom; ++atom, ++i) {
+            EXPECT_EQ(bfactor_of(atom), bfactors[i]);
+            EXPECT_FALSE(atom->HasData(OESystem::OEGetTag("oehealth_severity")));
         }
     }
 }
