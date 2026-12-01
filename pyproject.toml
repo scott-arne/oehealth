@@ -4,7 +4,7 @@ build-backend = "scikit_build_core.build"
 
 [project]
 name = "oehealth"
-version = "0.2.0"
+version = "0.3.0"
 description = "High performance assessment of molecule health"
 license = "MIT"
 license-files = ["LICENSE"]

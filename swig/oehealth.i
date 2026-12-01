@@ -381,7 +381,7 @@ OE_CROSS_RUNTIME_REF_TYPEMAPS(OEDocking::OEReceptor, _oehealth_is_oereceptor, "E
 // Version macros
 // ============================================================================
 #define OEHEALTH_VERSION_MAJOR 0
-#define OEHEALTH_VERSION_MINOR 2
+#define OEHEALTH_VERSION_MINOR 3
 #define OEHEALTH_VERSION_PATCH 0
 
 // ============================================================================
