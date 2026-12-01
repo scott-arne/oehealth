@@ -420,6 +420,9 @@ struct Point;
 struct Finding;
 struct AssessmentResult;
 class Assessment;
+struct LocatedFinding;
+struct AtomSeverity;
+struct ResidueSeverity;
 }
 
 // Member variables are read by value, so a field such as result.metrics stays
@@ -444,6 +447,10 @@ OEHEALTH_RETURN_COPY(OEHEALTH::CbetaDeviationOptions)
 OEHEALTH_RETURN_COPY(OEHEALTH::BuriedUnsatisfiedHBondOptions)
 OEHEALTH_RETURN_COPY(OEHEALTH::LigandBondLengthOptions)
 OEHEALTH_RETURN_COPY(OEHEALTH::LigandPlanarityOptions)
+// LocatedFinding::finding and AtomSeverity::atom are struct members, which SWIG
+// would return as views into a parent that Python may collect first.
+OEHEALTH_RETURN_COPY(OEHEALTH::Finding)
+OEHEALTH_RETURN_COPY(OEHEALTH::AtomRef)
 
 // SWIG cannot convert None to an assessment, so check here and raise the
 // ValueError that C++ raises for a null child.
@@ -459,6 +466,9 @@ OEHEALTH_RETURN_COPY(OEHEALTH::LigandPlanarityOptions)
 %template(FindingVector) std::vector<OEHEALTH::Finding>;
 %template(AssessmentResultVector) std::vector<OEHEALTH::AssessmentResult>;
 %template(AssessmentVector) std::vector<std::shared_ptr<OEHEALTH::Assessment>>;
+%template(LocatedFindingVector) std::vector<OEHEALTH::LocatedFinding>;
+%template(AtomSeverityVector) std::vector<OEHEALTH::AtomSeverity>;
+%template(ResidueSeverityVector) std::vector<OEHEALTH::ResidueSeverity>;
 
 %include "oehealth/result.h"
 %include "oehealth/assessment.h"
@@ -478,6 +488,7 @@ OEHEALTH_RETURN_COPY(OEHEALTH::LigandPlanarityOptions)
 %include "oehealth/assessments/ligand_bond_lengths.h"
 %include "oehealth/assessments/ligand_planarity.h"
 %include "oehealth/json.h"
+%include "oehealth/index.h"
 
 %extend OEHEALTH::AssessmentResult {
 %pythoncode %{
