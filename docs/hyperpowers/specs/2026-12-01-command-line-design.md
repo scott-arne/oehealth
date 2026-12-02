@@ -42,8 +42,12 @@ Out of scope:
   "oehealth.cli:main"`, so `pip install oehealth` gives the command on every
   platform the wheels CI builds. It calls the library through the existing
   bindings and takes JSON from the C++ `to_json`. This keeps the record "C++
-  first": assessments and suites stay in C++, and the CLI only reads files,
-  calls suites and formats output. Rejected: a C++ executable (a new CMake
+  first" (docs/hyperpowers/decisions/2026-11-18-c-first.md), which rejected
+  Python-side suites and reports because C++ callers must be able to run
+  whole suites: the CLI's root is a C++ `AssessmentSuite`, its result is the
+  C++ result, and its report writers only lay out what the C++ `to_json`
+  already produced, so a C++ caller loses nothing and no result model exists
+  only in Python. Rejected: a C++ executable (a new CMake
   target, binary packaging inside or beside the wheel on four platforms, and
   C++ argument and table code, for users who already have Python because the
   toolkit wheel needs it); both a C++ binary and a Python wrapper (two
@@ -58,7 +62,9 @@ Out of scope:
   (shortest to type, but a second verb later would break calls or need
   awkward flags).
 - **Every molecule of every input file is assessed.** A docked-pose SDF or a
-  set of PDB files is one run; each molecule gives one record. Rejected: one
+  set of PDB files is one run; each molecule gives one record, which JSON
+  and JSON Lines write whole and CSV and the tables flatten into rows.
+  Rejected: one
   structure per run (batch users would loop in the shell, and adding batch
   later would change the JSON shape); several files but the first molecule
   of each (silently skips the rest of a multi-molecule SDF).
@@ -109,6 +115,17 @@ Out of scope:
   runs every command in-process on the files in `tests/data`; one subprocess
   test runs `python -m oehealth.cli --help`. Rejected: shelling out for every
   test (slow, and failures report less).
+- **`--annotate` writes only PDB, mmCIF or OEB.** These keep the residue
+  B-factor that `annotate_molecule` writes; SDF, MOL2 and SMILES keep neither
+  it nor per-atom data, so an annotated SDF would silently carry nothing.
+  Rejected: any extension OEChem writes (the annotation is lost without a
+  message for most of them); a new molecule-level SD tag schema for ligands
+  (a format to design and document before anyone has asked for it).
+- **A molecule that cannot be run is an input problem.** A molecule without
+  3D coordinates makes `Run` raise before any suite can report ERROR; the
+  CLI reports it on stderr, skips it, and exits 2. Rejected: a synthetic
+  ERROR record built in Python (a result the C++ library never produced,
+  against "Every writer reads the `to_json` object").
 
 ## Package layout
 
@@ -132,7 +149,17 @@ oehealth = "oehealth.cli:main"
 ```
 
 and the dependencies `rich>=13.0`, `click>=8.1` and `rich-click>=1.8`
-beside `openeye-toolkits`. Assumption: these floors work, validate via the
+beside `openeye-toolkits`. `python/pyproject.toml` lists its packages by
+name, so its `[tool.setuptools] packages` becomes `["oehealth",
+"oehealth.cli"]`. The root build needs no change for this:
+scikit-build-core's default package discovery copies the whole
+`python/oehealth` tree into the wheel, which is how `view.py` reaches the
+0.3.0 wheel.
+
+In `.github/workflows/build-wheels.yml`, each job that installs the built
+wheel and runs `tests/python` (Linux, macOS, Windows) also runs
+`oehealth --help` after the tests, so the installed console script is
+checked on every platform at release. Assumption: these floors work, validate via the
 wheels CI test job, which installs the newest releases, and a local run at
 the installed versions (rich 15.0.0, click 8.5.1, rich-click 1.9.9).
 
@@ -153,8 +180,8 @@ included, and every molecule in it is read with OEChem's default flavors.
 | `--format` | `table`, `json`, `jsonl`, `csv` | `table` | The report format. |
 | `-o`, `--output PATH` | path or `-` | `-` (stdout) | Where the report goes. |
 | `--findings` | flag | off | Adds the findings table. Usage error with any format but `table`. |
-| `--min-severity` | `info`, `warning`, `error` | `info` | Filters findings in the findings table and the CSV. Given explicitly with `json` or `jsonl`, which are always complete, it is a usage error. |
-| `--annotate PATH` | path | (none) | Writes annotated structures (see Annotation). |
+| `--min-severity` | `info`, `warning`, `error` | `info` | Filters findings in the findings table and the CSV. Given explicitly with `json` or `jsonl` (which are always complete), or with `table` but no `--findings`, it is a usage error. |
+| `--annotate PATH` | path ending `.pdb`, `.ent`, `.cif` or `.oeb`, each optionally `.gz` | (none) | Writes annotated structures (see Annotation). Any other extension is a usage error. |
 | `--by-residue` | flag | off | With `--annotate`, sets `AnnotationOptions.by_residue`. Usage error without `--annotate`. |
 | `--fail-on` | `fail`, `warn` | `fail` | Which root statuses give exit status 1. |
 
@@ -178,6 +205,11 @@ children) and the single assessments (name, description), from `GetName()`,
 `GetDescription()` and `GetChildren()` of objects built by the same name
 tables `check` uses, so the two can never disagree.
 
+The usage errors in the options table are the only rejected combinations.
+`--completeness-severity` is accepted even when none of `protein_health`,
+`missing_atoms` and `chain_breaks` runs, because the default root always
+contains one and rejecting it would make the flag depend on `--suite`.
+
 ## Records and report formats
 
 Each molecule is run through the root, and its result is converted with
@@ -195,10 +227,10 @@ at a time; only the JSON writer keeps records, to close the document.
 ### JSON
 
 ```json
-{"oehealth_version": "0.4.0", "schema_version": 2, "molecules": [record, ...]}
+{"oehealth_version": "0.3.0", "schema_version": 2, "molecules": [record, ...]}
 ```
 
-`oehealth_version` is `oehealth.__version__`; `schema_version` is
+`oehealth_version` is always `oehealth.__version__` (0.3.0 shown); `schema_version` is
 `oehealth.JSON_SCHEMA_VERSION` and names the format of each `result`.
 
 ### JSON Lines
@@ -226,7 +258,7 @@ observed, expected, deviation, message`
 ### Table
 
 The summary table has one row per molecule and leaf assessment (a node with
-no children), in result-tree order. Columns: source, title, assessment,
+no children), in result-tree order. Columns: source, index, title, assessment,
 status, findings (`INFO/WARNING/ERROR` counts, for example `0/17/0`), and
 metrics (`name=value` pairs, values as `to_json` gives them). Status is
 coloured PASS green, WARN `#F58518`, FAIL and ERROR `#E45756`, NOT_APPLICABLE
@@ -234,7 +266,7 @@ dim. rich wraps cells to the terminal width; when the output is not a
 terminal (a pipe or `-o`), it writes plain text with no colour codes.
 
 With `--findings`, a second table follows: one row per finding at or above
-`--min-severity`, with columns source, title, assessment, severity
+`--min-severity`, with columns source, index, title, assessment, severity
 (coloured as `oehealth.view.SEVERITY_COLORS`, whose values the CLI copies so
 that it does not import cnotebook), residue (`A GLU 23`, from the same atom
 as the CSV), atoms (subject atom names), and message.
@@ -247,8 +279,17 @@ after it is assessed: `copy = oechem.OEGraphMol(mol)`,
 `oehealth.annotate_molecule(copy, result, options)`, and
 `oechem.OEWriteMolecule(stream, copy)`. The molecule read from the input is
 never changed. `options` is `AnnotationOptions()` with `by_residue` from
-`--by-residue`; B-factors and the SD tags `oehealth_severity` and
-`oehealth_codes` are both written, as the library defaults do.
+`--by-residue`.
+
+`annotate_molecule` writes the severity code to each atom's residue B-factor
+and to the per-atom generic data tags `oehealth_severity` and
+`oehealth_codes`. PDB, mmCIF and OEB files keep residue B-factors (checked by
+writing an annotated crambin to each and reading it back: 17 atoms with a
+nonzero B-factor in all three); SDF, MOL2 and SMILES keep neither the
+B-factor nor per-atom data, so the CLI accepts only the four extensions in
+the options table. OEB also keeps per-atom generic data, so the two tags
+reach an OEB file; the CLI promises only the B-factor, which every accepted
+format keeps.
 
 ## Errors and exit status
 
@@ -263,16 +304,39 @@ Usage and input problems:
 - An unknown `--suite` or `--assessment` name, a missing input file, or a
   flag used with a format it does not apply to: click reports it before
   anything runs.
+- An `-o` or `--annotate` path that names an input file, or the same file
+  as the other: rejected before anything is opened. Two paths are the same
+  file when `os.path.samefile` says so (for paths that exist) or when their
+  `os.path.realpath` values are equal (for paths that do not yet exist), so
+  relative paths and symlinks are caught. `-o -` is never compared.
 - An `-o` or `--annotate` path that cannot be opened for writing: reported
   before the first molecule is read.
 - An input file that `oemolistream` cannot open, or that yields no
   molecules: reported on stderr as `oehealth: <path>: <reason>`; the
   remaining files are still checked and the run ends with 2.
+- A molecule whose run raises: `Assessment::Run` throws
+  `std::invalid_argument` (a Python `ValueError`) for a non-empty molecule
+  without 3D coordinates, such as a 2D SDF record or a SMILES, before any
+  suite can turn it into an ERROR result. The CLI catches any exception
+  from `root.Run` for that one molecule, reports
+  `oehealth: <path>: molecule <index>: <message>` on stderr, writes no
+  record and no annotated copy for it, checks the remaining molecules, and
+  ends the run with 2.
+- A failed write: an `OSError` while writing, flushing or closing the
+  report, or `OEWriteMolecule` returning a status other than
+  `OEWriteMolReturnCode_Success` for the annotated copy. The run stops at
+  once with `oehealth: <path>: <reason>` on stderr and exits 2. A closed
+  pipe on stdout (`oehealth check ... | head`) stops the run the same way
+  but prints nothing.
+
+The JSON writer closes its document whenever the run stops after it has
+started writing, except after a failed write, so a run with a bad input file
+still produces valid JSON holding the molecules that were read.
 
 Every message goes to stderr, so a JSON report on stdout stays parseable,
 and none of these cases prints a Python traceback. An assessment that cannot
-run reports status ERROR inside its result, as the library does today, and
-counts toward exit status 1.
+run once `Run` has started reports status ERROR inside its result, as the
+library does today, and counts toward exit status 1.
 
 ## Tests
 
@@ -290,18 +354,39 @@ counts toward exit status 1.
 - `--format csv`: the header is exactly the column list above; the row
   count equals the number of findings at or above `--min-severity`;
   `--min-severity error` on crambin gives a header and no rows.
-- `--annotate out.pdb` writes B-factors 0-3 on the atoms `annotate_molecule`
-  marks; `--annotate out.sdf` on imatinib writes both SD tags.
+- `--annotate out.pdb` on crambin writes the same B-factors (0-3) that
+  `annotate_molecule` gives the molecule directly, and `--annotate out.oeb`
+  does too; `--annotate out.sdf` is a usage error (2); `--by-residue`
+  without `--annotate` is a usage error (2).
 - Exit status: crambin gives 0; crambin with `--fail-on warn` gives 1;
   imatinib with atom 0 moved 0.5 Å (as `distorted_imatinib` in
   `tests/python/test_view.py` builds it), written to an SDF in `tmp_path`,
   gives 1 from its ERROR bond-length findings; a missing file gives 2; an
   empty file beside crambin gives 2 and still reports crambin; an unknown
-  `--suite` gives 2; `--findings --format json` gives 2.
+  `--suite` gives 2; `--findings --format json` gives 2; explicit
+  `--min-severity` with `--format json`, and with `table` but no
+  `--findings`, gives 2.
+- A molecule without coordinates (a SMILES file in `tmp_path` holding
+  `CCO`, given after crambin; `Run` raises `ValueError: ... the molecule has
+  no 3D coordinates` for it) gives exit 2, a stderr line naming that file
+  and molecule 0, no traceback, and a JSON report holding only crambin.
+- With `--format json`, an empty file beside crambin still gives a JSON
+  document that parses and holds crambin.
+- `-o` naming an input file, `--annotate` naming an input file, `-o` and
+  `--annotate` naming the same file, and `-o` given as a symlink to an
+  input file in `tmp_path` each give 2, and the input file is unchanged.
+- An `--annotate` path in a directory that does not exist gives 2 before
+  any report is written.
+- The summary and findings tables carry an `index` column: on a two-molecule
+  SDF whose molecules share a title, the rows differ by index.
+- A table written with `-o` to a file contains no ANSI escape codes.
 - `--altloc` on `1A6M.pdb` changes the number of findings.
 - `--suite protein_geometry --assessment clashes` gives a root with exactly
   those two children, in that order.
 - A subprocess runs `python -m oehealth.cli --help` and exits 0.
+- The installed console script is checked by the wheels CI step
+  (`oehealth --help`), not by pytest, because a development run with
+  `PYTHONPATH=python` installs no script.
 
 ruff (check and format) and mypy cover `python/oehealth/cli/` and the test
 file.
