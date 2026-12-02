@@ -403,6 +403,48 @@ class TestWriteFailures:
         assert result.exit_code == 2
         assert result.stderr == ""
 
+    def test_full_device_on_standard_output_exits_cleanly(self):
+        # The failure shows up in the interpreter's exit flush, so it needs a
+        # real subprocess. The raw stream models a full device that stops
+        # failing once standard output is redirected to the null device.
+        script = """
+import errno, io, os, sys
+
+class FullDevice(io.RawIOBase):
+    fd = 1
+
+    def fileno(self):
+        return self.fd
+
+    def writable(self):
+        return True
+
+    def write(self, data):
+        null = os.stat(os.devnull)
+        now = os.fstat(self.fd)
+        if (now.st_dev, now.st_ino, now.st_rdev) == (null.st_dev, null.st_ino, null.st_rdev):
+            return len(data)
+        raise OSError(errno.ENOSPC, "No space left on device")
+
+sys.stdout = io.TextIOWrapper(io.BufferedWriter(FullDevice()), encoding="utf-8")
+from oehealth.cli import main
+main(["check", "--format", "jsonl", sys.argv[1]], prog_name="oehealth")
+"""
+        env = dict(os.environ)
+        package_root = str(Path(oehealth.__file__).resolve().parents[1])
+        env["PYTHONPATH"] = package_root
+        proc = subprocess.run(
+            [sys.executable, "-c", script, CRAMBIN],
+            env=env,
+            cwd=Path(__file__).resolve().parents[2],
+            capture_output=True,
+            text=True,
+        )
+        assert proc.returncode == 2
+        assert "oehealth: standard output: No space left on device" in proc.stderr
+        assert "Traceback" not in proc.stderr
+        assert "Exception ignored" not in proc.stderr
+
 
 class TestAltloc:
     def test_altloc_changes_the_findings(self):

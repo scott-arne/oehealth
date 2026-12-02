@@ -209,6 +209,10 @@ def check(
         _report_problem(f"{label}: {error.strerror}" if error.strerror else str(error))
         if output != "-":
             _close_quietly(stream)
+        else:
+            # The failed write left bytes in sys.stdout's buffer; without this
+            # the exit flush fails again with a traceback and status 120.
+            _silence_stdout()
         ctx.exit(2)
     ctx.exit(2 if problems else 1 if failed else 0)
 
