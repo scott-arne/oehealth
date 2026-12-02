@@ -9,7 +9,7 @@ requires-python = ">=3.11"
 dependencies = [
     "openeye-toolkits>=2026.1",
     "rich>=13.0",
-    "click>=8.1",
+    "click>=8.2",
     "rich-click>=1.8",
 ]
 
