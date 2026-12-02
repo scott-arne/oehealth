@@ -18,6 +18,7 @@ from rich.table import Table
 from rich.text import Text
 
 import oehealth
+from oehealth.cli.annotate import AnnotationWriter, is_annotation_path
 from oehealth.cli.reading import read_molecules, same_file
 from oehealth.cli.running import ASSESSMENTS, SUITES, build_root
 from oehealth.cli.writers import (
@@ -57,13 +58,17 @@ def _make_writer(output_format: str, stream: TextIO, findings: bool, min_severit
     return TableWriter(stream, findings, min_severity)
 
 
-def _check_paths(files: Sequence[str], output: str) -> None:
-    """Refuse a report path that names an input, before anything is opened."""
-    if output == "-":
-        return
-    for source in files:
-        if same_file(output, source):
-            raise click.UsageError(f"--output {output} is the input file {source}")
+def _check_paths(files: Sequence[str], output: str, annotate: str | None) -> None:
+    """Refuse outputs that name an input or each other, before anything is opened."""
+    outputs = [("--output", output)] if output != "-" else []
+    if annotate is not None:
+        outputs.append(("--annotate", annotate))
+    for option, path in outputs:
+        for source in files:
+            if same_file(path, source):
+                raise click.UsageError(f"{option} {path} is the input file {source}")
+    if len(outputs) == 2 and same_file(outputs[0][1], outputs[1][1]):
+        raise click.UsageError("--output and --annotate name the same file")
 
 
 @click.group()
@@ -134,6 +139,12 @@ def list_command() -> None:
     help="Lowest finding severity in the findings table and the CSV.",
 )
 @click.option(
+    "--annotate", help="Write annotated structures here (.pdb, .ent, .cif or .oeb, optionally .gz)."
+)
+@click.option(
+    "--by-residue", is_flag=True, help="With --annotate, give atoms their residue's worst severity."
+)
+@click.option(
     "--fail-on",
     type=click.Choice(["fail", "warn"]),
     default="fail",
@@ -152,6 +163,8 @@ def check(
     output: str,
     findings: bool,
     min_severity: str,
+    annotate: str | None,
+    by_residue: bool,
     fail_on: str,
 ) -> None:
     """Assess every molecule of every FILE and write a report.
@@ -165,11 +178,22 @@ def check(
         output_format in ("json", "jsonl") or (output_format == "table" and not findings)
     ):
         raise click.UsageError("--min-severity applies only to --format csv and to --findings")
-    _check_paths(files, output)
+    if annotate is not None and not is_annotation_path(annotate):
+        raise click.UsageError("--annotate must end in .pdb, .ent, .cif or .oeb, optionally .gz")
+    if by_residue and annotate is None:
+        raise click.UsageError("--by-residue applies only with --annotate")
+    _check_paths(files, output, annotate)
 
+    try:
+        annotator = AnnotationWriter(annotate, by_residue) if annotate is not None else None
+    except OSError as error:
+        _report_problem(str(error))
+        ctx.exit(2)
     try:
         stream = _open_report(output)
     except OSError as error:
+        if annotator is not None:
+            annotator.close()
         _report_problem(f"{output}: {error.strerror or error}")
         ctx.exit(2)
 
@@ -194,6 +218,8 @@ def check(
                 continue
             record = make_record(source, index, mol, result)
             writer.write(record)
+            if annotator is not None:
+                annotator.write(mol, result)
             failed |= record["result"]["status"] in _FAILING[fail_on]
         # A failed write skips this, so a broken report is not given an ending.
         writer.close()
@@ -214,6 +240,9 @@ def check(
             # the exit flush fails again with a traceback and status 120.
             _silence_stdout()
         ctx.exit(2)
+    finally:
+        if annotator is not None:
+            annotator.close()
     ctx.exit(2 if problems else 1 if failed else 0)
 
 

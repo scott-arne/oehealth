@@ -81,6 +81,10 @@ def copy_of_crambin(tmp_path):
     return path
 
 
+def bfactors(path):
+    return [oechem.OEAtomGetResidue(atom).GetBFactor() for atom in read_first(path).GetAtoms()]
+
+
 class TestList:
     def test_names_every_suite_and_assessment(self):
         result = run("list")
@@ -300,6 +304,43 @@ class TestFormatOptions:
         assert message in result.stderr
 
 
+class TestAnnotate:
+    @pytest.mark.parametrize("suffix", ["pdb", "oeb"])
+    def test_bfactors_match_annotate_molecule(self, tmp_path, suffix):
+        out = tmp_path / f"annotated.{suffix}"
+        result = run("check", CRAMBIN, "--format", "json", "--annotate", out)
+        assert result.exit_code == 0, result.output
+        mol = read_first(CRAMBIN)
+        oehealth.annotate_molecule(mol, build_root([], [], oehealth.Severity_WARNING).Run(mol))
+        expected = [oechem.OEAtomGetResidue(atom).GetBFactor() for atom in mol.GetAtoms()]
+        assert bfactors(out) == expected
+        assert max(expected) == 2.0
+
+    def test_input_is_not_changed(self, tmp_path):
+        before = Path(CRAMBIN).read_bytes()
+        result = run("check", CRAMBIN, "--annotate", tmp_path / "out.pdb")
+        assert result.exit_code == 0, result.output
+        assert Path(CRAMBIN).read_bytes() == before
+
+    def test_unsupported_extension_is_a_usage_error(self, tmp_path):
+        result = run("check", IMATINIB, "--annotate", tmp_path / "out.sdf")
+        assert result.exit_code == 2
+        assert "--annotate must end in" in result.stderr
+        assert not (tmp_path / "out.sdf").exists()
+
+    def test_by_residue_needs_annotate(self):
+        result = run("check", CRAMBIN, "--by-residue")
+        assert result.exit_code == 2
+        assert "--by-residue applies only with --annotate" in result.stderr
+
+    def test_missing_directory_fails_before_the_report(self, tmp_path):
+        out = tmp_path / "absent" / "out.pdb"
+        result = run("check", CRAMBIN, "--format", "jsonl", "--annotate", out)
+        assert result.exit_code == 2
+        assert result.stdout == ""
+        assert f"{out}: cannot be opened for writing" in result.stderr
+
+
 class TestExitStatus:
     def test_warnings_pass_by_default(self):
         assert run("check", CRAMBIN, "--format", "json").exit_code == 0
@@ -474,6 +515,23 @@ main(["check", "--format", "jsonl", sys.argv[1]], prog_name="oehealth")
         assert "oehealth: standard output: No space left on device" in proc.stderr
         assert "Traceback" not in proc.stderr
         assert "Exception ignored" not in proc.stderr
+
+
+class TestAnnotationPaths:
+    def test_annotation_naming_an_input(self, tmp_path):
+        path = copy_of_crambin(tmp_path)
+        before = path.read_bytes()
+        result = run("check", path, "--annotate", path)
+        assert result.exit_code == 2
+        assert "is the input file" in result.stderr
+        assert path.read_bytes() == before
+
+    def test_report_and_annotation_naming_one_file(self, tmp_path):
+        out = tmp_path / "out.pdb"
+        result = run("check", CRAMBIN, "-o", out, "--annotate", out)
+        assert result.exit_code == 2
+        assert "name the same file" in result.stderr
+        assert not out.exists()
 
 
 class TestAltloc:
