@@ -1,7 +1,7 @@
 """The ``oehealth`` command line: run assessments on structure files.
 
 ``oehealth check`` assesses every molecule of every input file and writes a
-JSON or JSON Lines report; ``oehealth list`` names the suites and
+table, JSON, JSON Lines or CSV report; ``oehealth list`` names the suites and
 assessments it can run. ``import oehealth`` never imports this package.
 """
 
@@ -12,6 +12,7 @@ from collections.abc import Sequence
 from typing import TextIO
 
 import rich_click as click
+from click.core import ParameterSource
 from rich.table import Table
 from rich.text import Text
 
@@ -19,8 +20,10 @@ import oehealth
 from oehealth.cli.reading import read_molecules, same_file
 from oehealth.cli.running import ASSESSMENTS, SUITES, build_root
 from oehealth.cli.writers import (
+    CsvWriter,
     JsonLinesWriter,
     JsonWriter,
+    TableWriter,
     Writer,
     make_console,
     make_record,
@@ -43,10 +46,14 @@ def _open_report(path: str) -> TextIO:
     return open(path, "w", encoding="utf-8")
 
 
-def _make_writer(output_format: str, stream: TextIO) -> Writer:
+def _make_writer(output_format: str, stream: TextIO, findings: bool, min_severity: str) -> Writer:
+    if output_format == "json":
+        return JsonWriter(stream)
     if output_format == "jsonl":
         return JsonLinesWriter(stream)
-    return JsonWriter(stream)
+    if output_format == "csv":
+        return CsvWriter(stream, min_severity)
+    return TableWriter(stream, findings, min_severity)
 
 
 def _check_paths(files: Sequence[str], output: str) -> None:
@@ -109,13 +116,21 @@ def list_command() -> None:
 @click.option(
     "--format",
     "output_format",
-    type=click.Choice(["json", "jsonl"]),
-    default="json",
+    type=click.Choice(["table", "json", "jsonl", "csv"]),
+    default="table",
     show_default=True,
     help="Report format.",
 )
 @click.option(
     "-o", "--output", default="-", show_default=True, help="Report path, or - for standard output."
+)
+@click.option("--findings", is_flag=True, help="Add a table of findings (table format only).")
+@click.option(
+    "--min-severity",
+    type=click.Choice(["info", "warning", "error"]),
+    default="info",
+    show_default=True,
+    help="Lowest finding severity in the findings table and the CSV.",
 )
 @click.option(
     "--fail-on",
@@ -134,6 +149,8 @@ def check(
     altloc: bool,
     output_format: str,
     output: str,
+    findings: bool,
+    min_severity: str,
     fail_on: str,
 ) -> None:
     """Assess every molecule of every FILE and write a report.
@@ -141,6 +158,12 @@ def check(
     Exit status 0 means no molecule failed, 1 that a molecule's status is FAIL
     or ERROR (or WARN with --fail-on warn), and 2 a usage or input problem.
     """
+    if findings and output_format != "table":
+        raise click.UsageError("--findings applies only to --format table")
+    if ctx.get_parameter_source("min_severity") != ParameterSource.DEFAULT and (
+        output_format in ("json", "jsonl") or (output_format == "table" and not findings)
+    ):
+        raise click.UsageError("--min-severity applies only to --format csv and to --findings")
     _check_paths(files, output)
 
     try:
@@ -159,7 +182,7 @@ def check(
         _report_problem(f"{path}: {reason}")
 
     try:
-        writer = _make_writer(output_format, stream)
+        writer = _make_writer(output_format, stream, findings, min_severity)
         for source, index, mol in read_molecules(files, altloc, problem):
             # Run raises for a molecule it cannot assess (no 3D coordinates);
             # that molecule is reported and the rest are still checked.

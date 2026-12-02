@@ -1,11 +1,14 @@
 """Tests for the oehealth command line (oehealth.cli)."""
 
+import csv
+import io
 import json
 import os
 import subprocess
 import sys
 from pathlib import Path
 
+import pytest
 from click.testing import CliRunner
 from openeye import oechem
 
@@ -17,6 +20,24 @@ DATA_DIR = Path(__file__).resolve().parents[1] / "data"
 CRAMBIN = str(DATA_DIR / "1crn.pdb")
 IMATINIB = str(DATA_DIR / "STI_ideal.sdf")
 MYOGLOBIN = str(DATA_DIR / "1A6M.pdb")
+
+# Leaf assessments of the default root, depth first.
+DEFAULT_LEAVES = [
+    "bond_lengths",
+    "bond_angles",
+    "clashes",
+    "valence",
+    "ramachandran",
+    "missing_atoms",
+    "atom_integrity",
+    "chain_breaks",
+    "peptide_omega",
+    "ca_chirality",
+    "cbeta_deviation",
+    "buried_unsatisfied_hbonds",
+    "ligand_bond_lengths",
+    "ligand_planarity",
+]
 
 
 def run(*args):
@@ -152,6 +173,111 @@ class TestJson:
         assert result.exit_code == 0, result.output
         assert result.stdout == ""
         assert json.loads(report.read_text())["molecules"][0]["title"] == "CRAMBIN"
+
+
+class TestCsv:
+    def rows(self, *args):
+        result = run("check", CRAMBIN, "--format", "csv", *args)
+        assert result.exit_code == 0, result.output
+        return list(csv.reader(io.StringIO(result.stdout)))
+
+    def test_one_row_per_finding(self):
+        header, *rows = self.rows()
+        assert header == [
+            "source",
+            "index",
+            "title",
+            "assessment",
+            "code",
+            "severity",
+            "kind",
+            "chain",
+            "residue_name",
+            "residue_number",
+            "insert_code",
+            "subject_atoms",
+            "partner_atoms",
+            "observed",
+            "expected",
+            "deviation",
+            "message",
+        ]
+        root = build_root([], [], oehealth.Severity_WARNING)
+        expected = list(all_findings(json.loads(oehealth.to_json(root.Run(read_first(CRAMBIN))))))
+        assert len(rows) == len(expected) == 10
+        first = dict(zip(header, rows[0], strict=True))
+        assert first["assessment"] == "bond_lengths"
+        assert (first["chain"], first["residue_name"], first["residue_number"]) == (
+            "A",
+            "GLU",
+            "23",
+        )
+        assert first["subject_atoms"] == "A GLU 23 CD; A GLU 23 OE1"
+        assert first["partner_atoms"] == ""
+
+    def test_null_values_are_empty_cells(self):
+        header, *rows = self.rows()
+        buried = [
+            dict(zip(header, row, strict=True))
+            for row in rows
+            if row[3] == "buried_unsatisfied_hbonds"
+        ]
+        assert buried and all(row["deviation"] == "" for row in buried)
+
+    def test_min_severity_filters_rows(self):
+        header, *rows = self.rows("--min-severity", "error")
+        assert header[0] == "source"
+        assert rows == []
+
+
+class TestTable:
+    def test_summary_has_a_row_per_leaf(self):
+        result = run("check", CRAMBIN)
+        assert result.exit_code == 0, result.output
+        lines = result.stdout.splitlines()
+        for name in DEFAULT_LEAVES:
+            assert sum(1 for line in lines if f" {name} " in line) == 1, name
+        assert "Findings" not in result.stdout
+
+    def test_findings_table_respects_min_severity(self):
+        result = run("check", CRAMBIN, "--findings")
+        assert "A GLU 23 CD-OE1" in result.stdout
+        result = run("check", CRAMBIN, "--findings", "--min-severity", "error")
+        assert result.exit_code == 0, result.output
+        assert "A GLU 23 CD-OE1" not in result.stdout
+
+    def test_rows_differ_by_index_when_titles_repeat(self, tmp_path):
+        mol = read_first(IMATINIB)
+        path = write_molecules(tmp_path / "two.sdf", [mol, mol])
+        result = run("check", path, "--assessment", "ligand_bond_lengths")
+        assert "Summary" in result.stdout
+        rows = [line for line in result.stdout.splitlines() if "ligand_bond_lengths" in line]
+        assert len(rows) == 2
+        assert rows[0] != rows[1]
+
+    def test_file_output_has_no_escape_codes(self, tmp_path):
+        report = tmp_path / "report.txt"
+        result = run("check", CRAMBIN, "--findings", "-o", report)
+        assert result.exit_code == 0, result.output
+        text = report.read_text()
+        assert "bond_lengths" in text
+        assert "\x1b[" not in text
+
+
+class TestFormatOptions:
+    @pytest.mark.parametrize(
+        ("args", "message"),
+        [
+            (["--findings", "--format", "json"], "--findings applies only"),
+            (["--min-severity", "warning", "--format", "json"], "--min-severity applies only"),
+            (["--min-severity", "warning", "--format", "jsonl"], "--min-severity applies only"),
+            (["--min-severity", "warning"], "--min-severity applies only"),
+        ],
+    )
+    def test_options_that_do_not_apply(self, args, message):
+        result = run("check", CRAMBIN, *args)
+        assert result.exit_code == 2
+        assert message in result.stderr
 
 
 class TestExitStatus:
