@@ -171,8 +171,8 @@ def test_version_available():
     """Verify version info is accessible."""
     assert hasattr(oehealth, "__version__")
     assert hasattr(oehealth, "__version_info__")
-    assert oehealth.__version__ == "0.3.0"
-    assert oehealth.__version_info__ == (0, 3, 0)
+    assert oehealth.__version__ == "0.4.0"
+    assert oehealth.__version_info__ == (0, 4, 0)
 
 
 STATUS_ORDER = [
