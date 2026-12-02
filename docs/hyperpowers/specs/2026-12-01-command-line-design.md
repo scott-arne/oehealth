@@ -136,7 +136,7 @@ so `import oehealth` loads nothing new:
 |---|---|
 | `__init__.py` | The rich-click group `main` and the `check` and `list` commands; option parsing and the exit status. |
 | `__main__.py` | Calls `main()`, for `python -m oehealth.cli`. |
-| `reading.py` | `read_molecules(paths, altloc)`, which yields `(source, index, molecule)` and reports files it cannot read. |
+| `reading.py` | `read_molecules(paths, altloc, problem)`, which yields `(source, index, molecule)` and calls `problem(path, reason)` for each file it cannot read; `same_file(first, second)` for the output-path checks. |
 | `running.py` | The name tables for suites and assessments, and `build_root(suites, assessments, completeness_severity)`. |
 | `writers.py` | The record builder and the table, JSON, JSON Lines and CSV writers. |
 | `annotate.py` | The annotated-structure writer. |
@@ -222,7 +222,10 @@ Each molecule is run through the root, and its result is converted with
 `source` is the path as given on the command line, `index` the 0-based
 position of the molecule in its file, `title` the molecule's title, and
 `result` the `to_json` object. Molecules are read, assessed and written one
-at a time; only the JSON writer keeps records, to close the document.
+at a time, and no writer keeps records: the JSON writer writes its envelope
+first, each record as it arrives, and the closing brackets at the end. The
+table writer keeps its rows (not records) until the end, because a table
+needs every row to size its columns.
 
 ### JSON
 

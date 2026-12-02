@@ -24,7 +24,7 @@
 - Docstrings are reStructuredText (`:param x:`, `:returns:`, `:raises X:`); comments explain why, not what.
 - Never stage or commit `examples/` or `CMakeUserPresets.json`. Commit messages carry no attribution or `Co-Authored-By` line. Before each commit run `git diff --cached | python3 ~/.claude/scripts/realval-scan.py` and expect `hits: 0`.
 - The version bump to 0.4.0 is not part of this plan; it happens at release with `vrzn bump minor -y`.
-- **Merge-expected files:** `tests/python/test_cli.py`, `python/oehealth/cli/__init__.py`
+- **Merge-expected files:** `tests/python/test_cli.py`, `python/oehealth/cli/__init__.py`, `python/oehealth/cli/writers.py`
 
 ## Grounding
 
@@ -42,7 +42,7 @@
 
 ### Task 1: The cli package, name tables and `oehealth list`
 
-**Risk tier:** standard — new package, two packaging files and a console script entry point
+**Risk tier:** high — new package, and the packaging metadata (dependencies, console script) that every released wheel carries
 
 **Depends on:** none
 
@@ -398,9 +398,9 @@ git commit -m "feat: add the oehealth command with a list subcommand"
 
 ---
 
-### Task 2: `oehealth check` with table, JSON, JSON Lines and CSV reports
+### Task 2: `oehealth check` with JSON and JSON Lines reports
 
-**Risk tier:** standard — the main command, a reader and four writers across three modules
+**Risk tier:** high — writes report files and must refuse a report path that would overwrite an input
 
 **Depends on:** Task 1
 
@@ -414,18 +414,17 @@ git commit -m "feat: add the oehealth command with a list subcommand"
 - Consumes: `SUITES`, `ASSESSMENTS`, `build_root` and `make_console` from Task 1.
 - Produces:
   - `oehealth.cli.reading.read_molecules(paths: Sequence[str], altloc: bool, problem: Callable[[str, str], None]) -> Iterator[tuple[str, int, oechem.OEGraphMol]]`.
-  - `oehealth.cli.reading.same_file(first: str, second: str) -> bool` (used by Task 3).
-  - `oehealth.cli.writers.make_record(source: str, index: int, mol: oechem.OEMolBase, result) -> dict` with keys `source`, `index`, `title`, `result`.
-  - `oehealth.cli.writers.Writer` protocol (`write(record)`, `close()`) and `JsonWriter(stream)`, `JsonLinesWriter(stream)`, `CsvWriter(stream, min_severity)`, `TableWriter(stream, findings, min_severity)`; `min_severity` is `"info"`, `"warning"` or `"error"`.
-  - In `oehealth.cli`: `_report_problem(message: str) -> None`, `_open_report(path: str) -> TextIO` (Task 3's write-failure tests monkeypatch `oehealth.cli._open_report`), `_make_writer(...)`, and the `check` command.
+  - `oehealth.cli.reading.same_file(first: str, second: str) -> bool`.
+  - `oehealth.cli.writers.Record = dict[str, Any]`, the `Writer` protocol (`write(record) -> None`, `close() -> None`), `make_record(source: str, index: int, mol: oechem.OEMolBase, result: Any) -> Record` with keys `source`, `index`, `title`, `result`, `JsonWriter(stream: TextIO)` and `JsonLinesWriter(stream: TextIO)`.
+  - In `oehealth.cli`: `_report_problem(message: str) -> None`, `_open_report(path: str) -> TextIO`, `_make_writer(output_format: str, stream: TextIO) -> Writer`, `_check_paths(files: Sequence[str], output: str) -> None`, `_COMPLETENESS`, `_FAILING`, and the `check` command with `FILES...`, `--suite`, `--assessment`, `--completeness-severity`, `--altloc`, `--format json|jsonl`, `-o/--output` and `--fail-on`.
 
-**Mirror:** `python/oehealth/view.py:57-64` (`_findings`), a depth-first walk of a result tree.
+**Mirror:** `python/oehealth/view.py:57-64` (`_findings`), a walk over a result tree; `tests/python/test_view.py:21-29`, a helper that reads a test file.
 
 Notes for the implementer:
 
-- `--min-severity` counts as given only when `ctx.get_parameter_source("min_severity")` is not `ParameterSource.DEFAULT`; that is how an explicit `--min-severity` with `--format json` is told apart from the default.
-- The summary table's metrics are the `to_json` values formatted with `:g` (`n_assessed=337`, `rmsz=1.14466`); `to_json` stores every metric as a float, so `337.0` would otherwise fill the column.
-- At this stage `-o` is opened without the input-collision check; Task 3 adds the check.
+- `--format` accepts only `json` and `jsonl` in this task, and defaults to `json`. Task 3 adds `table` and `csv` and makes `table` the default; every test here passes `--format` explicitly where the format matters.
+- `_check_paths` runs before `_open_report`, so a report path that names an input (directly, relatively, or through a symlink) is refused before the file could be truncated.
+- An input that cannot be read, and a molecule whose `Run` raises (a SMILES has no 3D coordinates), are reported through the `problem` callback; the run goes on and ends with 2. The JSON document is still closed, so it stays valid.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -434,15 +433,12 @@ Replace `tests/python/test_cli.py` with:
 ```python
 """Tests for the oehealth command line (oehealth.cli)."""
 
-import csv
-import io
 import json
 import os
 import subprocess
 import sys
 from pathlib import Path
 
-import pytest
 from click.testing import CliRunner
 from openeye import oechem
 
@@ -454,24 +450,6 @@ DATA_DIR = Path(__file__).resolve().parents[1] / "data"
 CRAMBIN = str(DATA_DIR / "1crn.pdb")
 IMATINIB = str(DATA_DIR / "STI_ideal.sdf")
 MYOGLOBIN = str(DATA_DIR / "1A6M.pdb")
-
-# Leaf assessments of the default root, depth first.
-DEFAULT_LEAVES = [
-    "bond_lengths",
-    "bond_angles",
-    "clashes",
-    "valence",
-    "ramachandran",
-    "missing_atoms",
-    "atom_integrity",
-    "chain_breaks",
-    "peptide_omega",
-    "ca_chirality",
-    "cbeta_deviation",
-    "buried_unsatisfied_hbonds",
-    "ligand_bond_lengths",
-    "ligand_planarity",
-]
 
 
 def run(*args):
@@ -506,6 +484,12 @@ def all_findings(node):
     yield from node["findings"]
     for child in node["children"]:
         yield from all_findings(child)
+
+
+def copy_of_crambin(tmp_path):
+    path = tmp_path / "1crn.pdb"
+    path.write_bytes(Path(CRAMBIN).read_bytes())
+    return path
 
 
 class TestList:
@@ -603,94 +587,6 @@ class TestJson:
         assert json.loads(report.read_text())["molecules"][0]["title"] == "CRAMBIN"
 
 
-class TestCsv:
-    def rows(self, *args):
-        result = run("check", CRAMBIN, "--format", "csv", *args)
-        assert result.exit_code == 0, result.output
-        return list(csv.reader(io.StringIO(result.stdout)))
-
-    def test_one_row_per_finding(self):
-        header, *rows = self.rows()
-        assert header == [
-            "source",
-            "index",
-            "title",
-            "assessment",
-            "code",
-            "severity",
-            "kind",
-            "chain",
-            "residue_name",
-            "residue_number",
-            "insert_code",
-            "subject_atoms",
-            "partner_atoms",
-            "observed",
-            "expected",
-            "deviation",
-            "message",
-        ]
-        root = build_root([], [], oehealth.Severity_WARNING)
-        expected = list(all_findings(json.loads(oehealth.to_json(root.Run(read_first(CRAMBIN))))))
-        assert len(rows) == len(expected) == 10
-        first = dict(zip(header, rows[0], strict=True))
-        assert first["assessment"] == "bond_lengths"
-        assert (first["chain"], first["residue_name"], first["residue_number"]) == (
-            "A",
-            "GLU",
-            "23",
-        )
-        assert first["subject_atoms"] == "A GLU 23 CD; A GLU 23 OE1"
-        assert first["partner_atoms"] == ""
-
-    def test_null_values_are_empty_cells(self):
-        header, *rows = self.rows()
-        buried = [
-            dict(zip(header, row, strict=True))
-            for row in rows
-            if row[3] == "buried_unsatisfied_hbonds"
-        ]
-        assert buried and all(row["deviation"] == "" for row in buried)
-
-    def test_min_severity_filters_rows(self):
-        header, *rows = self.rows("--min-severity", "error")
-        assert header[0] == "source"
-        assert rows == []
-
-
-class TestTable:
-    def test_summary_has_a_row_per_leaf(self):
-        result = run("check", CRAMBIN)
-        assert result.exit_code == 0, result.output
-        lines = result.stdout.splitlines()
-        for name in DEFAULT_LEAVES:
-            assert sum(1 for line in lines if f" {name} " in line) == 1, name
-        assert "Findings" not in result.stdout
-
-    def test_findings_table_respects_min_severity(self):
-        result = run("check", CRAMBIN, "--findings")
-        assert "A GLU 23 CD-OE1" in result.stdout
-        result = run("check", CRAMBIN, "--findings", "--min-severity", "error")
-        assert result.exit_code == 0, result.output
-        assert "A GLU 23 CD-OE1" not in result.stdout
-
-    def test_rows_differ_by_index_when_titles_repeat(self, tmp_path):
-        mol = read_first(IMATINIB)
-        path = write_molecules(tmp_path / "two.sdf", [mol, mol])
-        result = run("check", path, "--assessment", "ligand_bond_lengths")
-        rows = [line for line in result.stdout.splitlines() if "ligand_bond_lengths" in line]
-        assert len(rows) == 2
-        assert rows[0] != rows[1]
-
-    def test_file_output_has_no_escape_codes(self, tmp_path):
-        report = tmp_path / "report.txt"
-        result = run("check", CRAMBIN, "--findings", "-o", report)
-        assert result.exit_code == 0, result.output
-        text = report.read_text()
-        assert "bond_lengths" in text
-        assert "\x1b[" not in text
-
-
 class TestExitStatus:
     def test_warnings_pass_by_default(self):
         assert run("check", CRAMBIN, "--format", "json").exit_code == 0
@@ -703,10 +599,14 @@ class TestExitStatus:
         assert run("check", path, "--format", "json").exit_code == 1
 
     def test_missing_file(self, tmp_path):
-        assert run("check", tmp_path / "absent.pdb").exit_code == 2
+        result = run("check", tmp_path / "absent.pdb")
+        assert result.exit_code == 2
+        assert "does not exist" in result.stderr
 
     def test_unknown_suite(self):
-        assert run("check", CRAMBIN, "--suite", "nonsense").exit_code == 2
+        result = run("check", CRAMBIN, "--suite", "nonsense")
+        assert result.exit_code == 2
+        assert "nonsense" in result.stderr
 
     def test_empty_file_beside_a_good_one(self, tmp_path):
         empty = tmp_path / "empty.pdb"
@@ -732,17 +632,34 @@ class TestExitStatus:
         assert "Traceback" not in result.stderr
         assert [m["title"] for m in json.loads(result.stdout)["molecules"]] == ["CRAMBIN"]
 
-    @pytest.mark.parametrize(
-        "args",
-        [
-            ["--findings", "--format", "json"],
-            ["--min-severity", "warning", "--format", "json"],
-            ["--min-severity", "warning", "--format", "jsonl"],
-            ["--min-severity", "warning"],
-        ],
-    )
-    def test_options_that_do_not_apply(self, args):
-        assert run("check", CRAMBIN, *args).exit_code == 2
+
+class TestOutputPaths:
+    def test_report_naming_an_input(self, tmp_path):
+        path = copy_of_crambin(tmp_path)
+        before = path.read_bytes()
+        result = run("check", path, "-o", path)
+        assert result.exit_code == 2
+        assert "is the input file" in result.stderr
+        assert path.read_bytes() == before
+
+    def test_relative_report_naming_an_input(self, tmp_path, monkeypatch):
+        path = copy_of_crambin(tmp_path)
+        before = path.read_bytes()
+        monkeypatch.chdir(tmp_path)
+        result = run("check", path, "-o", "1crn.pdb")
+        assert result.exit_code == 2
+        assert "is the input file" in result.stderr
+        assert path.read_bytes() == before
+
+    def test_symlink_to_an_input(self, tmp_path):
+        path = copy_of_crambin(tmp_path)
+        before = path.read_bytes()
+        link = tmp_path / "link.txt"
+        link.symlink_to(path)
+        result = run("check", path, "-o", link)
+        assert result.exit_code == 2
+        assert "is the input file" in result.stderr
+        assert path.read_bytes() == before
 
 
 class TestAltloc:
@@ -773,7 +690,7 @@ def test_module_entry_point():
 - [ ] **Step 2: Run the tests to verify they fail**
 
 Run: `PYTHONPATH=python /Users/johnss51/Applications/micromamba/envs/main/bin/python -m pytest tests/python/test_cli.py -q -p no:cacheprovider`
-Expected: the 5 Task 1 tests pass; the new tests fail with exit code 2 and `No such command 'check'`.
+Expected: `17 failed, 5 passed`; the five Task 1 tests pass and the new ones fail with exit code 2 from `No such command 'check'`.
 
 - [ ] **Step 3: Write `python/oehealth/cli/reading.py`**
 
@@ -851,6 +768,501 @@ is the parsed ``oehealth.to_json`` object, so all formats agree.
 
 from __future__ import annotations
 
+import json
+from typing import Any, Protocol, TextIO
+
+from openeye import oechem
+from rich.console import Console
+
+import oehealth
+
+__all__ = ["JsonLinesWriter", "JsonWriter", "Writer", "make_console", "make_record"]
+
+Record = dict[str, Any]
+
+# Width of a table written to a file or a pipe, where there is no terminal to
+# measure; wide enough that assessment names and metrics are not wrapped.
+_FILE_WIDTH = 200
+
+
+class Writer(Protocol):
+    """What ``check`` needs from a report writer."""
+
+    def write(self, record: Record) -> None:
+        """Write one molecule's record."""
+
+    def close(self) -> None:
+        """Finish the report; the stream itself is closed by the caller."""
+
+
+def make_record(source: str, index: int, mol: oechem.OEMolBase, result: Any) -> Record:
+    """Build the record every writer reads for one molecule.
+
+    :param source: The input path as given on the command line.
+    :param index: The 0-based position of the molecule in its file.
+    :param mol: The molecule, for its title.
+    :param result: The ``AssessmentResult`` of the root suite.
+    :returns: ``{"source", "index", "title", "result"}``.
+    """
+    return {
+        "source": source,
+        "index": index,
+        "title": mol.GetTitle(),
+        "result": json.loads(oehealth.to_json(result)),
+    }
+
+
+class JsonWriter:
+    """Write one JSON document holding every record.
+
+    The document is written as records arrive, so no record is kept; close()
+    ends it, which keeps it valid when the run stops early.
+    """
+
+    def __init__(self, stream: TextIO) -> None:
+        self._stream = stream
+        self._count = 0
+        envelope = {
+            "oehealth_version": oehealth.__version__,
+            "schema_version": oehealth.JSON_SCHEMA_VERSION,
+        }
+        # The envelope minus its closing brace, so "molecules" can follow.
+        self._stream.write(json.dumps(envelope)[:-1] + ', "molecules": [')
+
+    def write(self, record: Record) -> None:
+        self._stream.write(("," if self._count else "") + "\n" + json.dumps(record))
+        self._count += 1
+
+    def close(self) -> None:
+        self._stream.write("\n]}\n")
+        self._stream.flush()
+
+
+class JsonLinesWriter:
+    """Write one record per line, flushed as each molecule finishes."""
+
+    def __init__(self, stream: TextIO) -> None:
+        self._stream = stream
+
+    def write(self, record: Record) -> None:
+        self._stream.write(json.dumps(record) + "\n")
+        self._stream.flush()
+
+    def close(self) -> None:
+        self._stream.flush()
+
+
+def make_console(stream: TextIO) -> Console:
+    """Return a rich console on a stream: coloured on a terminal, plain text elsewhere."""
+    console = Console(file=stream, highlight=False)
+    if not console.is_terminal:
+        console.width = _FILE_WIDTH
+    return console
+```
+
+- [ ] **Step 5: Replace `python/oehealth/cli/__init__.py`**
+
+```python
+"""The ``oehealth`` command line: run assessments on structure files.
+
+``oehealth check`` assesses every molecule of every input file and writes a
+JSON or JSON Lines report; ``oehealth list`` names the suites and
+assessments it can run. ``import oehealth`` never imports this package.
+"""
+
+from __future__ import annotations
+
+import sys
+from collections.abc import Sequence
+from typing import TextIO
+
+import rich_click as click
+from rich.table import Table
+from rich.text import Text
+
+import oehealth
+from oehealth.cli.reading import read_molecules, same_file
+from oehealth.cli.running import ASSESSMENTS, SUITES, build_root
+from oehealth.cli.writers import (
+    JsonLinesWriter,
+    JsonWriter,
+    Writer,
+    make_console,
+    make_record,
+)
+
+__all__ = ["main"]
+
+_COMPLETENESS = {"info": oehealth.Severity_INFO, "warning": oehealth.Severity_WARNING}
+_FAILING = {"fail": {"FAIL", "ERROR"}, "warn": {"WARN", "FAIL", "ERROR"}}
+
+
+def _report_problem(message: str) -> None:
+    click.echo(f"oehealth: {message}", err=True)
+
+
+def _open_report(path: str) -> TextIO:
+    """Open the report stream: standard output for ``-``, otherwise a new file."""
+    if path == "-":
+        return sys.stdout
+    return open(path, "w", encoding="utf-8")
+
+
+def _make_writer(output_format: str, stream: TextIO) -> Writer:
+    if output_format == "jsonl":
+        return JsonLinesWriter(stream)
+    return JsonWriter(stream)
+
+
+def _check_paths(files: Sequence[str], output: str) -> None:
+    """Refuse a report path that names an input, before anything is opened."""
+    if output == "-":
+        return
+    for source in files:
+        if same_file(output, source):
+            raise click.UsageError(f"--output {output} is the input file {source}")
+
+
+@click.group()
+@click.version_option(oehealth.__version__, prog_name="oehealth")
+def main() -> None:
+    """Assess the health of molecular structures with oehealth."""
+
+
+@main.command(name="list")
+def list_command() -> None:
+    """List the suites and single assessments that check can run."""
+    console = make_console(sys.stdout)
+    severity = oehealth.Severity_WARNING
+    suites = Table("suite", "description", "children", title="Suites")
+    for name in sorted(SUITES):
+        suite = SUITES[name](severity)
+        children = ", ".join(child.GetName() for child in suite.GetChildren())
+        suites.add_row(Text(suite.GetName()), Text(suite.GetDescription()), Text(children))
+    assessments = Table("assessment", "description", title="Assessments")
+    for name in sorted(ASSESSMENTS):
+        assessment = ASSESSMENTS[name](severity)
+        assessments.add_row(Text(assessment.GetName()), Text(assessment.GetDescription()))
+    console.print(suites)
+    console.print(assessments)
+
+
+@main.command()
+@click.argument("files", nargs=-1, required=True, type=click.Path(exists=True, dir_okay=False))
+@click.option(
+    "--suite",
+    "suites",
+    multiple=True,
+    type=click.Choice(sorted(SUITES)),
+    help="Run this suite. Repeatable.",
+)
+@click.option(
+    "--assessment",
+    "assessments",
+    multiple=True,
+    type=click.Choice(sorted(ASSESSMENTS)),
+    help="Run this single assessment. Repeatable.",
+)
+@click.option(
+    "--completeness-severity",
+    type=click.Choice(["info", "warning"]),
+    default="warning",
+    show_default=True,
+    help="Severity of missing-atom and chain-break findings.",
+)
+@click.option("--altloc", is_flag=True, help="Keep every alternate location of PDB files.")
+@click.option(
+    "--format",
+    "output_format",
+    type=click.Choice(["json", "jsonl"]),
+    default="json",
+    show_default=True,
+    help="Report format.",
+)
+@click.option(
+    "-o", "--output", default="-", show_default=True, help="Report path, or - for standard output."
+)
+@click.option(
+    "--fail-on",
+    type=click.Choice(["fail", "warn"]),
+    default="fail",
+    show_default=True,
+    help="Lowest root status that gives exit status 1.",
+)
+@click.pass_context
+def check(
+    ctx: click.Context,
+    files: tuple[str, ...],
+    suites: tuple[str, ...],
+    assessments: tuple[str, ...],
+    completeness_severity: str,
+    altloc: bool,
+    output_format: str,
+    output: str,
+    fail_on: str,
+) -> None:
+    """Assess every molecule of every FILE and write a report.
+
+    Exit status 0 means no molecule failed, 1 that a molecule's status is FAIL
+    or ERROR (or WARN with --fail-on warn), and 2 a usage or input problem.
+    """
+    _check_paths(files, output)
+
+    try:
+        stream = _open_report(output)
+    except OSError as error:
+        _report_problem(f"{output}: {error.strerror or error}")
+        ctx.exit(2)
+
+    root = build_root(suites, assessments, _COMPLETENESS[completeness_severity])
+    problems = 0
+    failed = False
+
+    def problem(path: str, reason: str) -> None:
+        nonlocal problems
+        problems += 1
+        _report_problem(f"{path}: {reason}")
+
+    try:
+        writer = _make_writer(output_format, stream)
+        for source, index, mol in read_molecules(files, altloc, problem):
+            # Run raises for a molecule it cannot assess (no 3D coordinates);
+            # that molecule is reported and the rest are still checked.
+            try:
+                result = root.Run(mol)
+            except Exception as error:
+                problem(source, f"molecule {index}: {error}")
+                continue
+            record = make_record(source, index, mol, result)
+            writer.write(record)
+            failed |= record["result"]["status"] in _FAILING[fail_on]
+        writer.close()
+    finally:
+        if output != "-":
+            stream.close()
+    ctx.exit(2 if problems else 1 if failed else 0)
+```
+
+- [ ] **Step 6: Run the tests to verify they pass**
+
+Run: `PYTHONPATH=python /Users/johnss51/Applications/micromamba/envs/main/bin/python -m pytest tests/python/test_cli.py -q -p no:cacheprovider`
+Expected: `22 passed`.
+
+- [ ] **Step 7: Lint, format and type-check**
+
+Run: `ruff format --check python/oehealth/cli tests/python/test_cli.py && ruff check python/oehealth/cli tests/python/test_cli.py && mypy --python-executable /Users/johnss51/Applications/micromamba/envs/main/bin/python python/oehealth/cli tests/python/test_cli.py`
+Expected: no reformatting, `All checks passed!`, `Success: no issues found`.
+
+- [ ] **Step 8: Commit**
+
+```bash
+git add python/oehealth/cli tests/python/test_cli.py
+git diff --cached | python3 ~/.claude/scripts/realval-scan.py
+git commit -m "feat: add oehealth check with JSON and JSON Lines reports"
+```
+
+---
+
+### Task 3: Table and CSV reports
+
+**Risk tier:** high — adds the two remaining report writers and changes the default format
+
+**Depends on:** Task 2
+
+**Files:**
+- Modify (replace whole file): `python/oehealth/cli/writers.py`
+- Modify (replace whole file): `python/oehealth/cli/__init__.py`
+- Modify: `tests/python/test_cli.py` (import block, one constant, three classes)
+
+**Interfaces:**
+- Consumes: everything Task 2 produced.
+- Produces:
+  - In `oehealth.cli.writers`: `SEVERITY_RANK = {"INFO": 0, "WARNING": 1, "ERROR": 2}`, `CSV_COLUMNS` (the 17 column names), `iter_findings(node) -> Iterator[tuple[str, dict]]`, `iter_leaves(node) -> Iterator[dict]`, `CsvWriter(stream: TextIO, min_severity: str)` and `TableWriter(stream: TextIO, findings: bool, min_severity: str)`; `min_severity` is `"info"`, `"warning"` or `"error"`.
+  - In `oehealth.cli`: `_make_writer(output_format: str, stream: TextIO, findings: bool, min_severity: str) -> Writer`; `check` gains `--format table|csv` (default `table`), `--findings` and `--min-severity`.
+
+**Mirror:** `python/oehealth/view.py:28-32`, the severity colours the table copies.
+
+Notes for the implementer:
+
+- `--min-severity` counts as given only when `ctx.get_parameter_source("min_severity")` is not `ParameterSource.DEFAULT`; that is how an explicit `--min-severity` with `--format json` is told apart from the default.
+- The summary table's metrics are the `to_json` values formatted with `:g` (`n_assessed=337`, `rmsz=1.14466`); `to_json` stores every metric as a float, so `337.0` would otherwise fill the column.
+- Table cells are `rich.text.Text` objects so that `[` in a finding message is never read as rich markup.
+
+- [ ] **Step 1: Write the failing tests**
+
+In `tests/python/test_cli.py`, replace the import lines
+
+```python
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+from click.testing import CliRunner
+```
+
+with
+
+```python
+import csv
+import io
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+from click.testing import CliRunner
+```
+
+insert this immediately after the line `MYOGLOBIN = str(DATA_DIR / "1A6M.pdb")`, with one blank line before it:
+
+```python
+# Leaf assessments of the default root, depth first.
+DEFAULT_LEAVES = [
+    "bond_lengths",
+    "bond_angles",
+    "clashes",
+    "valence",
+    "ramachandran",
+    "missing_atoms",
+    "atom_integrity",
+    "chain_breaks",
+    "peptide_omega",
+    "ca_chirality",
+    "cbeta_deviation",
+    "buried_unsatisfied_hbonds",
+    "ligand_bond_lengths",
+    "ligand_planarity",
+]
+```
+
+and insert these classes immediately before the line `class TestExitStatus:`:
+
+```python
+class TestCsv:
+    def rows(self, *args):
+        result = run("check", CRAMBIN, "--format", "csv", *args)
+        assert result.exit_code == 0, result.output
+        return list(csv.reader(io.StringIO(result.stdout)))
+
+    def test_one_row_per_finding(self):
+        header, *rows = self.rows()
+        assert header == [
+            "source",
+            "index",
+            "title",
+            "assessment",
+            "code",
+            "severity",
+            "kind",
+            "chain",
+            "residue_name",
+            "residue_number",
+            "insert_code",
+            "subject_atoms",
+            "partner_atoms",
+            "observed",
+            "expected",
+            "deviation",
+            "message",
+        ]
+        root = build_root([], [], oehealth.Severity_WARNING)
+        expected = list(all_findings(json.loads(oehealth.to_json(root.Run(read_first(CRAMBIN))))))
+        assert len(rows) == len(expected) == 10
+        first = dict(zip(header, rows[0], strict=True))
+        assert first["assessment"] == "bond_lengths"
+        assert (first["chain"], first["residue_name"], first["residue_number"]) == (
+            "A",
+            "GLU",
+            "23",
+        )
+        assert first["subject_atoms"] == "A GLU 23 CD; A GLU 23 OE1"
+        assert first["partner_atoms"] == ""
+
+    def test_null_values_are_empty_cells(self):
+        header, *rows = self.rows()
+        buried = [
+            dict(zip(header, row, strict=True))
+            for row in rows
+            if row[3] == "buried_unsatisfied_hbonds"
+        ]
+        assert buried and all(row["deviation"] == "" for row in buried)
+
+    def test_min_severity_filters_rows(self):
+        header, *rows = self.rows("--min-severity", "error")
+        assert header[0] == "source"
+        assert rows == []
+
+
+class TestTable:
+    def test_summary_has_a_row_per_leaf(self):
+        result = run("check", CRAMBIN)
+        assert result.exit_code == 0, result.output
+        lines = result.stdout.splitlines()
+        for name in DEFAULT_LEAVES:
+            assert sum(1 for line in lines if f" {name} " in line) == 1, name
+        assert "Findings" not in result.stdout
+
+    def test_findings_table_respects_min_severity(self):
+        result = run("check", CRAMBIN, "--findings")
+        assert "A GLU 23 CD-OE1" in result.stdout
+        result = run("check", CRAMBIN, "--findings", "--min-severity", "error")
+        assert result.exit_code == 0, result.output
+        assert "A GLU 23 CD-OE1" not in result.stdout
+
+    def test_rows_differ_by_index_when_titles_repeat(self, tmp_path):
+        mol = read_first(IMATINIB)
+        path = write_molecules(tmp_path / "two.sdf", [mol, mol])
+        result = run("check", path, "--assessment", "ligand_bond_lengths")
+        assert "Summary" in result.stdout
+        rows = [line for line in result.stdout.splitlines() if "ligand_bond_lengths" in line]
+        assert len(rows) == 2
+        assert rows[0] != rows[1]
+
+    def test_file_output_has_no_escape_codes(self, tmp_path):
+        report = tmp_path / "report.txt"
+        result = run("check", CRAMBIN, "--findings", "-o", report)
+        assert result.exit_code == 0, result.output
+        text = report.read_text()
+        assert "bond_lengths" in text
+        assert "\x1b[" not in text
+
+
+class TestFormatOptions:
+    @pytest.mark.parametrize(
+        ("args", "message"),
+        [
+            (["--findings", "--format", "json"], "--findings applies only"),
+            (["--min-severity", "warning", "--format", "json"], "--min-severity applies only"),
+            (["--min-severity", "warning", "--format", "jsonl"], "--min-severity applies only"),
+            (["--min-severity", "warning"], "--min-severity applies only"),
+        ],
+    )
+    def test_options_that_do_not_apply(self, args, message):
+        result = run("check", CRAMBIN, *args)
+        assert result.exit_code == 2
+        assert message in result.stderr
+```
+
+- [ ] **Step 2: Run the tests to verify they fail**
+
+Run: `PYTHONPATH=python /Users/johnss51/Applications/micromamba/envs/main/bin/python -m pytest tests/python/test_cli.py -q -p no:cacheprovider`
+Expected: `11 failed, 22 passed`; every new `TestCsv`, `TestTable` and `TestFormatOptions` test fails (`--format csv` is not a valid choice, there is no `--findings` or `--min-severity` option, and the default output is JSON).
+
+- [ ] **Step 3: Replace `python/oehealth/cli/writers.py`**
+
+```python
+"""Report writers for ``oehealth check``: table, JSON, JSON Lines and CSV.
+
+Every writer reads the record built by :func:`make_record`, whose ``result``
+is the parsed ``oehealth.to_json`` object, so all formats agree.
+"""
+
+from __future__ import annotations
+
 import csv
 import json
 from collections.abc import Iterator
@@ -873,6 +1285,7 @@ __all__ = [
     "Writer",
     "iter_findings",
     "iter_leaves",
+    "make_console",
     "make_record",
 ]
 
@@ -1152,7 +1565,7 @@ class TableWriter:
         self._console.file.flush()
 ```
 
-- [ ] **Step 5: Replace `python/oehealth/cli/__init__.py`**
+- [ ] **Step 4: Replace `python/oehealth/cli/__init__.py`**
 
 ```python
 """The ``oehealth`` command line: run assessments on structure files.
@@ -1165,6 +1578,7 @@ assessments it can run. ``import oehealth`` never imports this package.
 from __future__ import annotations
 
 import sys
+from collections.abc import Sequence
 from typing import TextIO
 
 import rich_click as click
@@ -1173,7 +1587,7 @@ from rich.table import Table
 from rich.text import Text
 
 import oehealth
-from oehealth.cli.reading import read_molecules
+from oehealth.cli.reading import read_molecules, same_file
 from oehealth.cli.running import ASSESSMENTS, SUITES, build_root
 from oehealth.cli.writers import (
     CsvWriter,
@@ -1210,6 +1624,15 @@ def _make_writer(output_format: str, stream: TextIO, findings: bool, min_severit
     if output_format == "csv":
         return CsvWriter(stream, min_severity)
     return TableWriter(stream, findings, min_severity)
+
+
+def _check_paths(files: Sequence[str], output: str) -> None:
+    """Refuse a report path that names an input, before anything is opened."""
+    if output == "-":
+        return
+    for source in files:
+        if same_file(output, source):
+            raise click.UsageError(f"--output {output} is the input file {source}")
 
 
 @click.group()
@@ -1311,6 +1734,8 @@ def check(
         output_format in ("json", "jsonl") or (output_format == "table" and not findings)
     ):
         raise click.UsageError("--min-severity applies only to --format csv and to --findings")
+    _check_paths(files, output)
+
     try:
         stream = _open_report(output)
     except OSError as error:
@@ -1346,140 +1771,58 @@ def check(
     ctx.exit(2 if problems else 1 if failed else 0)
 ```
 
-- [ ] **Step 6: Run the tests to verify they pass**
+- [ ] **Step 5: Run the tests to verify they pass**
 
 Run: `PYTHONPATH=python /Users/johnss51/Applications/micromamba/envs/main/bin/python -m pytest tests/python/test_cli.py -q -p no:cacheprovider`
-Expected: `30 passed`.
+Expected: `33 passed`.
 
-- [ ] **Step 7: Look at the table once**
+- [ ] **Step 6: Look at the table once**
 
 Run: `PYTHONPATH=python /Users/johnss51/Applications/micromamba/envs/main/bin/python -m oehealth.cli check tests/data/1crn.pdb --findings`
 Expected: a "Summary" table with 14 rows (bond_lengths through ligand_planarity) and a "Findings" table with 10 rows, the first `A GLU 23 CD-OE1 1.193 A (ideal 1.252, Z -5.4)`; exit status 0.
 
-- [ ] **Step 8: Lint, format and type-check**
+- [ ] **Step 7: Lint, format and type-check**
 
 Run: `ruff format --check python/oehealth/cli tests/python/test_cli.py && ruff check python/oehealth/cli tests/python/test_cli.py && mypy --python-executable /Users/johnss51/Applications/micromamba/envs/main/bin/python python/oehealth/cli tests/python/test_cli.py`
 Expected: no reformatting, `All checks passed!`, `Success: no issues found`.
 
-- [ ] **Step 9: Commit**
+- [ ] **Step 8: Commit**
 
 ```bash
 git add python/oehealth/cli tests/python/test_cli.py
 git diff --cached | python3 ~/.claude/scripts/realval-scan.py
-git commit -m "feat: add oehealth check with table, JSON, JSON Lines and CSV reports"
+git commit -m "feat: add table and CSV reports to oehealth check"
 ```
 
 ---
 
-### Task 3: Annotation, output-path checks and write failures
+### Task 4: Write failures and closed pipes
 
-**Risk tier:** standard — file writing and path-safety rules that protect input files
+**Risk tier:** high — error handling around every write to the report
 
-**Depends on:** Task 2
+**Depends on:** Task 3
 
 **Files:**
-- Create: `python/oehealth/cli/annotate.py`
 - Modify (replace whole file): `python/oehealth/cli/__init__.py`
-- Modify: `tests/python/test_cli.py` (two insertions)
+- Modify: `tests/python/test_cli.py` (two classes)
 
 **Interfaces:**
-- Consumes: `same_file`, `read_molecules` (Task 2), the writers and `make_record` (Task 2), `build_root` (Task 1).
-- Produces:
-  - `oehealth.cli.annotate.ANNOTATION_EXTENSIONS = (".pdb", ".ent", ".cif", ".oeb")`.
-  - `oehealth.cli.annotate.is_annotation_path(path: str) -> bool`.
-  - `oehealth.cli.annotate.AnnotationWriter(path: str, by_residue: bool)` with `write(mol, result)` and `close()`; the constructor and `write` raise `OSError`.
-  - `check` gains `--annotate PATH` and `--by-residue`.
-
-**Mirror:** `README.md:254-264`, how `annotate_molecule` and `oemolostream` are used together.
+- Consumes: `_open_report` (Task 2; the tests monkeypatch `oehealth.cli._open_report`), the writers (Tasks 2 and 3).
+- Produces: in `oehealth.cli`, `_close_quietly(stream: TextIO) -> None` and `_silence_stdout() -> None`; `check` exits 2 on a failed write.
 
 Notes for the implementer:
 
-- `annotate_molecule` writes the severity code to each residue's B-factor. PDB, mmCIF and OEB files keep it; SDF and MOL2 do not, which is why other extensions are a usage error.
-- The output-path check runs before anything is opened, so `-o` naming an input can no longer truncate it.
 - A failed write skips `writer.close()`, so a broken JSON report is not given a closing bracket; input problems (an empty file, a molecule without coordinates) still close it.
 - A `BrokenPipeError` (the reader closed stdout, as `| head` does) prints nothing and points stdout at the null device, because the interpreter would otherwise report the pipe again when it flushes at exit.
 
 - [ ] **Step 1: Write the failing tests**
 
-In `tests/python/test_cli.py`, insert this helper immediately before the line `class TestList:`:
+In `tests/python/test_cli.py`, insert these classes immediately before the line `class TestAltloc:`:
 
 ```python
-def bfactors(path):
-    return [oechem.OEAtomGetResidue(atom).GetBFactor() for atom in read_first(path).GetAtoms()]
-```
-
-and insert these classes immediately before the line `class TestAltloc:`:
-
-```python
-class TestAnnotate:
-    @pytest.mark.parametrize("suffix", ["pdb", "oeb"])
-    def test_bfactors_match_annotate_molecule(self, tmp_path, suffix):
-        out = tmp_path / f"annotated.{suffix}"
-        result = run("check", CRAMBIN, "--format", "json", "--annotate", out)
-        assert result.exit_code == 0, result.output
-        mol = read_first(CRAMBIN)
-        oehealth.annotate_molecule(mol, build_root([], [], oehealth.Severity_WARNING).Run(mol))
-        expected = [oechem.OEAtomGetResidue(atom).GetBFactor() for atom in mol.GetAtoms()]
-        assert bfactors(out) == expected
-        assert max(expected) == 2.0
-
-    def test_input_is_not_changed(self, tmp_path):
-        before = Path(CRAMBIN).read_bytes()
-        run("check", CRAMBIN, "--annotate", tmp_path / "out.pdb")
-        assert Path(CRAMBIN).read_bytes() == before
-
-    def test_unsupported_extension_is_a_usage_error(self, tmp_path):
-        result = run("check", IMATINIB, "--annotate", tmp_path / "out.sdf")
-        assert result.exit_code == 2
-        assert not (tmp_path / "out.sdf").exists()
-
-    def test_by_residue_needs_annotate(self):
-        assert run("check", CRAMBIN, "--by-residue").exit_code == 2
-
-    def test_missing_directory_fails_before_the_report(self, tmp_path):
-        result = run(
-            "check", CRAMBIN, "--format", "jsonl", "--annotate", tmp_path / "absent" / "out.pdb"
-        )
-        assert result.exit_code == 2
-        assert result.stdout == ""
-        assert "absent" in result.stderr
-
-
-class TestOutputPaths:
-    def copy_of_crambin(self, tmp_path):
-        path = tmp_path / "1crn.pdb"
-        path.write_bytes(Path(CRAMBIN).read_bytes())
-        return path
-
-    @pytest.mark.parametrize("option", ["-o", "--annotate"])
-    def test_output_naming_an_input(self, tmp_path, option):
-        path = self.copy_of_crambin(tmp_path)
-        before = path.read_bytes()
-        assert run("check", path, option, path).exit_code == 2
-        assert path.read_bytes() == before
-
-    def test_relative_output_naming_an_input(self, tmp_path, monkeypatch):
-        path = self.copy_of_crambin(tmp_path)
-        before = path.read_bytes()
-        monkeypatch.chdir(tmp_path)
-        assert run("check", path, "-o", "1crn.pdb").exit_code == 2
-        assert path.read_bytes() == before
-
-    def test_symlink_to_an_input(self, tmp_path):
-        path = self.copy_of_crambin(tmp_path)
-        before = path.read_bytes()
-        link = tmp_path / "link.txt"
-        link.symlink_to(path)
-        assert run("check", path, "-o", link).exit_code == 2
-        assert path.read_bytes() == before
-
-    def test_report_and_annotation_naming_one_file(self, tmp_path):
-        out = tmp_path / "out.pdb"
-        assert run("check", CRAMBIN, "-o", out, "--annotate", out).exit_code == 2
-        assert not out.exists()
-
-
 class FailingStream(io.StringIO):
+    """A report stream whose every write raises the given error."""
+
     def __init__(self, error):
         super().__init__()
         self.error = error
@@ -1510,7 +1853,381 @@ class TestWriteFailures:
 - [ ] **Step 2: Run the tests to verify they fail**
 
 Run: `PYTHONPATH=python /Users/johnss51/Applications/micromamba/envs/main/bin/python -m pytest tests/python/test_cli.py -q -p no:cacheprovider`
-Expected: `8 failed, 35 passed`. The failures are `test_bfactors_match_annotate_molecule[pdb]` and `[oeb]` and `test_missing_directory_fails_before_the_report` (no `--annotate` option yet, and the last fails on the missing directory name in stderr); `test_output_naming_an_input[-o]`, `test_relative_output_naming_an_input` and `test_symlink_to_an_input` (the input file is truncated); and both `TestWriteFailures` tests (an uncaught `OSError`). The other new tests already pass because an unknown option also exits 2.
+Expected: `2 failed, 33 passed`; both `TestWriteFailures` tests fail on an uncaught `OSError`.
+
+- [ ] **Step 3: Replace `python/oehealth/cli/__init__.py`**
+
+```python
+"""The ``oehealth`` command line: run assessments on structure files.
+
+``oehealth check`` assesses every molecule of every input file and writes a
+table, JSON, JSON Lines or CSV report; ``oehealth list`` names the suites and
+assessments it can run. ``import oehealth`` never imports this package.
+"""
+
+from __future__ import annotations
+
+import os
+import sys
+from collections.abc import Sequence
+from typing import TextIO
+
+import rich_click as click
+from click.core import ParameterSource
+from rich.table import Table
+from rich.text import Text
+
+import oehealth
+from oehealth.cli.reading import read_molecules, same_file
+from oehealth.cli.running import ASSESSMENTS, SUITES, build_root
+from oehealth.cli.writers import (
+    CsvWriter,
+    JsonLinesWriter,
+    JsonWriter,
+    TableWriter,
+    Writer,
+    make_console,
+    make_record,
+)
+
+__all__ = ["main"]
+
+_COMPLETENESS = {"info": oehealth.Severity_INFO, "warning": oehealth.Severity_WARNING}
+_FAILING = {"fail": {"FAIL", "ERROR"}, "warn": {"WARN", "FAIL", "ERROR"}}
+
+
+def _report_problem(message: str) -> None:
+    click.echo(f"oehealth: {message}", err=True)
+
+
+def _open_report(path: str) -> TextIO:
+    """Open the report stream: standard output for ``-``, otherwise a new file."""
+    if path == "-":
+        return sys.stdout
+    return open(path, "w", encoding="utf-8")
+
+
+def _make_writer(output_format: str, stream: TextIO, findings: bool, min_severity: str) -> Writer:
+    if output_format == "json":
+        return JsonWriter(stream)
+    if output_format == "jsonl":
+        return JsonLinesWriter(stream)
+    if output_format == "csv":
+        return CsvWriter(stream, min_severity)
+    return TableWriter(stream, findings, min_severity)
+
+
+def _check_paths(files: Sequence[str], output: str) -> None:
+    """Refuse a report path that names an input, before anything is opened."""
+    if output == "-":
+        return
+    for source in files:
+        if same_file(output, source):
+            raise click.UsageError(f"--output {output} is the input file {source}")
+
+
+@click.group()
+@click.version_option(oehealth.__version__, prog_name="oehealth")
+def main() -> None:
+    """Assess the health of molecular structures with oehealth."""
+
+
+@main.command(name="list")
+def list_command() -> None:
+    """List the suites and single assessments that check can run."""
+    console = make_console(sys.stdout)
+    severity = oehealth.Severity_WARNING
+    suites = Table("suite", "description", "children", title="Suites")
+    for name in sorted(SUITES):
+        suite = SUITES[name](severity)
+        children = ", ".join(child.GetName() for child in suite.GetChildren())
+        suites.add_row(Text(suite.GetName()), Text(suite.GetDescription()), Text(children))
+    assessments = Table("assessment", "description", title="Assessments")
+    for name in sorted(ASSESSMENTS):
+        assessment = ASSESSMENTS[name](severity)
+        assessments.add_row(Text(assessment.GetName()), Text(assessment.GetDescription()))
+    console.print(suites)
+    console.print(assessments)
+
+
+@main.command()
+@click.argument("files", nargs=-1, required=True, type=click.Path(exists=True, dir_okay=False))
+@click.option(
+    "--suite",
+    "suites",
+    multiple=True,
+    type=click.Choice(sorted(SUITES)),
+    help="Run this suite. Repeatable.",
+)
+@click.option(
+    "--assessment",
+    "assessments",
+    multiple=True,
+    type=click.Choice(sorted(ASSESSMENTS)),
+    help="Run this single assessment. Repeatable.",
+)
+@click.option(
+    "--completeness-severity",
+    type=click.Choice(["info", "warning"]),
+    default="warning",
+    show_default=True,
+    help="Severity of missing-atom and chain-break findings.",
+)
+@click.option("--altloc", is_flag=True, help="Keep every alternate location of PDB files.")
+@click.option(
+    "--format",
+    "output_format",
+    type=click.Choice(["table", "json", "jsonl", "csv"]),
+    default="table",
+    show_default=True,
+    help="Report format.",
+)
+@click.option(
+    "-o", "--output", default="-", show_default=True, help="Report path, or - for standard output."
+)
+@click.option("--findings", is_flag=True, help="Add a table of findings (table format only).")
+@click.option(
+    "--min-severity",
+    type=click.Choice(["info", "warning", "error"]),
+    default="info",
+    show_default=True,
+    help="Lowest finding severity in the findings table and the CSV.",
+)
+@click.option(
+    "--fail-on",
+    type=click.Choice(["fail", "warn"]),
+    default="fail",
+    show_default=True,
+    help="Lowest root status that gives exit status 1.",
+)
+@click.pass_context
+def check(
+    ctx: click.Context,
+    files: tuple[str, ...],
+    suites: tuple[str, ...],
+    assessments: tuple[str, ...],
+    completeness_severity: str,
+    altloc: bool,
+    output_format: str,
+    output: str,
+    findings: bool,
+    min_severity: str,
+    fail_on: str,
+) -> None:
+    """Assess every molecule of every FILE and write a report.
+
+    Exit status 0 means no molecule failed, 1 that a molecule's status is FAIL
+    or ERROR (or WARN with --fail-on warn), and 2 a usage or input problem.
+    """
+    if findings and output_format != "table":
+        raise click.UsageError("--findings applies only to --format table")
+    if ctx.get_parameter_source("min_severity") != ParameterSource.DEFAULT and (
+        output_format in ("json", "jsonl") or (output_format == "table" and not findings)
+    ):
+        raise click.UsageError("--min-severity applies only to --format csv and to --findings")
+    _check_paths(files, output)
+
+    try:
+        stream = _open_report(output)
+    except OSError as error:
+        _report_problem(f"{output}: {error.strerror or error}")
+        ctx.exit(2)
+
+    root = build_root(suites, assessments, _COMPLETENESS[completeness_severity])
+    problems = 0
+    failed = False
+
+    def problem(path: str, reason: str) -> None:
+        nonlocal problems
+        problems += 1
+        _report_problem(f"{path}: {reason}")
+
+    try:
+        writer = _make_writer(output_format, stream, findings, min_severity)
+        for source, index, mol in read_molecules(files, altloc, problem):
+            # Run raises for a molecule it cannot assess (no 3D coordinates);
+            # that molecule is reported and the rest are still checked.
+            try:
+                result = root.Run(mol)
+            except Exception as error:
+                problem(source, f"molecule {index}: {error}")
+                continue
+            record = make_record(source, index, mol, result)
+            writer.write(record)
+            failed |= record["result"]["status"] in _FAILING[fail_on]
+        # A failed write skips this, so a broken report is not given an ending.
+        writer.close()
+        if output != "-":
+            stream.close()
+    except BrokenPipeError:
+        # The reader closed standard output (as "| head" does). Nothing is
+        # printed, and the interpreter must not report the pipe again at exit.
+        _silence_stdout()
+        ctx.exit(2)
+    except OSError as error:
+        label = "standard output" if output == "-" else output
+        _report_problem(f"{label}: {error.strerror}" if error.strerror else str(error))
+        if output != "-":
+            _close_quietly(stream)
+        ctx.exit(2)
+    ctx.exit(2 if problems else 1 if failed else 0)
+
+
+def _close_quietly(stream: TextIO) -> None:
+    """Close a report file after a failed write, ignoring a second failure."""
+    try:
+        stream.close()
+    except OSError:
+        pass
+
+
+def _silence_stdout() -> None:
+    """Point standard output at the null device so the exit flush cannot fail."""
+    try:
+        devnull = os.open(os.devnull, os.O_WRONLY)
+        os.dup2(devnull, sys.stdout.fileno())
+    except (OSError, ValueError, AttributeError):
+        pass
+```
+
+- [ ] **Step 4: Run the tests to verify they pass**
+
+Run: `PYTHONPATH=python /Users/johnss51/Applications/micromamba/envs/main/bin/python -m pytest tests/python/test_cli.py -q -p no:cacheprovider`
+Expected: `35 passed`.
+
+- [ ] **Step 5: Check a real closed pipe**
+
+Run:
+
+```bash
+PYTHONPATH=python /Users/johnss51/Applications/micromamba/envs/main/bin/python - <<'EOF'
+import subprocess, sys
+args = [sys.executable, "-m", "oehealth.cli", "check", "--format", "jsonl"] + ["tests/data/1crn.pdb"] * 30
+p = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+p.stdout.read(10)
+p.stdout.close()
+err = p.stderr.read().decode()
+p.wait()
+print("exit", p.returncode, "stderr", repr(err))
+EOF
+```
+
+Expected: `exit 2 stderr ''`.
+
+- [ ] **Step 6: Lint, format and type-check**
+
+Run: `ruff format --check python/oehealth/cli tests/python/test_cli.py && ruff check python/oehealth/cli tests/python/test_cli.py && mypy --python-executable /Users/johnss51/Applications/micromamba/envs/main/bin/python python/oehealth/cli tests/python/test_cli.py`
+Expected: no reformatting, `All checks passed!`, `Success: no issues found`.
+
+- [ ] **Step 7: Commit**
+
+```bash
+git add python/oehealth/cli tests/python/test_cli.py
+git diff --cached | python3 ~/.claude/scripts/realval-scan.py
+git commit -m "feat: report failed writes from oehealth check with exit status 2"
+```
+
+---
+
+### Task 5: Annotated structures
+
+**Risk tier:** high — writes structure files and extends the input-overwrite checks to them
+
+**Depends on:** Task 4
+
+**Files:**
+- Create: `python/oehealth/cli/annotate.py`
+- Modify (replace whole file): `python/oehealth/cli/__init__.py`
+- Modify: `tests/python/test_cli.py` (one helper, two classes)
+
+**Interfaces:**
+- Consumes: `same_file` (Task 2), the write-failure handling (Task 4), `build_root` (Task 1).
+- Produces:
+  - `oehealth.cli.annotate.ANNOTATION_EXTENSIONS = (".pdb", ".ent", ".cif", ".oeb")`.
+  - `oehealth.cli.annotate.is_annotation_path(path: str) -> bool`.
+  - `oehealth.cli.annotate.AnnotationWriter(path: str, by_residue: bool)` with `write(mol, result) -> None` and `close() -> None`; the constructor and `write` raise `OSError`.
+  - In `oehealth.cli`: `_check_paths(files: Sequence[str], output: str, annotate: str | None) -> None`; `check` gains `--annotate PATH` and `--by-residue`.
+
+**Mirror:** `README.md:254-264`, how `annotate_molecule` and `oemolostream` are used together.
+
+Notes for the implementer:
+
+- `annotate_molecule` writes the severity code to each residue's B-factor. PDB, mmCIF and OEB files keep it; SDF and MOL2 do not, which is why other extensions are a usage error.
+- `AnnotationWriter.write` raises `OSError` when `OEWriteMolecule` fails, so Task 4's handling reports it with exit status 2.
+
+- [ ] **Step 1: Write the failing tests**
+
+In `tests/python/test_cli.py`, insert this helper immediately before the line `class TestList:`:
+
+```python
+def bfactors(path):
+    return [oechem.OEAtomGetResidue(atom).GetBFactor() for atom in read_first(path).GetAtoms()]
+```
+
+insert this class immediately before the line `class TestExitStatus:`:
+
+```python
+class TestAnnotate:
+    @pytest.mark.parametrize("suffix", ["pdb", "oeb"])
+    def test_bfactors_match_annotate_molecule(self, tmp_path, suffix):
+        out = tmp_path / f"annotated.{suffix}"
+        result = run("check", CRAMBIN, "--format", "json", "--annotate", out)
+        assert result.exit_code == 0, result.output
+        mol = read_first(CRAMBIN)
+        oehealth.annotate_molecule(mol, build_root([], [], oehealth.Severity_WARNING).Run(mol))
+        expected = [oechem.OEAtomGetResidue(atom).GetBFactor() for atom in mol.GetAtoms()]
+        assert bfactors(out) == expected
+        assert max(expected) == 2.0
+
+    def test_input_is_not_changed(self, tmp_path):
+        before = Path(CRAMBIN).read_bytes()
+        result = run("check", CRAMBIN, "--annotate", tmp_path / "out.pdb")
+        assert result.exit_code == 0, result.output
+        assert Path(CRAMBIN).read_bytes() == before
+
+    def test_unsupported_extension_is_a_usage_error(self, tmp_path):
+        result = run("check", IMATINIB, "--annotate", tmp_path / "out.sdf")
+        assert result.exit_code == 2
+        assert "--annotate must end in" in result.stderr
+        assert not (tmp_path / "out.sdf").exists()
+
+    def test_by_residue_needs_annotate(self):
+        result = run("check", CRAMBIN, "--by-residue")
+        assert result.exit_code == 2
+        assert "--by-residue applies only with --annotate" in result.stderr
+
+    def test_missing_directory_fails_before_the_report(self, tmp_path):
+        out = tmp_path / "absent" / "out.pdb"
+        result = run("check", CRAMBIN, "--format", "jsonl", "--annotate", out)
+        assert result.exit_code == 2
+        assert result.stdout == ""
+        assert f"{out}: cannot be opened for writing" in result.stderr
+```
+
+and insert this class immediately before the line `class TestAltloc:`:
+
+```python
+class TestAnnotationPaths:
+    def test_annotation_naming_an_input(self, tmp_path):
+        path = copy_of_crambin(tmp_path)
+        before = path.read_bytes()
+        result = run("check", path, "--annotate", path)
+        assert result.exit_code == 2
+        assert "is the input file" in result.stderr
+        assert path.read_bytes() == before
+
+    def test_report_and_annotation_naming_one_file(self, tmp_path):
+        out = tmp_path / "out.pdb"
+        result = run("check", CRAMBIN, "-o", out, "--annotate", out)
+        assert result.exit_code == 2
+        assert "name the same file" in result.stderr
+        assert not out.exists()
+```
+
+- [ ] **Step 2: Run the tests to verify they fail**
+
+Run: `PYTHONPATH=python /Users/johnss51/Applications/micromamba/envs/main/bin/python -m pytest tests/python/test_cli.py -q -p no:cacheprovider`
+Expected: `8 failed, 35 passed`; every new `TestAnnotate` and `TestAnnotationPaths` test fails, because there is no `--annotate` or `--by-residue` option yet.
 
 - [ ] **Step 3: Write `python/oehealth/cli/annotate.py`**
 
@@ -1839,57 +2556,38 @@ def _silence_stdout() -> None:
 Run: `PYTHONPATH=python /Users/johnss51/Applications/micromamba/envs/main/bin/python -m pytest tests/python/test_cli.py -q -p no:cacheprovider`
 Expected: `43 passed`.
 
-- [ ] **Step 6: Check a real closed pipe**
-
-Run:
-
-```bash
-PYTHONPATH=python /Users/johnss51/Applications/micromamba/envs/main/bin/python - <<'EOF'
-import subprocess, sys
-args = [sys.executable, "-m", "oehealth.cli", "check", "--format", "jsonl"] + ["tests/data/1crn.pdb"] * 30
-p = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-p.stdout.read(10)
-p.stdout.close()
-err = p.stderr.read().decode()
-p.wait()
-print("exit", p.returncode, "stderr", repr(err))
-EOF
-```
-
-Expected: `exit 2 stderr ''`.
-
-- [ ] **Step 7: Lint, format and type-check**
+- [ ] **Step 6: Lint, format and type-check**
 
 Run: `ruff format --check python/oehealth/cli tests/python/test_cli.py && ruff check python/oehealth/cli tests/python/test_cli.py && mypy --python-executable /Users/johnss51/Applications/micromamba/envs/main/bin/python python/oehealth/cli tests/python/test_cli.py`
 Expected: no reformatting, `All checks passed!`, `Success: no issues found`.
 
-- [ ] **Step 8: Run the whole Python suite**
+- [ ] **Step 7: Run the whole Python suite**
 
 Run: `PYTHONPATH=python /Users/johnss51/Applications/micromamba/envs/main/bin/python -m pytest tests/python -q -p no:cacheprovider`
 Expected: every test passes (the CLI adds 43 to the existing count).
 
-- [ ] **Step 9: Commit**
+- [ ] **Step 8: Commit**
 
 ```bash
 git add python/oehealth/cli tests/python/test_cli.py
 git diff --cached | python3 ~/.claude/scripts/realval-scan.py
-git commit -m "feat: annotate structures from oehealth check and guard its outputs"
+git commit -m "feat: write annotated structures from oehealth check"
 ```
 
 ---
 
-### Task 4: README section and the installed-script check in CI
+### Task 6: README section and the installed-script check in CI
 
-**Risk tier:** standard — release workflow edits on three platforms plus user documentation
+**Risk tier:** high — edits the release workflow whose wheel jobs gate the PyPI upload
 
-**Depends on:** Task 3
+**Depends on:** Task 5
 
 **Files:**
 - Modify: `README.md:296-298` (insert the new section before `## Project Structure`) and `README.md:325` (structure tree)
 - Modify: `.github/workflows/build-wheels.yml:161-165`, `:264-268`, `:407-410`
 
 **Interfaces:**
-- Consumes: the command and options as built in Tasks 1 to 3.
+- Consumes: the command and options as built in Tasks 1 to 5.
 - Produces: nothing code depends on.
 
 - [ ] **Step 1: Add the README section**
