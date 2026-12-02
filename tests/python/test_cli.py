@@ -5,6 +5,7 @@ import errno
 import io
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -41,6 +42,31 @@ DEFAULT_LEAVES = [
     "ligand_bond_lengths",
     "ligand_planarity",
 ]
+
+
+_ANSI = re.compile(r"\x1b\[[0-9;]*m")
+_PANEL = re.compile(r"[\u2500\u2502\u256d\u256e\u256f\u2570]")
+
+
+def plain(text):
+    """Return CLI output without colour codes, panel borders or line wrapping.
+
+    rich-click draws usage errors in a coloured panel, wrapped to the panel's
+    width, whenever FORCE_COLOR, PY_COLORS or GITHUB_ACTIONS is set (as in CI).
+    """
+    return " ".join(_PANEL.sub(" ", _ANSI.sub("", text)).split())
+
+
+@pytest.fixture(autouse=True)
+def _no_forced_terminal(monkeypatch):
+    """Keep rich from treating captured output as a colour terminal.
+
+    rich reads these when each console is made, so a developer's exported
+    FORCE_COLOR would otherwise colour and narrow every table under test.
+    A test that needs one sets it itself.
+    """
+    monkeypatch.delenv("FORCE_COLOR", raising=False)
+    monkeypatch.delenv("TTY_COMPATIBLE", raising=False)
 
 
 def run(*args):
@@ -188,7 +214,7 @@ class TestJson:
         result = run("check", CRAMBIN, "--format", "json", "-o", report)
         assert result.exit_code == 0, result.output
         assert result.stdout == ""
-        assert json.loads(report.read_text())["molecules"][0]["title"] == "CRAMBIN"
+        assert json.loads(report.read_text(encoding="utf-8"))["molecules"][0]["title"] == "CRAMBIN"
 
 
 class TestCsv:
@@ -338,7 +364,7 @@ class TestTable:
         report = tmp_path / "report.txt"
         result = run("check", CRAMBIN, "--findings", "-o", report)
         assert result.exit_code == 0, result.output
-        text = report.read_text()
+        text = report.read_text(encoding="utf-8")
         assert "bond_lengths" in text
         assert "\x1b[" not in text
 
@@ -347,7 +373,7 @@ class TestTable:
         report = tmp_path / "report.txt"
         result = run("check", CRAMBIN, "--findings", "-o", report)
         assert result.exit_code == 0, result.output
-        lines = report.read_text().splitlines()
+        lines = report.read_text(encoding="utf-8").splitlines()
         assert not any("\x1b[" in line for line in lines)
         # The plain-text width, not the 80 columns rich assumes for a terminal.
         assert max(len(line) for line in lines) > 80
@@ -366,7 +392,7 @@ class TestFormatOptions:
     def test_options_that_do_not_apply(self, args, message):
         result = run("check", CRAMBIN, *args)
         assert result.exit_code == 2
-        assert message in result.stderr
+        assert message in plain(result.stderr)
 
 
 class TestAnnotate:
@@ -423,13 +449,13 @@ class TestAnnotate:
     def test_unsupported_extension_is_a_usage_error(self, tmp_path):
         result = run("check", IMATINIB, "--annotate", tmp_path / "out.sdf")
         assert result.exit_code == 2
-        assert "--annotate must end in" in result.stderr
+        assert "--annotate must end in" in plain(result.stderr)
         assert not (tmp_path / "out.sdf").exists()
 
     def test_by_residue_needs_annotate(self):
         result = run("check", CRAMBIN, "--by-residue")
         assert result.exit_code == 2
-        assert "--by-residue applies only with --annotate" in result.stderr
+        assert "--by-residue applies only with --annotate" in plain(result.stderr)
 
     def test_missing_directory_fails_before_the_report(self, tmp_path):
         out = tmp_path / "absent" / "out.pdb"
@@ -454,7 +480,7 @@ class TestAnnotate:
         result = run("check", CRAMBIN, "--format", "json", "-o", report, "--annotate", out)
         assert result.exit_code == 2
         assert f"{out}: cannot be opened for writing" in result.stderr
-        assert report.read_text() == "previous report\n"
+        assert report.read_text(encoding="utf-8") == "previous report\n"
 
     def test_unopenable_annotation_leaves_no_new_report_file(self, tmp_path):
         report = tmp_path / "report.json"
@@ -478,12 +504,12 @@ class TestExitStatus:
     def test_missing_file(self, tmp_path):
         result = run("check", tmp_path / "absent.pdb")
         assert result.exit_code == 2
-        assert "does not exist" in result.stderr
+        assert "does not exist" in plain(result.stderr)
 
     def test_unknown_suite(self):
         result = run("check", CRAMBIN, "--suite", "nonsense")
         assert result.exit_code == 2
-        assert "nonsense" in result.stderr
+        assert "nonsense" in plain(result.stderr)
 
     def test_empty_file_beside_a_good_one(self, tmp_path):
         empty = tmp_path / "empty.pdb"
@@ -516,7 +542,7 @@ class TestOutputPaths:
         before = path.read_bytes()
         result = run("check", path, "-o", path)
         assert result.exit_code == 2
-        assert "is the input file" in result.stderr
+        assert "is the input file" in plain(result.stderr)
         assert path.read_bytes() == before
 
     def test_relative_report_naming_an_input(self, tmp_path, monkeypatch):
@@ -525,7 +551,7 @@ class TestOutputPaths:
         monkeypatch.chdir(tmp_path)
         result = run("check", path, "-o", "1crn.pdb")
         assert result.exit_code == 2
-        assert "is the input file" in result.stderr
+        assert "is the input file" in plain(result.stderr)
         assert path.read_bytes() == before
 
     def test_symlink_to_an_input(self, tmp_path):
@@ -535,7 +561,7 @@ class TestOutputPaths:
         link.symlink_to(path)
         result = run("check", path, "-o", link)
         assert result.exit_code == 2
-        assert "is the input file" in result.stderr
+        assert "is the input file" in plain(result.stderr)
         assert path.read_bytes() == before
 
 
@@ -828,7 +854,9 @@ class TestEncoding:
         assert f"oehealth: {bad}: molecule 0: " in result.stderr
         assert "Traceback" not in result.stderr
         # The molecule that could not be recorded is not written; the next one is.
-        sources = [json.loads(line)["source"] for line in report.read_text().splitlines()]
+        sources = [
+            json.loads(line)["source"] for line in report.read_text(encoding="utf-8").splitlines()
+        ]
         assert sources == [CRAMBIN]
         assert bfactors(annotated)
 
@@ -869,14 +897,14 @@ class TestAnnotationPaths:
         before = path.read_bytes()
         result = run("check", path, "--annotate", path)
         assert result.exit_code == 2
-        assert "is the input file" in result.stderr
+        assert "is the input file" in plain(result.stderr)
         assert path.read_bytes() == before
 
     def test_report_and_annotation_naming_one_file(self, tmp_path):
         out = tmp_path / "out.pdb"
         result = run("check", CRAMBIN, "-o", out, "--annotate", out)
         assert result.exit_code == 2
-        assert "name the same file" in result.stderr
+        assert "name the same file" in plain(result.stderr)
         assert not out.exists()
 
 
