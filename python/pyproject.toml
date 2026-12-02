@@ -8,10 +8,16 @@ version = "0.3.0"
 requires-python = ">=3.11"
 dependencies = [
     "openeye-toolkits>=2026.1",
+    "rich>=13.0",
+    "click>=8.1",
+    "rich-click>=1.8",
 ]
 
 [project.optional-dependencies]
 view = ["cnotebook>=4.0"]
 
+[project.scripts]
+oehealth = "oehealth.cli:main"
+
 [tool.setuptools]
-packages = ["oehealth"]
+packages = ["oehealth", "oehealth.cli"]
