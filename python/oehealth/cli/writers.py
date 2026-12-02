@@ -136,9 +136,23 @@ def _atoms_with_role(finding: dict[str, Any], role: str) -> list[dict[str, Any]]
     return [atom for atom in finding["atoms"] if atom["role"] == role]
 
 
+_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
+
 def _cell(value: Any) -> Any:
     """Return a CSV cell: an empty string for null, otherwise the value."""
     return "" if value is None else value
+
+
+def _text_cell(value: str) -> str:
+    """Return a CSV text cell that spreadsheet software will not evaluate.
+
+    A cell starting with ``=``, ``+``, ``-``, ``@``, a tab or a carriage return
+    is run as a formula when the file is opened, and CSV quoting does not stop
+    that, so such a value (a title or file name from untrusted input) gets a
+    leading apostrophe.
+    """
+    return "'" + value if value.startswith(_FORMULA_PREFIXES) else value
 
 
 class JsonWriter:
@@ -198,23 +212,27 @@ class CsvWriter:
             atom = _residue_atom(finding)
             self._writer.writerow(
                 [
-                    record["source"],
+                    _text_cell(record["source"]),
                     record["index"],
-                    record["title"],
+                    _text_cell(record["title"]),
                     assessment,
                     finding["code"],
                     finding["severity"],
                     finding["kind"],
-                    atom["chain_id"] if atom else "",
-                    atom["residue_name"] if atom else "",
+                    _text_cell(atom["chain_id"]) if atom else "",
+                    _text_cell(atom["residue_name"]) if atom else "",
                     atom["residue_number"] if atom else "",
-                    atom["insert_code"] if atom else "",
-                    "; ".join(_atom_label(a) for a in _atoms_with_role(finding, "subject")),
-                    "; ".join(_atom_label(a) for a in _atoms_with_role(finding, "partner")),
+                    _text_cell(atom["insert_code"]) if atom else "",
+                    _text_cell(
+                        "; ".join(_atom_label(a) for a in _atoms_with_role(finding, "subject"))
+                    ),
+                    _text_cell(
+                        "; ".join(_atom_label(a) for a in _atoms_with_role(finding, "partner"))
+                    ),
                     _cell(finding["observed"]),
                     _cell(finding["expected"]),
                     _cell(finding["deviation"]),
-                    finding["message"],
+                    _text_cell(finding["message"]),
                 ]
             )
 

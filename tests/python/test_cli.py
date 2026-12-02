@@ -215,6 +215,25 @@ class TestCsv:
         assert first["subject_atoms"] == "A GLU 23 CD; A GLU 23 OE1"
         assert first["partner_atoms"] == ""
 
+    def test_formula_prefixes_are_neutralized(self, tmp_path):
+        mol = read_first(CRAMBIN)
+        mol.SetTitle("=1+1")
+        path = tmp_path / "formula.oeb"
+        ofs = oechem.oemolostream(str(path))
+        oechem.OEWriteMolecule(ofs, mol)
+        ofs.close()
+        result = run("check", path, "--format", "csv")
+        assert result.exit_code == 0, result.output
+        header, *rows = csv.reader(io.StringIO(result.stdout))
+        assert rows
+        titles = {dict(zip(header, row, strict=True))["title"] for row in rows}
+        assert titles == {"'=1+1"}
+        # Numeric columns stay numeric even when negative.
+        deviations = [dict(zip(header, row, strict=True))["deviation"] for row in rows]
+        negatives = [cell for cell in deviations if cell.startswith("-")]
+        assert negatives
+        assert all(float(cell) < 0 for cell in negatives)
+
     def test_null_values_are_empty_cells(self):
         header, *rows = self.rows()
         buried = [
