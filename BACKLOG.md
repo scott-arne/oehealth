@@ -82,3 +82,45 @@ reports that it was already added. Record the name only after `add_molecule`
 succeeds, or remove it when the add fails.
 
 Source: [docs/hyperpowers/specs/2026-11-30-finding-locations-design.md](docs/hyperpowers/specs/2026-11-30-finding-locations-design.md), docs/hyperpowers/plans/2026-11-30-finding-locations.md, Task 7
+
+# 2026-12-01: oehealth check drops buffered report output on an annotation write failure
+
+When writing the `--annotate` file fails while the report goes to standard
+output (`-o -`), `check` handles the error in its standard-output branch and
+points standard output at the null device, so report lines still in the
+buffer are lost. The message and exit status 2 are correct. Handle annotation
+write errors separately from report write errors in `check`'s `except OSError`
+block in `python/oehealth/cli/__init__.py`.
+
+Source: [docs/hyperpowers/specs/2026-12-01-command-line-design.md](docs/hyperpowers/specs/2026-12-01-command-line-design.md), docs/hyperpowers/plans/2026-12-01-command-line.md, Task 5
+
+# 2026-12-01: a failed oehealth check run leaves a truncated annotation file
+
+A run that stops on a write error leaves the `--annotate` file empty or
+truncated, replacing any earlier file at that path. Writing to a temporary
+file beside the target (keeping the `.pdb`/`.cif`/`.oeb`/`.gz` suffix so
+OEChem picks the format) and renaming it into place only on success would
+keep the earlier file. It would also close the check-then-open symlink race
+on `--annotate` that was declined during review. Mind Windows rename
+semantics when the target exists.
+
+Source: [docs/hyperpowers/specs/2026-12-01-command-line-design.md](docs/hyperpowers/specs/2026-12-01-command-line-design.md), docs/hyperpowers/plans/2026-12-01-command-line.md, Task 5
+
+# 2026-12-01: oehealth list exits 1 on a closed pipe
+
+`oehealth list | head -1` sometimes exits 1 without a message, through
+click's own broken-pipe handling, while `oehealth check` exits 2 in the same
+case. Route `list_command`'s output through the pipe-aware console and a
+handler like `check`'s so both commands behave the same.
+
+Source: [docs/hyperpowers/specs/2026-12-01-command-line-design.md](docs/hyperpowers/specs/2026-12-01-command-line-design.md), docs/hyperpowers/plans/2026-12-01-command-line.md, final review
+
+# 2026-12-01: summary table rounds large metric values
+
+The `check` summary table formats metrics with `f"{value:g}"` in
+`python/oehealth/cli/writers.py`, which keeps 6 significant digits and
+switches to exponent form at a million (`1234567` prints as `1.23457e+06`).
+The spec asks for values as `to_json` gives them. Print integers as integers
+and keep `:g` only for floats, or print the `to_json` value unchanged.
+
+Source: [docs/hyperpowers/specs/2026-12-01-command-line-design.md](docs/hyperpowers/specs/2026-12-01-command-line-design.md), docs/hyperpowers/plans/2026-12-01-command-line.md, final review
