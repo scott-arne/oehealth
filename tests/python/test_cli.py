@@ -1,6 +1,7 @@
 """Tests for the oehealth command line (oehealth.cli)."""
 
 import csv
+import errno
 import io
 import json
 import os
@@ -402,6 +403,35 @@ class TestWriteFailures:
         result = run("check", CRAMBIN, "--format", "jsonl")
         assert result.exit_code == 2
         assert result.stderr == ""
+
+    def test_closed_pipe_is_reported_for_a_named_output(self, monkeypatch, tmp_path):
+        target = str(tmp_path / "named.jsonl")
+        monkeypatch.setattr(
+            "oehealth.cli._open_report",
+            lambda path: FailingStream(BrokenPipeError(errno.EPIPE, "Broken pipe")),
+        )
+        result = run("check", CRAMBIN, "--format", "jsonl", "-o", target)
+        assert result.exit_code == 2
+        assert f"oehealth: {target}" in result.stderr
+        assert "Traceback" not in result.stderr
+
+    def test_closed_pipe_in_table_format_exits_2(self):
+        env = dict(os.environ)
+        env["PYTHONPATH"] = str(Path(oehealth.__file__).resolve().parents[1])
+        proc = subprocess.Popen(
+            [sys.executable, "-m", "oehealth.cli", "check", "--format", "table"] + [CRAMBIN] * 200,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            env=env,
+            cwd=Path(__file__).resolve().parents[2],
+        )
+        assert proc.stdout is not None and proc.stderr is not None
+        proc.stdout.read(10)
+        proc.stdout.close()
+        stderr = proc.stderr.read().decode()
+        proc.stderr.close()
+        assert proc.wait() == 2
+        assert stderr == ""
 
     def test_full_device_on_standard_output_exits_cleanly(self):
         # The failure shows up in the interpreter's exit flush, so it needs a

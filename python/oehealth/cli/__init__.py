@@ -199,12 +199,12 @@ def check(
         writer.close()
         if output != "-":
             stream.close()
-    except BrokenPipeError:
-        # The reader closed standard output (as "| head" does). Nothing is
-        # printed, and the interpreter must not report the pipe again at exit.
-        _silence_stdout()
-        ctx.exit(2)
     except OSError as error:
+        if isinstance(error, BrokenPipeError) and output == "-":
+            # The reader closed standard output (as "| head" does). Nothing is
+            # printed, and the interpreter must not report the pipe again at exit.
+            _silence_stdout()
+            ctx.exit(2)
         label = "standard output" if output == "-" else output
         _report_problem(f"{label}: {error.strerror}" if error.strerror else str(error))
         if output != "-":

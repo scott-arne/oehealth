@@ -7,6 +7,7 @@ is the parsed ``oehealth.to_json`` object, so all formats agree.
 from __future__ import annotations
 
 import csv
+import errno
 import json
 from collections.abc import Iterator
 from typing import Any, Protocol, TextIO
@@ -240,9 +241,21 @@ class CsvWriter:
         self._stream.flush()
 
 
+class _PipeAwareConsole(Console):
+    """A console that lets a closed pipe reach the caller.
+
+    rich's default handler redirects standard output and exits with status 1,
+    which would bypass the command's own handling of a failed write.
+    """
+
+    def on_broken_pipe(self) -> None:
+        self.quiet = True
+        raise BrokenPipeError(errno.EPIPE, "Broken pipe")
+
+
 def make_console(stream: TextIO) -> Console:
     """Return a rich console on a stream: coloured on a terminal, plain text elsewhere."""
-    console = Console(file=stream, highlight=False)
+    console = _PipeAwareConsole(file=stream, highlight=False)
     if not console.is_terminal:
         console.width = _FILE_WIDTH
     return console
