@@ -374,6 +374,36 @@ class TestOutputPaths:
         assert path.read_bytes() == before
 
 
+class FailingStream(io.StringIO):
+    """A report stream whose every write raises the given error."""
+
+    def __init__(self, error):
+        super().__init__()
+        self.error = error
+
+    def write(self, text):
+        raise self.error
+
+
+class TestWriteFailures:
+    def test_write_error_is_reported(self, monkeypatch):
+        error = OSError(28, "No space left on device")
+        monkeypatch.setattr("oehealth.cli._open_report", lambda path: FailingStream(error))
+        result = run("check", CRAMBIN, "--format", "jsonl")
+        assert result.exit_code == 2
+        assert "No space left on device" in result.stderr
+        assert "Traceback" not in result.stderr
+
+    def test_closed_pipe_is_quiet(self, monkeypatch):
+        monkeypatch.setattr(
+            "oehealth.cli._open_report",
+            lambda path: FailingStream(BrokenPipeError(32, "Broken pipe")),
+        )
+        result = run("check", CRAMBIN, "--format", "jsonl")
+        assert result.exit_code == 2
+        assert result.stderr == ""
+
+
 class TestAltloc:
     def test_altloc_changes_the_findings(self):
         def count(*flags):

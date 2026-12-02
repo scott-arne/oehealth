@@ -7,6 +7,7 @@ assessments it can run. ``import oehealth`` never imports this package.
 
 from __future__ import annotations
 
+import os
 import sys
 from collections.abc import Sequence
 from typing import TextIO
@@ -194,8 +195,36 @@ def check(
             record = make_record(source, index, mol, result)
             writer.write(record)
             failed |= record["result"]["status"] in _FAILING[fail_on]
+        # A failed write skips this, so a broken report is not given an ending.
         writer.close()
-    finally:
         if output != "-":
             stream.close()
+    except BrokenPipeError:
+        # The reader closed standard output (as "| head" does). Nothing is
+        # printed, and the interpreter must not report the pipe again at exit.
+        _silence_stdout()
+        ctx.exit(2)
+    except OSError as error:
+        label = "standard output" if output == "-" else output
+        _report_problem(f"{label}: {error.strerror}" if error.strerror else str(error))
+        if output != "-":
+            _close_quietly(stream)
+        ctx.exit(2)
     ctx.exit(2 if problems else 1 if failed else 0)
+
+
+def _close_quietly(stream: TextIO) -> None:
+    """Close a report file after a failed write, ignoring a second failure."""
+    try:
+        stream.close()
+    except OSError:
+        pass
+
+
+def _silence_stdout() -> None:
+    """Point standard output at the null device so the exit flush cannot fail."""
+    try:
+        devnull = os.open(os.devnull, os.O_WRONLY)
+        os.dup2(devnull, sys.stdout.fileno())
+    except (OSError, ValueError, AttributeError):
+        pass
