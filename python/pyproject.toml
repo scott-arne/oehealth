@@ -10,7 +10,7 @@ dependencies = [
     "openeye-toolkits>=2026.1",
     "rich>=13.0",
     "click>=8.2",
-    "rich-click>=1.8",
+    "rich-click>=1.8.9",
 ]
 
 [project.optional-dependencies]

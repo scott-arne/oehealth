@@ -116,16 +116,6 @@ and keep `:g` only for floats, or print the `to_json` value unchanged.
 
 Source: [docs/hyperpowers/specs/2026-12-01-command-line-design.md](docs/hyperpowers/specs/2026-12-01-command-line-design.md), docs/hyperpowers/plans/2026-12-01-command-line.md, final review
 
-# 2026-12-02: rich-click floor admits releases broken with click 8.2
-
-`pyproject.toml` and `python/pyproject.toml` require `click>=8.2` but still
-allow `rich-click>=1.8`. rich-click 1.8.0 to 1.8.8 call `make_metavar()`
-without a context, which click 8.2 rejects, so `oehealth --help` and usage
-errors fail where an old rich-click is pinned. Raise the floor to
-`rich-click>=1.8.9` in both files, ideally before the 0.4.0 release.
-
-Source: [docs/hyperpowers/specs/2026-12-01-command-line-design.md](docs/hyperpowers/specs/2026-12-01-command-line-design.md), docs/hyperpowers/plans/2026-12-01-command-line.md, final review re-run
-
 # 2026-12-02: clearer message for a molecule whose result cannot be recorded
 
 When `oehealth.to_json` fails for a molecule (for example a non-UTF-8 chain
