@@ -334,7 +334,9 @@ file.
   (as `A GLU 23 CD`), and the observed, expected and deviation values.
 
 `--min-severity` filters the findings table and the CSV; the JSON formats
-always hold every finding. `--annotate PATH` also writes each molecule with
+always hold every finding, so giving it with `--format json` or `jsonl`, or
+with the table format without `--findings`, is a usage error (exit status 2).
+`--annotate PATH` also writes each molecule with
 the severity code of each atom (0 to 3, as `annotate_molecule` writes it) in
 the B-factor column, and `--by-residue` gives every atom its residue's worst
 severity. The path must end in `.pdb`, `.ent`, `.cif` or `.oeb`, optionally
