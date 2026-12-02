@@ -1,23 +1,61 @@
 """The ``oehealth`` command line: run assessments on structure files.
 
 ``oehealth check`` assesses every molecule of every input file and writes a
-table, JSON, JSON Lines or CSV report; ``oehealth list`` names the suites and
+JSON or JSON Lines report; ``oehealth list`` names the suites and
 assessments it can run. ``import oehealth`` never imports this package.
 """
 
 from __future__ import annotations
 
 import sys
+from collections.abc import Sequence
+from typing import TextIO
 
 import rich_click as click
 from rich.table import Table
 from rich.text import Text
 
 import oehealth
-from oehealth.cli.running import ASSESSMENTS, SUITES
-from oehealth.cli.writers import make_console
+from oehealth.cli.reading import read_molecules, same_file
+from oehealth.cli.running import ASSESSMENTS, SUITES, build_root
+from oehealth.cli.writers import (
+    JsonLinesWriter,
+    JsonWriter,
+    Writer,
+    make_console,
+    make_record,
+)
 
 __all__ = ["main"]
+
+_COMPLETENESS = {"info": oehealth.Severity_INFO, "warning": oehealth.Severity_WARNING}
+_FAILING = {"fail": {"FAIL", "ERROR"}, "warn": {"WARN", "FAIL", "ERROR"}}
+
+
+def _report_problem(message: str) -> None:
+    click.echo(f"oehealth: {message}", err=True)
+
+
+def _open_report(path: str) -> TextIO:
+    """Open the report stream: standard output for ``-``, otherwise a new file."""
+    if path == "-":
+        return sys.stdout
+    return open(path, "w", encoding="utf-8")
+
+
+def _make_writer(output_format: str, stream: TextIO) -> Writer:
+    if output_format == "jsonl":
+        return JsonLinesWriter(stream)
+    return JsonWriter(stream)
+
+
+def _check_paths(files: Sequence[str], output: str) -> None:
+    """Refuse a report path that names an input, before anything is opened."""
+    if output == "-":
+        return
+    for source in files:
+        if same_file(output, source):
+            raise click.UsageError(f"--output {output} is the input file {source}")
 
 
 @click.group()
@@ -42,3 +80,99 @@ def list_command() -> None:
         assessments.add_row(Text(assessment.GetName()), Text(assessment.GetDescription()))
     console.print(suites)
     console.print(assessments)
+
+
+@main.command()
+@click.argument("files", nargs=-1, required=True, type=click.Path(exists=True, dir_okay=False))
+@click.option(
+    "--suite",
+    "suites",
+    multiple=True,
+    type=click.Choice(sorted(SUITES)),
+    help="Run this suite. Repeatable.",
+)
+@click.option(
+    "--assessment",
+    "assessments",
+    multiple=True,
+    type=click.Choice(sorted(ASSESSMENTS)),
+    help="Run this single assessment. Repeatable.",
+)
+@click.option(
+    "--completeness-severity",
+    type=click.Choice(["info", "warning"]),
+    default="warning",
+    show_default=True,
+    help="Severity of missing-atom and chain-break findings.",
+)
+@click.option("--altloc", is_flag=True, help="Keep every alternate location of PDB files.")
+@click.option(
+    "--format",
+    "output_format",
+    type=click.Choice(["json", "jsonl"]),
+    default="json",
+    show_default=True,
+    help="Report format.",
+)
+@click.option(
+    "-o", "--output", default="-", show_default=True, help="Report path, or - for standard output."
+)
+@click.option(
+    "--fail-on",
+    type=click.Choice(["fail", "warn"]),
+    default="fail",
+    show_default=True,
+    help="Lowest root status that gives exit status 1.",
+)
+@click.pass_context
+def check(
+    ctx: click.Context,
+    files: tuple[str, ...],
+    suites: tuple[str, ...],
+    assessments: tuple[str, ...],
+    completeness_severity: str,
+    altloc: bool,
+    output_format: str,
+    output: str,
+    fail_on: str,
+) -> None:
+    """Assess every molecule of every FILE and write a report.
+
+    Exit status 0 means no molecule failed, 1 that a molecule's status is FAIL
+    or ERROR (or WARN with --fail-on warn), and 2 a usage or input problem.
+    """
+    _check_paths(files, output)
+
+    try:
+        stream = _open_report(output)
+    except OSError as error:
+        _report_problem(f"{output}: {error.strerror or error}")
+        ctx.exit(2)
+
+    root = build_root(suites, assessments, _COMPLETENESS[completeness_severity])
+    problems = 0
+    failed = False
+
+    def problem(path: str, reason: str) -> None:
+        nonlocal problems
+        problems += 1
+        _report_problem(f"{path}: {reason}")
+
+    try:
+        writer = _make_writer(output_format, stream)
+        for source, index, mol in read_molecules(files, altloc, problem):
+            # Run raises for a molecule it cannot assess (no 3D coordinates);
+            # that molecule is reported and the rest are still checked.
+            try:
+                result = root.Run(mol)
+            except Exception as error:
+                problem(source, f"molecule {index}: {error}")
+                continue
+            record = make_record(source, index, mol, result)
+            writer.write(record)
+            failed |= record["result"]["status"] in _FAILING[fail_on]
+        writer.close()
+    finally:
+        if output != "-":
+            stream.close()
+    ctx.exit(2 if problems else 1 if failed else 0)
