@@ -17,6 +17,7 @@ import oehealth
 from oehealth.cli import main
 from oehealth.cli.annotate import AnnotationWriter
 from oehealth.cli.running import ASSESSMENTS, SUITES, build_root
+from oehealth.cli.writers import _valid_text
 
 DATA_DIR = Path(__file__).resolve().parents[1] / "data"
 CRAMBIN = str(DATA_DIR / "1crn.pdb")
@@ -645,6 +646,11 @@ class TestWriteFailures:
     def test_stream_close_failure_is_reported(self, monkeypatch, tmp_path):
         class ClosingBadly(io.StringIO):
             def close(self):
+                # Raise only the first time, so the finalizer's own close at
+                # garbage collection does not leave an unraisable exception.
+                if self.closed:
+                    return
+                super().close()
                 raise OSError(errno.EIO, "Input/output error")
 
         target = str(tmp_path / "report.json")
@@ -654,7 +660,37 @@ class TestWriteFailures:
         assert f"oehealth: {target}: Input/output error" in result.stderr
         assert "Traceback" not in result.stderr
 
-    def test_full_device_on_standard_output_exits_cleanly(self):
+    def test_report_preparation_failure_is_reported(self, monkeypatch, tmp_path):
+        closed = []
+
+        class UnemptiableFile(io.StringIO):
+            def seekable(self):
+                return True
+
+            def truncate(self, size=None):
+                raise OSError(errno.EIO, "Input/output error")
+
+            def close(self):
+                closed.append("report")
+                super().close()
+
+        def close_annotation(self):
+            closed.append("annotation")
+
+        monkeypatch.setattr(AnnotationWriter, "close", close_annotation)
+        target = str(tmp_path / "report.json")
+        monkeypatch.setattr("oehealth.cli._open_report", lambda path: (UnemptiableFile(), False))
+        result = run(
+            "check", CRAMBIN, "--format", "json", "-o", target, "--annotate", tmp_path / "out.pdb"
+        )
+        assert result.exit_code == 2
+        assert f"oehealth: {target}: Input/output error" in result.stderr
+        assert "Traceback" not in result.stderr
+        assert sorted(closed) == ["annotation", "report"]
+        assert result.stdout == ""
+
+    @pytest.mark.parametrize("command", [["check", "--format", "jsonl", CRAMBIN], ["list"]])
+    def test_full_device_on_standard_output_exits_cleanly(self, command):
         # The failure shows up in the interpreter's exit flush, so it needs a
         # real subprocess. The raw stream models a full device that stops
         # failing once standard output is redirected to the null device.
@@ -679,13 +715,13 @@ class FullDevice(io.RawIOBase):
 
 sys.stdout = io.TextIOWrapper(io.BufferedWriter(FullDevice()), encoding="utf-8")
 from oehealth.cli import main
-main(["check", "--format", "jsonl", sys.argv[1]], prog_name="oehealth")
+main(sys.argv[1:], prog_name="oehealth")
 """
         env = dict(os.environ)
         package_root = str(Path(oehealth.__file__).resolve().parents[1])
         env["PYTHONPATH"] = package_root
         proc = subprocess.run(
-            [sys.executable, "-c", script, CRAMBIN],
+            [sys.executable, "-c", script, *command],
             env=env,
             cwd=Path(__file__).resolve().parents[2],
             capture_output=True,
@@ -695,6 +731,39 @@ main(["check", "--format", "jsonl", sys.argv[1]], prog_name="oehealth")
         assert "oehealth: standard output: No space left on device" in proc.stderr
         assert "Traceback" not in proc.stderr
         assert "Exception ignored" not in proc.stderr
+
+    def test_closed_pipe_for_list_exits_2(self):
+        env = dict(os.environ)
+        env["PYTHONPATH"] = str(Path(oehealth.__file__).resolve().parents[1])
+        proc = subprocess.Popen(
+            [sys.executable, "-m", "oehealth.cli", "list"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            env=env,
+            cwd=Path(__file__).resolve().parents[2],
+        )
+        assert proc.stdout is not None and proc.stderr is not None
+        # Closing before the first write makes the failure certain, as list's
+        # whole output would otherwise fit in the pipe buffer.
+        proc.stdout.close()
+        stderr = proc.stderr.read().decode()
+        proc.stderr.close()
+        assert proc.wait() == 2
+        assert stderr == ""
+
+    @pytest.mark.parametrize("windows", [True, False])
+    def test_einval_on_standard_output_of_list(self, monkeypatch, windows):
+        monkeypatch.setattr("oehealth.cli._WINDOWS", windows)
+
+        class FailingConsole:
+            def print(self, *args):
+                raise OSError(errno.EINVAL, "Invalid argument")
+
+        monkeypatch.setattr("oehealth.cli.make_console", lambda stream: FailingConsole())
+        result = run("list")
+        assert result.exit_code == 2
+        assert ("Invalid argument" in result.stderr) is not windows
+        assert "Traceback" not in result.stderr
 
 
 class TestEncoding:
@@ -730,6 +799,39 @@ class TestEncoding:
         else:
             assert "caf\ufffd" in text
 
+    @staticmethod
+    def bad_chain_pdb(tmp_path):
+        """Backbone atoms of a few crambin residues, with the Latin-1 byte 0xE9 as chain id.
+
+        The missing side chains give findings that name the atoms, so the chain id
+        reaches ``to_json``.
+        """
+        lines = [
+            line
+            for line in Path(CRAMBIN).read_bytes().splitlines(keepends=True)
+            if line.startswith(b"ATOM")
+            and int(line[22:26]) <= 5
+            and line[12:16] in (b" N  ", b" CA ", b" C  ")
+        ]
+        path = tmp_path / "badchain.pdb"
+        path.write_bytes(b"".join(line[:21] + b"\xe9" + line[22:] for line in lines) + b"END\n")
+        return path
+
+    def test_undecodable_result_field_is_an_input_problem(self, tmp_path):
+        bad = self.bad_chain_pdb(tmp_path)
+        report = tmp_path / "report.jsonl"
+        annotated = tmp_path / "out.pdb"
+        result = run(
+            "check", bad, CRAMBIN, "--format", "jsonl", "-o", report, "--annotate", annotated
+        )
+        assert result.exit_code == 2, result.output
+        assert f"oehealth: {bad}: molecule 0: " in result.stderr
+        assert "Traceback" not in result.stderr
+        # The molecule that could not be recorded is not written; the next one is.
+        sources = [json.loads(line)["source"] for line in report.read_text().splitlines()]
+        assert sources == [CRAMBIN]
+        assert bfactors(annotated)
+
     def test_characters_the_stream_lacks_are_escaped(self, tmp_path):
         mol = distorted_imatinib()
         mol.SetTitle("\u03b1-tocopherol")
@@ -747,6 +849,18 @@ class TestEncoding:
         assert proc.returncode == 1, proc.stderr
         assert "Traceback" not in proc.stderr
         assert "\\u03b1-tocopherol" in proc.stdout
+
+
+class TestValidText:
+    @pytest.mark.parametrize("surrogate", ["\ud800", "\udbff", "\udc00", "\udce9", "\udfff"])
+    def test_every_lone_surrogate_becomes_the_replacement_character(self, surrogate):
+        assert _valid_text(f"a{surrogate}b") == "a\ufffdb"
+
+    def test_valid_text_is_unchanged(self):
+        assert (
+            _valid_text("caf\u00e9 \u03b1-tocopherol \U0001f600")
+            == "caf\u00e9 \u03b1-tocopherol \U0001f600"
+        )
 
 
 class TestAnnotationPaths:

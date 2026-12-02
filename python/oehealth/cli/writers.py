@@ -9,6 +9,7 @@ from __future__ import annotations
 import csv
 import errno
 import json
+import re
 import sys
 from collections.abc import Iterator
 from typing import Any, Protocol, TextIO
@@ -84,12 +85,19 @@ class Writer(Protocol):
         """Finish the report; the stream itself is closed by the caller."""
 
 
+_OTHER_SURROGATES = re.compile("[\ud800-\udc7f\udd00-\udfff]")
+
+
 def _valid_text(text: str) -> str:
     """Return text with each lone surrogate replaced by U+FFFD.
 
     OEChem and the filesystem hand a byte that is not valid UTF-8 to Python as a
     lone surrogate, which no strict encoder (and no strict JSON parser) accepts.
+    Those are U+DC80 to U+DCFF, which surrogateescape turns back into the bytes
+    so that a run of them that is valid UTF-8 is recovered; any other lone
+    surrogate has no byte to escape to and is replaced first.
     """
+    text = _OTHER_SURROGATES.sub("\ufffd", text)
     return text.encode("utf-8", "surrogateescape").decode("utf-8", "replace")
 
 

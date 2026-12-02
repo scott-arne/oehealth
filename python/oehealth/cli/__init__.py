@@ -11,7 +11,7 @@ import errno
 import os
 import sys
 from collections.abc import Sequence
-from typing import TextIO
+from typing import NoReturn, TextIO
 
 import rich_click as click
 from click.core import ParameterSource
@@ -52,8 +52,8 @@ def _open_report(path: str) -> tuple[TextIO, bool]:
     """
     if path == "-":
         # A title or path outside the terminal's or code page's encoding must be
-        # escaped rather than abort the report. CliRunner's stream and other
-        # replacements may lack reconfigure, and then keep their own errors mode.
+        # escaped rather than abort the report. A replacement stream that lacks
+        # reconfigure keeps its own errors mode.
         reconfigure = getattr(sys.stdout, "reconfigure", None)
         if reconfigure is not None:
             reconfigure(errors="backslashreplace")
@@ -98,7 +98,8 @@ def main() -> None:
 
 
 @main.command(name="list")
-def list_command() -> None:
+@click.pass_context
+def list_command(ctx: click.Context) -> None:
     """List the suites and single assessments that check can run."""
     console = make_console(sys.stdout)
     severity = oehealth.Severity_WARNING
@@ -111,8 +112,11 @@ def list_command() -> None:
     for name in sorted(ASSESSMENTS):
         assessment = ASSESSMENTS[name](severity)
         assessments.add_row(Text(assessment.GetName()), Text(assessment.GetDescription()))
-    console.print(suites)
-    console.print(assessments)
+    try:
+        console.print(suites)
+        console.print(assessments)
+    except OSError as error:
+        _standard_output_failed(ctx, error)
 
 
 @main.command()
@@ -221,8 +225,15 @@ def check(
         _report_problem(str(error))
         ctx.exit(2)
     if output != "-" and stream.seekable():
-        stream.seek(0)
-        stream.truncate()
+        try:
+            stream.seek(0)
+            stream.truncate()
+        except OSError as error:
+            if annotator is not None:
+                annotator.close()
+            _close_quietly(stream)
+            _report_problem(f"{output}: {error.strerror or error}")
+            ctx.exit(2)
 
     root = build_root(suites, assessments, _COMPLETENESS[completeness_severity])
     problems = 0
@@ -243,7 +254,13 @@ def check(
             except Exception as error:
                 problem(source, f"molecule {index}: {error}")
                 continue
-            record = make_record(source, index, mol, result)
+            # to_json rejects text that is not valid UTF-8 (a chain id, say), so a
+            # record that cannot be built is the same kind of problem.
+            try:
+                record = make_record(source, index, mol, result)
+            except Exception as error:
+                problem(source, f"molecule {index}: {error}")
+                continue
             writer.write(record)
             if annotator is not None:
                 annotator.write(mol, result)
@@ -253,27 +270,27 @@ def check(
         if output != "-":
             stream.close()
     except OSError as error:
-        closed_pipe = isinstance(error, BrokenPipeError) or (
-            _WINDOWS and error.errno == errno.EINVAL
-        )
-        if closed_pipe and output == "-":
-            # The reader closed standard output (as "| head" does). Nothing is
-            # printed, and the interpreter must not report the pipe again at exit.
-            _silence_stdout()
-            ctx.exit(2)
-        label = "standard output" if output == "-" else output
-        _report_problem(f"{label}: {error.strerror}" if error.strerror else str(error))
-        if output != "-":
-            _close_quietly(stream)
-        else:
-            # The failed write left bytes in sys.stdout's buffer; without this
-            # the exit flush fails again with a traceback and status 120.
-            _silence_stdout()
+        if output == "-":
+            _standard_output_failed(ctx, error)
+        _report_problem(f"{output}: {error.strerror}" if error.strerror else str(error))
+        _close_quietly(stream)
         ctx.exit(2)
     finally:
         if annotator is not None:
             annotator.close()
     ctx.exit(2 if problems else 1 if failed else 0)
+
+
+def _standard_output_failed(ctx: click.Context, error: OSError) -> NoReturn:
+    """Report a failed write to standard output and exit with status 2."""
+    closed_pipe = isinstance(error, BrokenPipeError) or (_WINDOWS and error.errno == errno.EINVAL)
+    # The failed write left bytes in sys.stdout's buffer; silencing it keeps the
+    # exit flush from failing again with a traceback and status 120.
+    _silence_stdout()
+    if not closed_pipe:
+        # A closed pipe is the reader's choice (as "| head" does), so it is not reported.
+        _report_problem(f"standard output: {error.strerror}" if error.strerror else str(error))
+    ctx.exit(2)
 
 
 def _close_quietly(stream: TextIO) -> None:

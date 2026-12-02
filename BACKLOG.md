@@ -106,15 +106,6 @@ semantics when the target exists.
 
 Source: [docs/hyperpowers/specs/2026-12-01-command-line-design.md](docs/hyperpowers/specs/2026-12-01-command-line-design.md), docs/hyperpowers/plans/2026-12-01-command-line.md, Task 5
 
-# 2026-12-01: oehealth list exits 1 on a closed pipe
-
-`oehealth list | head -1` sometimes exits 1 without a message, through
-click's own broken-pipe handling, while `oehealth check` exits 2 in the same
-case. Route `list_command`'s output through the pipe-aware console and a
-handler like `check`'s so both commands behave the same.
-
-Source: [docs/hyperpowers/specs/2026-12-01-command-line-design.md](docs/hyperpowers/specs/2026-12-01-command-line-design.md), docs/hyperpowers/plans/2026-12-01-command-line.md, final review
-
 # 2026-12-01: summary table rounds large metric values
 
 The `check` summary table formats metrics with `f"{value:g}"` in
