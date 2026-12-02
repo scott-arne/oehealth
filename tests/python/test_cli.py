@@ -340,6 +340,31 @@ class TestAnnotate:
         assert result.stdout == ""
         assert f"{out}: cannot be opened for writing" in result.stderr
 
+    def test_unopenable_report_keeps_an_existing_annotation_file(self, tmp_path):
+        existing = copy_of_crambin(tmp_path)
+        before = existing.read_bytes()
+        report = tmp_path / "absent" / "report.json"
+        result = run("check", CRAMBIN, "--format", "json", "-o", report, "--annotate", existing)
+        assert result.exit_code == 2
+        assert str(report) in result.stderr
+        assert existing.read_bytes() == before
+
+    def test_unopenable_annotation_keeps_an_existing_report_file(self, tmp_path):
+        report = tmp_path / "report.json"
+        report.write_text("previous report\n")
+        out = tmp_path / "absent" / "out.pdb"
+        result = run("check", CRAMBIN, "--format", "json", "-o", report, "--annotate", out)
+        assert result.exit_code == 2
+        assert f"{out}: cannot be opened for writing" in result.stderr
+        assert report.read_text() == "previous report\n"
+
+    def test_unopenable_annotation_leaves_no_new_report_file(self, tmp_path):
+        report = tmp_path / "report.json"
+        out = tmp_path / "absent" / "out.pdb"
+        result = run("check", CRAMBIN, "--format", "json", "-o", report, "--annotate", out)
+        assert result.exit_code == 2
+        assert not report.exists()
+
 
 class TestExitStatus:
     def test_warnings_pass_by_default(self):

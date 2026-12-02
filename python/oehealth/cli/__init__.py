@@ -42,10 +42,14 @@ def _report_problem(message: str) -> None:
 
 
 def _open_report(path: str) -> TextIO:
-    """Open the report stream: standard output for ``-``, otherwise a new file."""
+    """Open the report stream: standard output for ``-``, otherwise the named file.
+
+    The file is opened for appending so that opening does not empty it; the
+    caller empties it once every output is known to open.
+    """
     if path == "-":
         return sys.stdout
-    return open(path, "w", encoding="utf-8")
+    return open(path, "a", encoding="utf-8")
 
 
 def _make_writer(output_format: str, stream: TextIO, findings: bool, min_severity: str) -> Writer:
@@ -184,18 +188,26 @@ def check(
         raise click.UsageError("--by-residue applies only with --annotate")
     _check_paths(files, output, annotate)
 
-    try:
-        annotator = AnnotationWriter(annotate, by_residue) if annotate is not None else None
-    except OSError as error:
-        _report_problem(str(error))
-        ctx.exit(2)
+    # Both outputs must open before either is emptied, so a run that cannot
+    # open one leaves an existing file at the other path intact.
+    created = output != "-" and not os.path.lexists(output)
     try:
         stream = _open_report(output)
     except OSError as error:
-        if annotator is not None:
-            annotator.close()
         _report_problem(f"{output}: {error.strerror or error}")
         ctx.exit(2)
+    try:
+        annotator = AnnotationWriter(annotate, by_residue) if annotate is not None else None
+    except OSError as error:
+        if output != "-":
+            _close_quietly(stream)
+            if created:
+                _remove_quietly(output)
+        _report_problem(str(error))
+        ctx.exit(2)
+    if output != "-" and stream.seekable():
+        stream.seek(0)
+        stream.truncate()
 
     root = build_root(suites, assessments, _COMPLETENESS[completeness_severity])
     problems = 0
@@ -250,6 +262,14 @@ def _close_quietly(stream: TextIO) -> None:
     """Close a report file after a failed write, ignoring a second failure."""
     try:
         stream.close()
+    except OSError:
+        pass
+
+
+def _remove_quietly(path: str) -> None:
+    """Remove a file this run created, ignoring a failure to do so."""
+    try:
+        os.remove(path)
     except OSError:
         pass
 
