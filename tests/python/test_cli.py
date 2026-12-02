@@ -455,7 +455,7 @@ class FailingStream(io.StringIO):
 class TestWriteFailures:
     def test_write_error_is_reported(self, monkeypatch):
         error = OSError(28, "No space left on device")
-        monkeypatch.setattr("oehealth.cli._open_report", lambda path: FailingStream(error))
+        monkeypatch.setattr("oehealth.cli._open_report", lambda path: (FailingStream(error), False))
         result = run("check", CRAMBIN, "--format", "jsonl")
         assert result.exit_code == 2
         assert "No space left on device" in result.stderr
@@ -464,7 +464,7 @@ class TestWriteFailures:
     def test_closed_pipe_is_quiet(self, monkeypatch):
         monkeypatch.setattr(
             "oehealth.cli._open_report",
-            lambda path: FailingStream(BrokenPipeError(32, "Broken pipe")),
+            lambda path: (FailingStream(BrokenPipeError(32, "Broken pipe")), False),
         )
         result = run("check", CRAMBIN, "--format", "jsonl")
         assert result.exit_code == 2
@@ -474,7 +474,7 @@ class TestWriteFailures:
         target = str(tmp_path / "named.jsonl")
         monkeypatch.setattr(
             "oehealth.cli._open_report",
-            lambda path: FailingStream(BrokenPipeError(errno.EPIPE, "Broken pipe")),
+            lambda path: (FailingStream(BrokenPipeError(errno.EPIPE, "Broken pipe")), False),
         )
         result = run("check", CRAMBIN, "--format", "jsonl", "-o", target)
         assert result.exit_code == 2

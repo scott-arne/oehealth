@@ -41,15 +41,21 @@ def _report_problem(message: str) -> None:
     click.echo(f"oehealth: {message}", err=True)
 
 
-def _open_report(path: str) -> TextIO:
+def _open_report(path: str) -> tuple[TextIO, bool]:
     """Open the report stream: standard output for ``-``, otherwise the named file.
 
-    The file is opened for appending so that opening does not empty it; the
-    caller empties it once every output is known to open.
+    :returns: The stream and whether this call created the file.
     """
     if path == "-":
-        return sys.stdout
-    return open(path, "a", encoding="utf-8")
+        return sys.stdout, False
+    # Exclusive creation decides ownership in the open itself, so a file that
+    # another process creates concurrently is never mistaken for ours and
+    # removed. An existing file is opened for appending so that opening does
+    # not empty it; the caller empties it once every output is known to open.
+    try:
+        return open(path, "x", encoding="utf-8"), True
+    except FileExistsError:
+        return open(path, "a", encoding="utf-8"), False
 
 
 def _make_writer(output_format: str, stream: TextIO, findings: bool, min_severity: str) -> Writer:
@@ -190,9 +196,8 @@ def check(
 
     # Both outputs must open before either is emptied, so a run that cannot
     # open one leaves an existing file at the other path intact.
-    created = output != "-" and not os.path.lexists(output)
     try:
-        stream = _open_report(output)
+        stream, created = _open_report(output)
     except OSError as error:
         _report_problem(f"{output}: {error.strerror or error}")
         ctx.exit(2)
