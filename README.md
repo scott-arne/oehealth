@@ -295,6 +295,57 @@ highlights the bonds and atoms its findings name.
 The `OEGraphMol` object passes directly from Python to C++ via cross-runtime
 SWIG typemaps. No SMILES round-trip or manual pointer handling is needed.
 
+## Command line
+
+Installing the package also installs the `oehealth` command, which runs the
+assessments on structure files without writing Python. `python -m
+oehealth.cli` runs the same command. `oehealth list` names the suites and
+assessments it can run; `oehealth check` assesses every molecule of every file
+it is given, in any format OEChem reads.
+
+```bash
+oehealth check tests/data/1crn.pdb                        # summary table
+oehealth check tests/data/1crn.pdb --findings             # and a table of findings
+oehealth check poses.sdf --format json -o report.json     # the full JSON report
+oehealth check *.pdb --format csv --min-severity error    # a CSV of ERROR findings
+oehealth check tests/data/1crn.pdb --annotate annotated.pdb
+```
+
+By default each molecule runs `protein_health` and then `ligand_geometry`
+under one root suite named `oehealth`. A suite with nothing to check reports
+NOT_APPLICABLE, so a protein, a ligand and a complex all work without flags.
+`--suite NAME` and `--assessment NAME`, each repeatable, run those instead.
+`--completeness-severity info` lists missing atoms and chain breaks without
+changing the status, and `--altloc` keeps every alternate location of a PDB
+file.
+
+`--format` chooses the report, written to standard output or to `-o PATH`:
+
+- `table` (the default): one row per molecule and assessment with its status,
+  finding counts (INFO/WARNING/ERROR) and metrics; `--findings` adds one row
+  per finding. Colour is used only on a terminal.
+- `json`: one document, `{"oehealth_version", "schema_version", "molecules"}`.
+  Each molecule is `{"source", "index", "title", "result"}`, where `source` is
+  the path as given, `index` the molecule's 0-based position in its file, and
+  `result` the `to_json` object of the root suite.
+- `jsonl`: the same molecule records, one per line, written as each molecule
+  finishes.
+- `csv`: one row per finding, with its residue, its subject and partner atoms
+  (as `A GLU 23 CD`), and the observed, expected and deviation values.
+
+`--min-severity` filters the findings table and the CSV; the JSON formats
+always hold every finding. `--annotate PATH` also writes each molecule with
+the severity code of each atom (0 to 3, as `annotate_molecule` writes it) in
+the B-factor column, and `--by-residue` gives every atom its residue's worst
+severity. The path must end in `.pdb`, `.ent`, `.cif` or `.oeb`, optionally
+followed by `.gz`, because other formats drop the B-factor.
+
+The exit status is 0 when no molecule's root status is FAIL or ERROR, and 1
+when one is; `--fail-on warn` makes WARN fail too. It is 2 for a usage or
+input problem, which takes precedence: an unknown name, an input that cannot
+be read, a molecule without 3D coordinates (reported on standard error and
+skipped), an output path that names an input, or a failed write.
+
 ## Project Structure
 
 ```
@@ -323,6 +374,7 @@ oehealth/
         oehealth/
             __init__.py             # Python package (imports, compat layer)
             view.py                 # Optional 3D and 2D drawing (oehealth[view])
+            cli/                    # The oehealth command (check, list)
     scripts/
         build_python.py             # Build distributable wheels
         generate_engh_huber.py      # Regenerate src/data/engh_huber_2001.cpp

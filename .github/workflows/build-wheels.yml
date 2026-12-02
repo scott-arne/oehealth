@@ -163,6 +163,7 @@ jobs:
           /opt/venv/bin/pip install pytest
           /opt/venv/bin/pip install dist/oehealth-*.whl
           /opt/venv/bin/pytest tests/python/ -v -s
+          /opt/venv/bin/oehealth --help
 
       - name: List built artifacts
         run: |
@@ -266,6 +267,7 @@ jobs:
           pip install pytest
           pip install dist/oehealth-*.whl
           pytest tests/python/ -v -s
+          oehealth --help
 
       - name: List built artifacts
         run: |
@@ -408,6 +410,7 @@ jobs:
         run: |
           pip install dist/oehealth-*.whl
           pytest tests/python/ -v -s
+          oehealth --help
 
       - name: List built artifacts
         run: |
