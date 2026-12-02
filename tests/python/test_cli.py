@@ -15,6 +15,7 @@ from openeye import oechem
 
 import oehealth
 from oehealth.cli import main
+from oehealth.cli.annotate import AnnotationWriter
 from oehealth.cli.running import ASSESSMENTS, SUITES, build_root
 
 DATA_DIR = Path(__file__).resolve().parents[1] / "data"
@@ -79,6 +80,15 @@ def copy_of_crambin(tmp_path):
     path = tmp_path / "1crn.pdb"
     path.write_bytes(Path(CRAMBIN).read_bytes())
     return path
+
+
+def trimmed_crambin(tmp_path):
+    """Crambin without THR OG1, so missing_atoms has an INFO finding at completeness info."""
+    mol = read_first(CRAMBIN)
+    for atom in mol.GetAtoms(oechem.OEHasAtomName(" OG1")):
+        mol.DeleteAtom(atom)
+        break
+    return write_molecules(tmp_path / "trimmed.pdb", [mol])
 
 
 def bfactors(path):
@@ -253,6 +263,41 @@ class TestCsv:
         assert header[0] == "source"
         assert rows == []
 
+    def test_min_severity_warning_drops_info_rows(self, tmp_path):
+        path = trimmed_crambin(tmp_path)
+        args = ["check", path, "--format", "csv", "--completeness-severity", "info"]
+        everything = run(*args)
+        kept = run(*args, "--min-severity", "warning")
+        assert everything.exit_code == kept.exit_code == 0
+        severities = [row[5] for row in list(csv.reader(io.StringIO(everything.stdout)))[1:]]
+        kept_severities = [row[5] for row in list(csv.reader(io.StringIO(kept.stdout)))[1:]]
+        assert {"INFO", "WARNING"} <= set(severities)
+        assert set(kept_severities) == {"WARNING"}
+        assert len(kept_severities) == severities.count("WARNING")
+
+    def test_formula_guard_covers_a_leading_space(self, tmp_path):
+        titles = [" =HYPERLINK(1)", "  @x", " \t+1", " plain", "-"]
+        mols = []
+        for title in titles:
+            mol = read_first(CRAMBIN)
+            mol.SetTitle(title)
+            mols.append(mol)
+        path = write_molecules(tmp_path / "formulas.oeb", mols)
+        result = run("check", path, "--format", "csv", "--assessment", "bond_lengths")
+        assert result.exit_code == 0, result.output
+        header, *rows = csv.reader(io.StringIO(result.stdout))
+        seen = {}
+        for row in rows:
+            record = dict(zip(header, row, strict=True))
+            seen[record["index"]] = record["title"]
+        assert [seen[str(i)] for i in range(len(titles))] == [
+            "' =HYPERLINK(1)",
+            "'  @x",
+            "' \t+1",
+            " plain",
+            "'-",
+        ]
+
 
 class TestTable:
     def test_summary_has_a_row_per_leaf(self):
@@ -270,6 +315,15 @@ class TestTable:
         assert result.exit_code == 0, result.output
         assert "A GLU 23 CD-OE1" not in result.stdout
 
+    def test_findings_table_min_severity_warning_drops_info(self, tmp_path):
+        path = trimmed_crambin(tmp_path)
+        args = ["check", path, "--findings", "--completeness-severity", "info"]
+        everything = run(*args)
+        kept = run(*args, "--min-severity", "warning")
+        assert "INFO" in everything.stdout
+        assert "WARNING" in kept.stdout
+        assert "INFO" not in kept.stdout
+
     def test_rows_differ_by_index_when_titles_repeat(self, tmp_path):
         mol = read_first(IMATINIB)
         path = write_molecules(tmp_path / "two.sdf", [mol, mol])
@@ -286,6 +340,16 @@ class TestTable:
         text = report.read_text()
         assert "bond_lengths" in text
         assert "\x1b[" not in text
+
+    def test_force_color_does_not_colour_a_named_file(self, tmp_path, monkeypatch):
+        monkeypatch.setenv("FORCE_COLOR", "1")
+        report = tmp_path / "report.txt"
+        result = run("check", CRAMBIN, "--findings", "-o", report)
+        assert result.exit_code == 0, result.output
+        lines = report.read_text().splitlines()
+        assert not any("\x1b[" in line for line in lines)
+        # The plain-text width, not the 80 columns rich assumes for a terminal.
+        assert max(len(line) for line in lines) > 80
 
 
 class TestFormatOptions:
@@ -315,6 +379,39 @@ class TestAnnotate:
         expected = [oechem.OEAtomGetResidue(atom).GetBFactor() for atom in mol.GetAtoms()]
         assert bfactors(out) == expected
         assert max(expected) == 2.0
+
+    @pytest.mark.parametrize("name", ["annotated.cif", "annotated.pdb.gz"])
+    def test_cif_and_gzip_outputs_are_written(self, tmp_path, name):
+        out = tmp_path / name
+        result = run("check", CRAMBIN, "--format", "json", "--annotate", out)
+        assert result.exit_code == 0, result.output
+        mol = read_first(CRAMBIN)
+        oehealth.annotate_molecule(mol, build_root([], [], oehealth.Severity_WARNING).Run(mol))
+        expected = [oechem.OEAtomGetResidue(atom).GetBFactor() for atom in mol.GetAtoms()]
+        assert bfactors(out) == expected
+
+    def test_by_residue_gives_every_atom_its_residues_worst_code(self, tmp_path):
+        plain, grouped = tmp_path / "plain.pdb", tmp_path / "grouped.pdb"
+        assert run("check", CRAMBIN, "--annotate", plain).exit_code == 0
+        assert run("check", CRAMBIN, "--annotate", grouped, "--by-residue").exit_code == 0
+
+        def by_residue(path):
+            groups = {}
+            for atom in read_first(path).GetAtoms():
+                residue = oechem.OEAtomGetResidue(atom)
+                key = (
+                    residue.GetChainID(),
+                    residue.GetResidueNumber(),
+                    residue.GetInsertCode(),
+                )
+                groups.setdefault(key, []).append(residue.GetBFactor())
+            return groups
+
+        before, after = by_residue(plain), by_residue(grouped)
+        assert before.keys() == after.keys()
+        assert before != after
+        for key, codes in before.items():
+            assert set(after[key]) == {max(codes)}
 
     def test_input_is_not_changed(self, tmp_path):
         before = Path(CRAMBIN).read_bytes()
@@ -499,12 +596,70 @@ class TestWriteFailures:
         assert proc.wait() == 2
         assert stderr == ""
 
+    @pytest.mark.parametrize("windows", [True, False])
+    def test_einval_on_standard_output_is_a_closed_pipe_only_on_windows(self, monkeypatch, windows):
+        # Windows reports a write to a closed pipe as EINVAL, not EPIPE.
+        monkeypatch.setattr("oehealth.cli._WINDOWS", windows)
+        error = OSError(errno.EINVAL, "Invalid argument")
+        monkeypatch.setattr("oehealth.cli._open_report", lambda path: (FailingStream(error), False))
+        result = run("check", CRAMBIN, "--format", "jsonl")
+        assert result.exit_code == 2
+        assert ("Invalid argument" in result.stderr) is not windows
+        assert "Traceback" not in result.stderr
+
+    def test_annotation_write_failure_is_reported(self, monkeypatch, tmp_path):
+        def fail(self, mol, result):
+            raise OSError(f"{self.path}: could not write molecule")
+
+        monkeypatch.setattr(AnnotationWriter, "write", fail)
+        result = run("check", CRAMBIN, "--format", "jsonl", "--annotate", tmp_path / "out.pdb")
+        assert result.exit_code == 2
+        assert "oehealth: " in result.stderr
+        assert "could not write molecule" in result.stderr
+        assert "Traceback" not in result.stderr
+
+    def test_writer_construction_failure_is_reported(self, monkeypatch):
+        def fail(*args):
+            raise OSError(errno.ENOSPC, "No space left on device")
+
+        monkeypatch.setattr("oehealth.cli._make_writer", fail)
+        result = run("check", CRAMBIN, "--format", "json")
+        assert result.exit_code == 2
+        assert "oehealth: standard output: No space left on device" in result.stderr
+        assert "Traceback" not in result.stderr
+
+    def test_writer_close_failure_is_reported(self, monkeypatch):
+        class ClosingBadly:
+            def write(self, record):
+                pass
+
+            def close(self):
+                raise OSError(errno.ENOSPC, "No space left on device")
+
+        monkeypatch.setattr("oehealth.cli._make_writer", lambda *args: ClosingBadly())
+        result = run("check", CRAMBIN, "--format", "json")
+        assert result.exit_code == 2
+        assert "oehealth: standard output: No space left on device" in result.stderr
+        assert "Traceback" not in result.stderr
+
+    def test_stream_close_failure_is_reported(self, monkeypatch, tmp_path):
+        class ClosingBadly(io.StringIO):
+            def close(self):
+                raise OSError(errno.EIO, "Input/output error")
+
+        target = str(tmp_path / "report.json")
+        monkeypatch.setattr("oehealth.cli._open_report", lambda path: (ClosingBadly(), False))
+        result = run("check", CRAMBIN, "--format", "json", "-o", target)
+        assert result.exit_code == 2
+        assert f"oehealth: {target}: Input/output error" in result.stderr
+        assert "Traceback" not in result.stderr
+
     def test_full_device_on_standard_output_exits_cleanly(self):
         # The failure shows up in the interpreter's exit flush, so it needs a
         # real subprocess. The raw stream models a full device that stops
         # failing once standard output is redirected to the null device.
         script = """
-import errno, io, os, sys
+import errno, io, os, stat, sys
 
 class FullDevice(io.RawIOBase):
     fd = 1
@@ -516,9 +671,9 @@ class FullDevice(io.RawIOBase):
         return True
 
     def write(self, data):
-        null = os.stat(os.devnull)
-        now = os.fstat(self.fd)
-        if (now.st_dev, now.st_ino, now.st_rdev) == (null.st_dev, null.st_ino, null.st_rdev):
+        # Only st_mode is filled in for a pipe or NUL on Windows, so the null
+        # device is told from the capture pipe (a FIFO) by being a character device.
+        if stat.S_ISCHR(os.fstat(self.fd).st_mode):
             return len(data)
         raise OSError(errno.ENOSPC, "No space left on device")
 
@@ -540,6 +695,58 @@ main(["check", "--format", "jsonl", sys.argv[1]], prog_name="oehealth")
         assert "oehealth: standard output: No space left on device" in proc.stderr
         assert "Traceback" not in proc.stderr
         assert "Exception ignored" not in proc.stderr
+
+
+class TestEncoding:
+    @staticmethod
+    def latin1_sdf(tmp_path):
+        """A distorted ligand whose title holds the Latin-1 byte 0xE9, invalid as UTF-8."""
+        mol = distorted_imatinib()
+        mol.SetTitle("cafX")
+        path = Path(write_molecules(tmp_path / "latin1.sdf", [mol]))
+        path.write_bytes(path.read_bytes().replace(b"cafX", b"caf\xe9"))
+        return path
+
+    @pytest.mark.parametrize("output_format", ["table", "csv", "json", "jsonl"])
+    @pytest.mark.parametrize("to_file", [False, True])
+    def test_undecodable_title_does_not_crash(self, tmp_path, output_format, to_file):
+        path = self.latin1_sdf(tmp_path)
+        args = ["check", path, "--assessment", "ligand_bond_lengths", "--format", output_format]
+        report = tmp_path / "report.out"
+        if to_file:
+            args += ["-o", report]
+        result = run(*args)
+        # The distorted ligand fails, so the status is 1: a molecule failed, not a crash.
+        assert result.exit_code == 1, result.output
+        assert "Traceback" not in result.stderr
+        text = report.read_bytes().decode("utf-8") if to_file else result.stdout
+        assert not any("\ud800" <= char <= "\udfff" for char in text)
+        if output_format in ("json", "jsonl"):
+            # json.dumps escapes the replacement character, so read it back.
+            document = json.loads(text.splitlines()[0] if output_format == "jsonl" else text)
+            record = document if output_format == "jsonl" else document["molecules"][0]
+            assert record["title"] == "caf\ufffd"
+            assert "\\udce9" not in text
+        else:
+            assert "caf\ufffd" in text
+
+    def test_characters_the_stream_lacks_are_escaped(self, tmp_path):
+        mol = distorted_imatinib()
+        mol.SetTitle("\u03b1-tocopherol")
+        path = write_molecules(tmp_path / "alpha.sdf", [mol])
+        env = dict(os.environ)
+        env["PYTHONPATH"] = str(Path(oehealth.__file__).resolve().parents[1])
+        env["PYTHONIOENCODING"] = "ascii"
+        proc = subprocess.run(
+            [sys.executable, "-m", "oehealth.cli", "check", path, "--format", "csv"],
+            env=env,
+            cwd=Path(__file__).resolve().parents[2],
+            capture_output=True,
+            text=True,
+        )
+        assert proc.returncode == 1, proc.stderr
+        assert "Traceback" not in proc.stderr
+        assert "\\u03b1-tocopherol" in proc.stdout
 
 
 class TestAnnotationPaths:

@@ -7,6 +7,7 @@ assessments it can run. ``import oehealth`` never imports this package.
 
 from __future__ import annotations
 
+import errno
 import os
 import sys
 from collections.abc import Sequence
@@ -34,6 +35,9 @@ from oehealth.cli.writers import (
 __all__ = ["main"]
 
 _COMPLETENESS = {"info": oehealth.Severity_INFO, "warning": oehealth.Severity_WARNING}
+# The C runtime reports a write to a pipe whose reader has closed as EINVAL
+# on Windows, where POSIX gives EPIPE.
+_WINDOWS = sys.platform == "win32"
 _FAILING = {"fail": {"FAIL", "ERROR"}, "warn": {"WARN", "FAIL", "ERROR"}}
 
 
@@ -47,15 +51,21 @@ def _open_report(path: str) -> tuple[TextIO, bool]:
     :returns: The stream and whether this call created the file.
     """
     if path == "-":
+        # A title or path outside the terminal's or code page's encoding must be
+        # escaped rather than abort the report. CliRunner's stream and other
+        # replacements may lack reconfigure, and then keep their own errors mode.
+        reconfigure = getattr(sys.stdout, "reconfigure", None)
+        if reconfigure is not None:
+            reconfigure(errors="backslashreplace")
         return sys.stdout, False
     # Exclusive creation decides ownership in the open itself, so a file that
     # another process creates concurrently is never mistaken for ours and
     # removed. An existing file is opened for appending so that opening does
     # not empty it; the caller empties it once every output is known to open.
     try:
-        return open(path, "x", encoding="utf-8"), True
+        return open(path, "x", encoding="utf-8", errors="backslashreplace"), True
     except FileExistsError:
-        return open(path, "a", encoding="utf-8"), False
+        return open(path, "a", encoding="utf-8", errors="backslashreplace"), False
 
 
 def _make_writer(output_format: str, stream: TextIO, findings: bool, min_severity: str) -> Writer:
@@ -243,7 +253,10 @@ def check(
         if output != "-":
             stream.close()
     except OSError as error:
-        if isinstance(error, BrokenPipeError) and output == "-":
+        closed_pipe = isinstance(error, BrokenPipeError) or (
+            _WINDOWS and error.errno == errno.EINVAL
+        )
+        if closed_pipe and output == "-":
             # The reader closed standard output (as "| head" does). Nothing is
             # printed, and the interpreter must not report the pipe again at exit.
             _silence_stdout()

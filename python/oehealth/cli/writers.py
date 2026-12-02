@@ -9,6 +9,7 @@ from __future__ import annotations
 import csv
 import errno
 import json
+import sys
 from collections.abc import Iterator
 from typing import Any, Protocol, TextIO
 
@@ -83,6 +84,15 @@ class Writer(Protocol):
         """Finish the report; the stream itself is closed by the caller."""
 
 
+def _valid_text(text: str) -> str:
+    """Return text with each lone surrogate replaced by U+FFFD.
+
+    OEChem and the filesystem hand a byte that is not valid UTF-8 to Python as a
+    lone surrogate, which no strict encoder (and no strict JSON parser) accepts.
+    """
+    return text.encode("utf-8", "surrogateescape").decode("utf-8", "replace")
+
+
 def make_record(source: str, index: int, mol: oechem.OEMolBase, result: Any) -> Record:
     """Build the record every writer reads for one molecule.
 
@@ -93,9 +103,9 @@ def make_record(source: str, index: int, mol: oechem.OEMolBase, result: Any) -> 
     :returns: ``{"source", "index", "title", "result"}``.
     """
     return {
-        "source": source,
+        "source": _valid_text(source),
         "index": index,
-        "title": mol.GetTitle(),
+        "title": _valid_text(mol.GetTitle()),
         "result": json.loads(oehealth.to_json(result)),
     }
 
@@ -148,12 +158,13 @@ def _cell(value: Any) -> Any:
 def _text_cell(value: str) -> str:
     """Return a CSV text cell that spreadsheet software will not evaluate.
 
-    A cell starting with ``=``, ``+``, ``-``, ``@``, a tab or a carriage return
-    is run as a formula when the file is opened, and CSV quoting does not stop
+    A cell whose first character, after any leading spaces, is ``=``, ``+``,
+    ``-``, ``@``, a tab or a carriage return is run as a formula when the file
+    is opened (spreadsheets ignore the spaces), and CSV quoting does not stop
     that, so such a value (a title or file name from untrusted input) gets a
     leading apostrophe.
     """
-    return "'" + value if value.startswith(_FORMULA_PREFIXES) else value
+    return "'" + value if value.lstrip(" ").startswith(_FORMULA_PREFIXES) else value
 
 
 class JsonWriter:
@@ -255,7 +266,12 @@ class _PipeAwareConsole(Console):
 
 def make_console(stream: TextIO) -> Console:
     """Return a rich console on a stream: coloured on a terminal, plain text elsewhere."""
-    console = _PipeAwareConsole(file=stream, highlight=False)
+    # rich treats FORCE_COLOR as "is a terminal" for any stream, which would put
+    # escape codes in a named file; only standard output may be coloured.
+    if stream is sys.stdout:
+        console = _PipeAwareConsole(file=stream, highlight=False)
+    else:
+        console = _PipeAwareConsole(file=stream, highlight=False, force_terminal=False)
     if not console.is_terminal:
         console.width = _FILE_WIDTH
     return console
